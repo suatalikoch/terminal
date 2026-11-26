@@ -1,0 +1,625 @@
+import React, { useEffect, useState, useRef } from 'react';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  ReferenceLine
+} from 'recharts';
+import {
+  ArrowLeft,
+  ChevronRight,
+  RefreshCw,
+  TrendingUp,
+  TrendingDown,
+  Coins,
+  PieChart,
+  Settings,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Copy,
+  Globe,
+  Building2
+} from 'lucide-react';
+import { InstrumentDetailResponse } from '../types';
+import { ApiService } from '../services/api';
+import { useTheme } from '../context/ThemeContext';
+import { useContextMenu } from '../context/ContextMenuContext';
+import { HoldingLogo } from './HoldingLogo';
+
+interface StockDetailViewProps {
+  ticker: string;
+  currency: string;
+  breadcrumbItems: Array<{ label: string; onClick?: () => void }>;
+  onBack: () => void;
+  onSelectStock?: (ticker: string) => void;
+}
+
+const RANGES = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', 'MAX'] as const;
+type RangeType = (typeof RANGES)[number];
+
+export const StockDetailView: React.FC<StockDetailViewProps> = ({
+  ticker,
+  currency,
+  breadcrumbItems,
+  onBack,
+  onSelectStock
+}) => {
+  const [range, setRange] = useState<RangeType>('1Y');
+  const [data, setData] = useState<InstrumentDetailResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [showGrid, setShowGrid] = useState(true);
+  const [showAvgLine, setShowAvgLine] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
+  const { openContextMenu } = useContextMenu();
+
+  const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
+  const fmt = (n: number, c = curr) =>
+    `${c}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    ApiService.getInstrumentDetail(ticker, range)
+      .then((res) => {
+        if (!cancelled) setData(res);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ticker, range]);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setSettingsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [settingsOpen]);
+
+  const pos = data?.position;
+  const meta = data?.metadata;
+  const market = data?.market;
+  const mktCurrCode = market?.marketCurrency || meta?.currency || currency;
+  const mktCurr =
+    mktCurrCode === 'EUR' ? '€' : mktCurrCode === 'USD' ? '$' : mktCurrCode === 'GBP' ? '£' : `${mktCurrCode} `;
+
+  const periodPct = market?.periodChangePercent ?? 0;
+  const isPeriodPos = periodPct >= 0;
+  const strokeColor = isPeriodPos ? '#10b981' : '#f43f5e';
+  const isPplPos = (pos?.ppl ?? 0) >= 0;
+
+  const w52Low = market?.fiftyTwoWeekLow ?? 0;
+  const w52High = market?.fiftyTwoWeekHigh ?? 0;
+  const curMktPrice = market?.regularMarketPrice ?? pos?.currentPrice ?? 0;
+  const w52PosPct =
+    w52High > w52Low && curMktPrice > 0
+      ? Math.min(100, Math.max(0, ((curMktPrice - w52Low) / (w52High - w52Low)) * 100))
+      : 50;
+
+  return (
+    <div className="space-y-4">
+      {/* Back & Breadcrumb Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center space-x-2 text-xs font-mono min-w-0">
+          <button
+            type="button"
+            onClick={onBack}
+            className="h-8 px-2.5 rounded-lg bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200 inline-flex items-center space-x-1.5 transition active:scale-[0.98] cursor-pointer shrink-0"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back</span>
+          </button>
+
+          <nav className="flex items-center space-x-1.5 text-slate-500 dark:text-zinc-400 min-w-0 overflow-x-auto">
+            {breadcrumbItems.map((bc, idx) => (
+              <React.Fragment key={bc.label}>
+                {idx > 0 && <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />}
+                {bc.onClick ? (
+                  <button
+                    type="button"
+                    onClick={bc.onClick}
+                    className="hover:text-slate-900 dark:hover:text-white transition cursor-pointer whitespace-nowrap"
+                  >
+                    {bc.label}
+                  </button>
+                ) : (
+                  <span className="font-semibold text-slate-900 dark:text-white truncate">{bc.label}</span>
+                )}
+              </React.Fragment>
+            ))}
+          </nav>
+        </div>
+      </div>
+
+      {loading && !data ? (
+        <div className="p-16 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500">
+          <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
+          <span>Loading {ticker} intelligence...</span>
+        </div>
+      ) : (
+        <>
+          {/* Hero Header */}
+          <div
+            onContextMenu={(e) =>
+              openContextMenu(e, `${ticker} — Instrument`, [
+                { id: 'back', label: 'Go Back', icon: <ArrowLeft className="w-3.5 h-3.5" />, onClick: onBack },
+                { type: 'separator' },
+                { id: 'copy-ticker', label: `Copy Ticker (${ticker})`, icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(ticker) },
+                { id: 'copy-name', label: 'Copy Instrument Name', icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(meta?.name || ticker) }
+              ])
+            }
+            className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div className="flex items-center space-x-3.5 min-w-0">
+              <HoldingLogo ticker={ticker} logoUrl={pos?.logoUrl || meta?.logoUrl} name={meta?.name} />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+                    {pos?.name || meta?.name || ticker}
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-100 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+                    {ticker}
+                  </span>
+                  {meta?.assetClass && (
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-400">
+                      {meta.assetClass}
+                    </span>
+                  )}
+                  {meta?.isAccumulatingEtf && (
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400">
+                      ACC
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-1 flex flex-wrap items-center gap-x-2">
+                  <span>{pos?.sector || meta?.sector}</span>
+                  {market?.exchangeName && (
+                    <>
+                      <span>&bull;</span>
+                      <span>{market.exchangeName}</span>
+                    </>
+                  )}
+                  {market?.yahooSymbol && (
+                    <>
+                      <span>&bull;</span>
+                      <span>Yahoo: {market.yahooSymbol}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center sm:flex-col sm:items-end justify-between gap-1 font-mono shrink-0">
+              <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+                {curMktPrice > 0 ? fmt(curMktPrice, mktCurr) : '—'}
+              </div>
+              <div className={`text-xs font-semibold flex items-center space-x-1 ${isPeriodPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                {isPeriodPos ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
+                <span>{isPeriodPos ? '+' : ''}{periodPct}% ({range})</span>
+              </div>
+            </div>
+          </div>
+
+          {/* KPI Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
+              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Position Value</div>
+              <div className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-1 privacy-mask">
+                {pos ? fmt(pos.value) : 'Not Held'}
+              </div>
+              <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
+                {pos
+                  ? `${pos.quantity.toLocaleString(undefined, { maximumFractionDigits: 4 })} shares (${pos.weight}% weight)`
+                  : '0 shares'}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
+              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Cost Basis & Avg Price</div>
+              <div className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-1 privacy-mask">
+                {pos ? fmt(pos.averagePrice) : '—'}
+              </div>
+              <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
+                {pos ? `Invested: ${fmt(pos.invested)}` : 'No active cost basis'}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
+              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Unrealized P&L</div>
+              <div className={`text-lg font-bold font-mono mt-1 privacy-mask ${isPplPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                {pos ? `${isPplPos ? '+' : ''}${fmt(pos.ppl)}` : '—'}
+              </div>
+              <div className={`text-[11px] font-mono mt-0.5 ${isPplPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                {pos ? `${isPplPos ? '+' : ''}${pos.returnPercent}% return` : '—'}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-1.5">
+              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">52-Week Range</div>
+              <div className="flex justify-between text-xs font-mono font-semibold text-slate-900 dark:text-white">
+                <span>{w52Low > 0 ? fmt(w52Low, mktCurr) : '—'}</span>
+                <span>{w52High > 0 ? fmt(w52High, mktCurr) : '—'}</span>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-[#1a1e28] relative overflow-hidden">
+                <div className="h-full bg-sky-500 rounded-full" style={{ width: `${w52PosPct}%` }} />
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
+              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Day Range & Volume</div>
+              <div className="text-sm font-bold font-mono text-slate-900 dark:text-white mt-1">
+                {market && market.dayLow > 0 ? `${fmt(market.dayLow, mktCurr)} – ${fmt(market.dayHigh, mktCurr)}` : '—'}
+              </div>
+              <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">
+                Vol: {market && market.regularMarketVolume > 0 ? market.regularMarketVolume.toLocaleString() : '—'}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
+              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Dividends & Yield</div>
+              <div className="text-lg font-bold font-mono text-amber-500 dark:text-amber-400 mt-1">
+                {pos?.estimatedDividendYield ?? meta?.dividendYield ?? 0}%
+              </div>
+              <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
+                Received: {fmt(data?.totalDividendsReceived ?? 0)}
+                {meta?.expenseRatio !== undefined ? ` • TER ${meta.expenseRatio}%` : ''}
+              </div>
+            </div>
+          </div>
+
+          {/* Price History Chart */}
+          <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center space-x-2">
+                <TrendingUp className="w-4 h-4 text-sky-500" />
+                <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+                  Market Price History ({range})
+                </h3>
+                {loading && <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-500" />}
+              </div>
+
+              <div className="flex items-center justify-between sm:justify-end space-x-2">
+                <div className="flex flex-wrap gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
+                  {RANGES.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setRange(r)}
+                      className={`px-2 py-1 rounded-md text-[11px] font-mono transition cursor-pointer ${range === r
+                        ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
+                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                        }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="relative" ref={menuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setSettingsOpen((p) => !p)}
+                    title="Chart Settings"
+                    className={`h-8 w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${settingsOpen
+                      ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
+                      : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300'
+                      }`}
+                  >
+                    <Settings className="w-4 h-4" />
+                  </button>
+
+                  {settingsOpen && (
+                    <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200 dark:border-[#242838] shadow-2xl p-3.5 z-40 space-y-2.5">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                        Chart Display
+                      </div>
+                      {[
+                        { label: 'Grid Lines', value: showGrid, toggle: () => setShowGrid((p) => !p) },
+                        { label: 'Avg Buy Price Line', value: showAvgLine, toggle: () => setShowAvgLine((p) => !p) }
+                      ].map((item) => (
+                        <div key={item.label} className="flex items-center justify-between text-xs">
+                          <span className="text-slate-700 dark:text-zinc-300">{item.label}</span>
+                          <button
+                            type="button"
+                            onClick={item.toggle}
+                            className={`h-5 w-9 rounded-full transition-colors p-0.5 cursor-pointer ${item.value ? 'bg-sky-500' : 'bg-slate-300 dark:bg-[#242838]'
+                              }`}
+                          >
+                            <div
+                              className={`h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${item.value ? 'translate-x-4' : 'translate-x-0'
+                                }`}
+                            />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="h-64">
+              {market && market.points.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={market.points}>
+                    <defs>
+                      <linearGradient id="stockDetailGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={strokeColor} stopOpacity={0.28} />
+                        <stop offset="95%" stopColor={strokeColor} stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
+                    <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#94a3b8' }} minTickGap={24} />
+                    <YAxis
+                      domain={['auto', 'auto']}
+                      tick={{ fontSize: 10, fill: '#94a3b8' }}
+                      tickFormatter={(v) => `${mktCurr}${v}`}
+                    />
+                    <Tooltip
+                      content={({ active, payload }) => {
+                        if (!active || !payload || !payload.length) return null;
+                        const pt = payload[0].payload;
+                        return (
+                          <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/95 dark:bg-[#12141a]/95 backdrop-blur-md border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100">
+                            <div className="text-[10px] text-slate-500 dark:text-zinc-400">{pt.date}</div>
+                            <div className="font-bold text-slate-900 dark:text-white">{fmt(pt.price, mktCurr)}</div>
+                          </div>
+                        );
+                      }}
+                    />
+                    {showAvgLine && pos && pos.averagePrice > 0 && (
+                      <ReferenceLine
+                        y={pos.averagePrice}
+                        stroke="#f59e0b"
+                        strokeDasharray="4 4"
+                        label={{ value: `Avg ${fmt(pos.averagePrice)}`, position: 'insideTopRight', fill: '#f59e0b', fontSize: 10 }}
+                      />
+                    )}
+                    <Area
+                      type="monotone"
+                      dataKey="price"
+                      stroke={strokeColor}
+                      strokeWidth={2}
+                      fill="url(#stockDetailGrad)"
+                      isAnimationActive={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="h-full flex items-center justify-center text-xs font-mono text-slate-400">
+                  No market chart series available for {ticker}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Pies Containing This Holding */}
+          {data && data.pies.length > 0 && (
+            <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
+              <div className="flex items-center space-x-2">
+                <PieChart className="w-4 h-4 text-sky-500" />
+                <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+                  AutoInvest Pies Holding {ticker}
+                </h3>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {data.pies.map((p) => (
+                  <div key={p.id} className="p-3 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] text-xs font-mono space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-sans font-semibold text-slate-900 dark:text-white">{p.name}</span>
+                      <span className="text-[10px] text-emerald-500">{p.status}</span>
+                    </div>
+                    <div className="flex justify-between text-[11px] text-slate-500 dark:text-zinc-400">
+                      <span>Target: {(p.slice.targetShare * 100).toFixed(1)}%</span>
+                      <span>Actual: {(p.slice.currentShare * 100).toFixed(1)}%</span>
+                    </div>
+                    <div className="flex justify-between text-[11px]">
+                      <span className="text-slate-500 dark:text-zinc-400 privacy-mask">{fmt(p.slice.value)}</span>
+                      <span className={p.slice.result >= 0 ? 'text-emerald-500' : 'text-rose-500'}>
+                        {p.slice.result >= 0 ? '+' : ''}{fmt(p.slice.result)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Orders & Dividends for This Stock */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Orders */}
+            <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
+              <div className="p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex items-center space-x-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
+                  Order History
+                </h3>
+                <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+                  {data?.orders.length ?? 0}
+                </span>
+              </div>
+              <div className="overflow-x-auto max-h-72 overflow-y-auto">
+                {data && data.orders.length > 0 ? (
+                  <table className="w-full text-left border-collapse text-xs font-mono">
+                    <thead>
+                      <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
+                        <th className="py-2 px-3">Date</th>
+                        <th className="py-2 px-3">Side</th>
+                        <th className="py-2 px-3 text-right">Qty</th>
+                        <th className="py-2 px-3 text-right">Value</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-[#1a1d26]">
+                      {data.orders.map((o) => {
+                        const isSell = o.side === 'SELL';
+                        return (
+                          <tr key={o.id} className="hover:bg-slate-50 dark:hover:bg-[#141720]">
+                            <td className="py-2 px-3 text-slate-500 dark:text-zinc-400">
+                              {new Date(o.dateExecuted || o.dateCreated).toLocaleDateString()}
+                            </td>
+                            <td className="py-2 px-3">
+                              <span className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-semibold ${isSell ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                                {isSell ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownLeft className="w-3 h-3" />}
+                                <span>{o.side || 'BUY'}</span>
+                              </span>
+                            </td>
+                            <td className="py-2 px-3 text-right text-slate-700 dark:text-zinc-300 privacy-mask">
+                              {o.filledQuantity.toLocaleString(undefined, { maximumFractionDigits: 4 })}
+                            </td>
+                            <td className="py-2 px-3 text-right font-semibold text-slate-900 dark:text-white privacy-mask">
+                              {fmt(o.filledValue)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                ) : (
+                  <div className="p-6 text-center text-xs font-mono text-slate-400">No orders recorded for {ticker}</div>
+                )}
+              </div>
+            </div>
+
+            {/* Dividends */}
+            <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
+              <div className="p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <Coins className="w-3.5 h-3.5 text-amber-500" />
+                  <h3 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
+                    Dividend Payouts
+                  </h3>
+                  <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+                    {data?.dividends.length ?? 0}
+                  </span>
+                </div>
+                <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 privacy-mask">
+                  Total: {fmt(data?.totalDividendsReceived ?? 0)}
+                </span>
+              </div>
+              <div className="overflow-x-auto max-h-72 overflow-y-auto">
+                {data && data.dividends.length > 0 ? (
+                  <table className="w-full text-left border-collapse text-xs font-mono">
+                    <thead>
+                      <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
+                        <th className="py-2 px-3">Date</th>
+                        <th className="py-2 px-3 text-right">Shares</th>
+                        <th className="py-2 px-3 text-right">Per Share</th>
+                        <th className="py-2 px-3 text-right">Payout</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-[#1a1d26]">
+                      {data.dividends.map((d) => (
+                        <tr key={d.id} className="hover:bg-slate-50 dark:hover:bg-[#141720]">
+                          <td className="py-2 px-3 text-slate-500 dark:text-zinc-400">
+                            {new Date(d.paidOn).toLocaleDateString()}
+                          </td>
+                          <td className="py-2 px-3 text-right text-slate-700 dark:text-zinc-300 privacy-mask">{d.quantity}</td>
+                          <td className="py-2 px-3 text-right text-slate-600 dark:text-zinc-300">{fmt(d.grossAmountPerShare)}</td>
+                          <td className="py-2 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400 privacy-mask">
+                            +{fmt(d.amount)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <div className="p-6 text-center text-xs font-mono text-slate-400">No dividend payouts recorded for {ticker}</div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Distribution: Country Exposure & Constituent Companies (ETFs only) */}
+          {meta?.assetClass === 'ETF' && data?.distribution && (data.distribution.countries.length > 0 || data.distribution.holdings.length > 0) && (
+            <div className="space-y-4">
+              {/* By Country */}
+              {data.distribution.countries.length > 0 && (
+                <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
+                  <div className="flex items-center space-x-2">
+                    <Globe className="w-4 h-4 text-sky-500" />
+                    <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+                      Geographic Distribution (By Country)
+                    </h3>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {data.distribution.countries.map((c) => (
+                      <div key={c.country} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs font-mono">
+                          <span className="font-sans font-medium text-slate-700 dark:text-zinc-200">{c.country}</span>
+                          <span className="font-semibold text-slate-900 dark:text-white">{c.percentage}%</span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-[#1a1e28] overflow-hidden">
+                          <div className="h-full bg-sky-500 rounded-full" style={{ width: `${Math.min(100, c.percentage)}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* By Company / Constituent Holdings */}
+              {data.distribution.holdings.length > 0 && (
+                <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <Building2 className="w-4 h-4 text-emerald-500" />
+                      <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+                        Top Holdings Distribution (By Company)
+                      </h3>
+                    </div>
+                    <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+                      {data.distribution.holdings.length}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {data.distribution.holdings.map((h) => (
+                      <button
+                        key={h.ticker}
+                        type="button"
+                        onClick={() => onSelectStock?.(h.ticker)}
+                        className="text-left p-3 rounded-lg bg-slate-50 dark:bg-[#0d0f14] hover:bg-slate-100 dark:hover:bg-[#141720] border border-slate-200/80 dark:border-[#1a1e28] hover:border-sky-300 dark:hover:border-sky-800/60 transition cursor-pointer space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center space-x-2.5 min-w-0">
+                            <HoldingLogo ticker={h.ticker} logoUrl={h.logoUrl} name={h.name} />
+                            <div className="min-w-0">
+                              <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{h.name}</div>
+                              <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">
+                                {h.ticker} &bull; {h.country}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-1.5 shrink-0 font-mono text-xs font-bold text-slate-900 dark:text-white">
+                            <span>{h.percentage}%</span>
+                            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                          </div>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-[#1a1e28] overflow-hidden">
+                          <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${Math.min(100, h.percentage * 4)}%` }} />
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+};

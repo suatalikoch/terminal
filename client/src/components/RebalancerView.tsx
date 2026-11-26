@@ -1,0 +1,185 @@
+import React, { useState, useEffect } from 'react';
+import { Scale, Sparkles, Calculator } from 'lucide-react';
+import { PortfolioSummary, RebalanceAction, RebalanceTarget } from '../types';
+import { ApiService } from '../services/api';
+
+interface RebalancerViewProps {
+  summary: PortfolioSummary;
+}
+
+export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
+  const [targets, setTargets] = useState<RebalanceTarget[]>(() =>
+    summary.positions.map((p) => ({ ticker: p.ticker, targetPercent: Number(p.weight.toFixed(1)) }))
+  );
+  const [additionalCash, setAdditionalCash] = useState<number>(1000);
+  const [actions, setActions] = useState<RebalanceAction[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const curr = summary.currency === 'EUR' ? '€' : summary.currency === 'USD' ? '$' : summary.currency === 'GBP' ? '£' : `${summary.currency} `;
+  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const totalTargetPct = Number(targets.reduce((acc, t) => acc + t.targetPercent, 0).toFixed(1));
+
+  const runCalculation = async (nextTargets = targets, nextCash = additionalCash) => {
+    setLoading(true);
+    try {
+      const res = await ApiService.calculateRebalance(nextTargets, nextCash);
+      setActions(res.actions || []);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    runCalculation();
+  }, []);
+
+  const applyTemplate = (mode: 'EQUAL' | 'CORE_GROWTH' | 'DIVIDEND') => {
+    const count = summary.positions.length || 1;
+    let next: RebalanceTarget[];
+    if (mode === 'EQUAL') {
+      const each = Number((100 / count).toFixed(1));
+      next = summary.positions.map((p, idx) => ({
+        ticker: p.ticker,
+        targetPercent: idx === 0 ? Number((100 - each * (count - 1)).toFixed(1)) : each
+      }));
+    } else if (mode === 'CORE_GROWTH') {
+      next = summary.positions.map((p) => ({
+        ticker: p.ticker,
+        targetPercent: p.assetClass === 'ETF' ? 35 : Number((30 / Math.max(1, count - 2)).toFixed(1))
+      }));
+    } else {
+      const totalYield = summary.positions.reduce((s, p) => s + Math.max(0.5, p.estimatedDividendYield), 0);
+      next = summary.positions.map((p) => ({
+        ticker: p.ticker,
+        targetPercent: Number(((Math.max(0.5, p.estimatedDividendYield) / totalYield) * 100).toFixed(1))
+      }));
+    }
+    setTargets(next);
+    runCalculation(next, additionalCash);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center space-x-2">
+            <Scale className="w-4 h-4 text-sky-500" />
+            <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+              Smart Target Rebalancer
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {([
+              { id: 'CORE_GROWTH', label: 'Core Growth' },
+              { id: 'DIVIDEND', label: 'Dividend Weighted' },
+              { id: 'EQUAL', label: 'Equal Weight' }
+            ] as const).map((tpl) => (
+              <button
+                key={tpl.id}
+                onClick={() => applyTemplate(tpl.id)}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 flex items-center space-x-1 transition active:scale-[0.98] cursor-pointer"
+              >
+                <Sparkles className="w-3 h-3 text-sky-500" />
+                <span>{tpl.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
+          <div className="space-y-1">
+            <label className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+              New Cash Deposit ({curr.trim()})
+            </label>
+            <input
+              type="number"
+              min={0}
+              step={100}
+              value={additionalCash}
+              onChange={(e) => setAdditionalCash(Number(e.target.value) || 0)}
+              className="w-full rounded-lg px-3 py-2 text-xs font-mono border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+            />
+          </div>
+          <div className="text-xs font-mono">
+            <span className="text-slate-500 dark:text-zinc-400">Total Target Allocation: </span>
+            <span className={`font-bold ${Math.abs(totalTargetPct - 100) <= 0.5 ? 'text-emerald-500' : 'text-amber-500'}`}>
+              {totalTargetPct}%
+            </span>
+          </div>
+          <div className="flex justify-end">
+            <button
+              onClick={() => runCalculation()}
+              disabled={loading}
+              className="px-4 py-2 rounded-lg bg-sky-500 text-white font-semibold text-xs hover:opacity-95 active:scale-[0.98] transition cursor-pointer flex items-center space-x-1.5"
+            >
+              <Calculator className="w-3.5 h-3.5" />
+              <span>{loading ? 'Calculating...' : 'Compute Orders'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] font-mono uppercase tracking-wider border-b border-slate-200 dark:border-[#1e222d]">
+                <th className="py-2.5 px-3.5">Holding</th>
+                <th className="py-2.5 px-3.5 text-right">Current %</th>
+                <th className="py-2.5 px-3.5 text-right">Target %</th>
+                <th className="py-2.5 px-3.5 text-right">Delta</th>
+                <th className="py-2.5 px-3.5 text-center">Action</th>
+                <th className="py-2.5 px-3.5 text-right">Est. Shares</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-[#1a1d26] text-xs font-mono">
+              {actions.map((act) => {
+                const targetObj = targets.find((t) => t.ticker === act.ticker);
+                return (
+                  <tr key={act.ticker} className="hover:bg-slate-50 dark:hover:bg-[#141720] transition-colors">
+                    <td className="py-2.5 px-3.5 font-sans">
+                      <div className="font-semibold text-slate-900 dark:text-white">{act.name}</div>
+                      <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">{act.ticker}</div>
+                    </td>
+                    <td className="py-2.5 px-3.5 text-right text-slate-600 dark:text-zinc-400">{act.currentPercent}%</td>
+                    <td className="py-2.5 px-3.5 text-right">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={0.5}
+                        value={targetObj?.targetPercent ?? act.targetPercent}
+                        onChange={(e) => {
+                          const val = Number(e.target.value) || 0;
+                          setTargets((prev) => prev.map((t) => (t.ticker === act.ticker ? { ...t, targetPercent: val } : t)));
+                        }}
+                        className="w-20 text-right rounded-lg px-2 py-1 text-xs font-mono border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500"
+                      />
+                    </td>
+                    <td className={`py-2.5 px-3.5 text-right font-semibold privacy-mask ${act.differenceValue >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                      {act.differenceValue >= 0 ? '+' : ''}{fmt(act.differenceValue)}
+                    </td>
+                    <td className="py-2.5 px-3.5 text-center">
+                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
+                        act.action === 'BUY'
+                          ? 'text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/80 dark:border-emerald-800/80'
+                          : act.action === 'SELL'
+                          ? 'text-rose-600 bg-rose-50 border-rose-200 dark:text-rose-400 dark:bg-rose-950/80 dark:border-rose-800/80'
+                          : 'text-slate-600 bg-slate-100 border-slate-200 dark:text-zinc-400 dark:bg-[#1a1e28] dark:border-[#242838]'
+                      }`}>
+                        {act.action}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3.5 text-right text-slate-700 dark:text-zinc-300 privacy-mask">
+                      {act.estimatedShares}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};

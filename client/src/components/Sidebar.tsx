@@ -1,0 +1,687 @@
+import React, { useState, useEffect } from 'react';
+import {
+  LayoutDashboard,
+  PieChart,
+  Coins,
+  Scale,
+  TrendingUp,
+  History,
+  Settings,
+  Activity,
+  PanelLeftClose,
+  PanelLeftOpen,
+  LogOut,
+  Folder,
+  FolderOpen,
+  ChevronDown,
+  ChevronRight,
+  GripVertical,
+  RotateCcw,
+  ExternalLink,
+  FolderPlus,
+  Pencil,
+  Trash2,
+  EyeOff,
+  Eye
+} from 'lucide-react';
+import { PortfolioSummary } from '../types';
+import { useContextMenu } from '../context/ContextMenuContext';
+
+export type NavTab = 'overview' | 'pies' | 'dividends' | 'orders' | 'rebalancer' | 'simulator' | 'settings';
+
+export interface UserProfile {
+  name: string;
+  email: string;
+  avatarUrl?: string;
+}
+
+const DEFAULT_PROFILE: UserProfile = {
+  name: 'Suat Alikoch',
+  email: 'suat.alikoch@gmail.com',
+  avatarUrl: ''
+};
+
+export function loadUserProfile(): UserProfile {
+  try {
+    const raw = localStorage.getItem('p212_profile');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        name: parsed.name || DEFAULT_PROFILE.name,
+        email: !parsed.email || parsed.email === 'suat@portfolio212.pro' ? DEFAULT_PROFILE.email : parsed.email,
+        avatarUrl: parsed.avatarUrl || ''
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_PROFILE;
+}
+
+interface SidebarFolderGroup {
+  id: string;
+  name: string;
+  open: boolean;
+  items: NavTab[];
+  hidden?: boolean;
+}
+
+const DEFAULT_GROUPS: SidebarFolderGroup[] = [
+  { id: 'grp-portfolio', name: 'Portfolio', open: true, items: ['overview', 'pies'] },
+  { id: 'grp-activity', name: 'Activity & Income', open: true, items: ['dividends', 'orders'] },
+  { id: 'grp-tools', name: 'Planning & Tools', open: true, items: ['rebalancer', 'simulator'] }
+];
+
+const MOBILE_NAV_ITEMS: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'pies', label: 'Pies', icon: PieChart },
+  { id: 'dividends', label: 'Divs', icon: Coins },
+  { id: 'orders', label: 'Orders', icon: History },
+  { id: 'rebalancer', label: 'Rebal', icon: Scale },
+  { id: 'simulator', label: 'FIRE', icon: TrendingUp },
+  { id: 'settings', label: 'Settings', icon: Settings }
+];
+
+export const MobileBottomNav: React.FC<{ activeTab: NavTab; onSelectTab: (tab: NavTab) => void }> = ({
+  activeTab,
+  onSelectTab
+}) => (
+  <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#0b0c10]/95 backdrop-blur-md border-t border-slate-200 dark:border-[#1e222d] px-1 py-1.5 flex items-center justify-around">
+    {MOBILE_NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+      const active = activeTab === id;
+      return (
+        <button
+          key={id}
+          onClick={() => onSelectTab(id)}
+          className={`flex flex-col items-center justify-center px-1.5 py-1 rounded-lg min-w-0 flex-1 transition cursor-pointer ${
+            active ? 'text-sky-600 dark:text-sky-400' : 'text-slate-500 dark:text-zinc-400'
+          }`}
+        >
+          <Icon className="w-4 h-4 shrink-0" />
+          <span className={`text-[10px] mt-0.5 truncate ${active ? 'font-semibold' : 'font-medium'}`}>{label}</span>
+        </button>
+      );
+    })}
+  </nav>
+);
+
+const TAB_META: Record<Exclude<NavTab, 'settings'>, { label: string; icon: React.ComponentType<{ className?: string }> }> = {
+  overview: { label: 'Overview', icon: LayoutDashboard },
+  pies: { label: 'AutoInvest Pies', icon: PieChart },
+  dividends: { label: 'Dividends', icon: Coins },
+  orders: { label: 'Order Ledger', icon: History },
+  rebalancer: { label: 'Rebalancer', icon: Scale },
+  simulator: { label: 'FIRE Simulator', icon: TrendingUp }
+};
+
+function loadSavedGroups(): SidebarFolderGroup[] {
+  try {
+    const raw = localStorage.getItem('p212_sidebar_groups');
+    if (raw) {
+      const parsed = JSON.parse(raw) as SidebarFolderGroup[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const present = new Set(parsed.flatMap((g) => g.items));
+        const expected = Object.keys(TAB_META) as Array<Exclude<NavTab, 'settings'>>;
+        if (expected.every((k) => present.has(k))) {
+          return parsed;
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_GROUPS;
+}
+
+interface SidebarProps {
+  activeTab: NavTab;
+  onSelectTab: (tab: NavTab) => void;
+  summary: PortfolioSummary | null;
+  onExit: () => void;
+}
+
+type DragPayload =
+  | { type: 'group'; groupId: string }
+  | { type: 'tab'; tabId: NavTab; fromGroupId: string };
+
+export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summary, onExit }) => {
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    return localStorage.getItem('p212_sidebar_collapsed') === 'true';
+  });
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    const saved = Number(localStorage.getItem('p212_sidebar_width'));
+    return !isNaN(saved) && saved >= 190 && saved <= 380 ? saved : 240;
+  });
+  const [isResizing, setIsResizing] = useState(false);
+  const [groups, setGroups] = useState<SidebarFolderGroup[]>(() => loadSavedGroups());
+  const [dragging, setDragging] = useState<DragPayload | null>(null);
+  const [profile, setProfile] = useState<UserProfile>(() => loadUserProfile());
+  const [imgError, setImgError] = useState(false);
+  const [hiddenTabs, setHiddenTabs] = useState<NavTab[]>(() => {
+    try {
+      const raw = localStorage.getItem('p212_sidebar_hidden_tabs');
+      return raw ? (JSON.parse(raw) as NavTab[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState('');
+  const { openContextMenu } = useContextMenu();
+
+  useEffect(() => {
+    localStorage.setItem('p212_sidebar_hidden_tabs', JSON.stringify(hiddenTabs));
+  }, [hiddenTabs]);
+
+  const expandAllFolders = () => setGroups((prev) => prev.map((g) => ({ ...g, open: true })));
+  const collapseAllFolders = () => setGroups((prev) => prev.map((g) => ({ ...g, open: false })));
+
+  const addNewFolder = () => {
+    const id = `grp-${Date.now()}`;
+    const newGroup: SidebarFolderGroup = { id, name: 'New Folder', open: true, items: [], hidden: false };
+    setCollapsed(false);
+    setGroups((prev) => [...prev, newGroup]);
+    setEditingGroupId(id);
+    setEditingName('New Folder');
+  };
+
+  const startRenameGroup = (group: SidebarFolderGroup) => {
+    setEditingGroupId(group.id);
+    setEditingName(group.name);
+  };
+
+  const commitRenameGroup = (groupId: string) => {
+    const trimmed = editingName.trim();
+    if (trimmed) {
+      setGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, name: trimmed } : g)));
+    }
+    setEditingGroupId(null);
+  };
+
+  const removeFolder = (groupId: string) => {
+    setGroups((prev) => {
+      if (prev.length <= 1) return prev;
+      const target = prev.find((g) => g.id === groupId);
+      const remaining = prev.filter((g) => g.id !== groupId);
+      if (target && target.items.length > 0 && remaining.length > 0) {
+        remaining[0] = { ...remaining[0], items: [...remaining[0].items, ...target.items] };
+      }
+      return remaining;
+    });
+  };
+
+  const toggleHideFolder = (groupId: string, hide: boolean) => {
+    setGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, hidden: hide } : g)));
+  };
+
+  const hideTab = (tabId: NavTab) => {
+    setHiddenTabs((prev) => (prev.includes(tabId) ? prev : [...prev, tabId]));
+  };
+
+  const showTab = (tabId: NavTab) => {
+    setHiddenTabs((prev) => prev.filter((t) => t !== tabId));
+  };
+
+  const unhideAll = () => {
+    setHiddenTabs([]);
+    setGroups((prev) => prev.map((g) => ({ ...g, hidden: false })));
+  };
+
+  const resetSidebarLayout = () => {
+    setGroups(DEFAULT_GROUPS);
+    setHiddenTabs([]);
+    setSidebarWidth(240);
+    setCollapsed(false);
+  };
+
+  const hiddenGroups = groups.filter((g) => g.hidden);
+  const hasHiddenItems = hiddenGroups.length > 0 || hiddenTabs.length > 0;
+
+  useEffect(() => {
+    localStorage.setItem('p212_sidebar_collapsed', String(collapsed));
+  }, [collapsed]);
+
+  useEffect(() => {
+    localStorage.setItem('p212_sidebar_width', String(sidebarWidth));
+  }, [sidebarWidth]);
+
+  useEffect(() => {
+    if (!isResizing) return;
+    const onMouseMove = (e: MouseEvent) => {
+      const nextWidth = Math.max(190, Math.min(380, e.clientX));
+      setSidebarWidth(nextWidth);
+    };
+    const onMouseUp = () => {
+      setIsResizing(false);
+    };
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'col-resize';
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [isResizing]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        setCollapsed((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('p212_sidebar_groups', JSON.stringify(groups));
+  }, [groups]);
+
+  useEffect(() => {
+    const onProfileUpdate = () => {
+      setProfile(loadUserProfile());
+      setImgError(false);
+    };
+    window.addEventListener('p212_profile_updated', onProfileUpdate);
+    return () => window.removeEventListener('p212_profile_updated', onProfileUpdate);
+  }, []);
+
+  const curr =
+    summary?.currency === 'EUR' ? '€' : summary?.currency === 'USD' ? '$' : summary?.currency === 'GBP' ? '£' : `${summary?.currency || 'EUR'} `;
+  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const isGain = (summary?.totalPpl ?? 0) >= 0;
+
+  const initials =
+    profile.name
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0].toUpperCase())
+      .join('') || 'U';
+
+  const toggleGroup = (groupId: string) => {
+    setGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, open: !g.open } : g)));
+  };
+
+  // Live animated group swap while dragging
+  const handleDragEnterGroup = (targetGroupId: string) => {
+    if (!dragging) return;
+    if (dragging.type === 'group' && dragging.groupId !== targetGroupId) {
+      setGroups((prev) => {
+        const fromIdx = prev.findIndex((g) => g.id === dragging.groupId);
+        const toIdx = prev.findIndex((g) => g.id === targetGroupId);
+        if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return prev;
+        const next = [...prev];
+        const [moved] = next.splice(fromIdx, 1);
+        next.splice(toIdx, 0, moved);
+        return next;
+      });
+    } else if (dragging.type === 'tab') {
+      // If dragging a tab onto a folder header (e.g. empty folder), move tab into that folder
+      setGroups((prev) => {
+        const targetGroup = prev.find((g) => g.id === targetGroupId);
+        if (!targetGroup || targetGroup.items.includes(dragging.tabId)) return prev;
+        return prev.map((g) => {
+          if (g.id === targetGroupId) {
+            return { ...g, open: true, items: [...g.items, dragging.tabId] };
+          }
+          return { ...g, items: g.items.filter((t) => t !== dragging.tabId) };
+        });
+      });
+      setDragging({ type: 'tab', tabId: dragging.tabId, fromGroupId: targetGroupId });
+    }
+  };
+
+  // Live animated tab swap while dragging (within or across folders)
+  const handleDragEnterTab = (targetTab: NavTab, targetGroupId: string) => {
+    if (!dragging || dragging.type !== 'tab' || dragging.tabId === targetTab) return;
+
+    setGroups((prev) => {
+      const next = prev.map((g) => ({ ...g, items: [...g.items] }));
+      const sourceGroup = next.find((g) => g.items.includes(dragging.tabId));
+      const destGroup = next.find((g) => g.id === targetGroupId);
+      if (!sourceGroup || !destGroup) return prev;
+
+      const srcIdx = sourceGroup.items.indexOf(dragging.tabId);
+      sourceGroup.items.splice(srcIdx, 1);
+
+      const destIdx = destGroup.items.indexOf(targetTab);
+      if (destIdx === -1) {
+        destGroup.items.push(dragging.tabId);
+      } else {
+        destGroup.items.splice(destIdx, 0, dragging.tabId);
+      }
+      return next;
+    });
+
+    if (dragging.fromGroupId !== targetGroupId) {
+      setDragging({ type: 'tab', tabId: dragging.tabId, fromGroupId: targetGroupId });
+    }
+  };
+
+  return (
+    <aside
+      style={{ width: collapsed ? 64 : sidebarWidth }}
+      onContextMenu={(e) =>
+        openContextMenu(e, 'Sidebar', [
+          { id: 'new-folder', label: 'New Folder', icon: <FolderPlus className="w-3.5 h-3.5" />, onClick: addNewFolder },
+          { id: 'toggle-sidebar', label: collapsed ? 'Expand Sidebar' : 'Collapse Sidebar', icon: collapsed ? <PanelLeftOpen className="w-3.5 h-3.5" /> : <PanelLeftClose className="w-3.5 h-3.5" />, shortcut: '⌘B', onClick: () => setCollapsed((p) => !p) },
+          { type: 'separator' },
+          { id: 'expand-all', label: 'Expand All Folders', icon: <FolderOpen className="w-3.5 h-3.5" />, onClick: expandAllFolders },
+          { id: 'collapse-all', label: 'Collapse All Folders', icon: <Folder className="w-3.5 h-3.5" />, onClick: collapseAllFolders },
+          ...(hasHiddenItems
+            ? [
+                { type: 'separator' as const },
+                { id: 'unhide-all', label: 'Show All Hidden Items', icon: <Eye className="w-3.5 h-3.5" />, onClick: unhideAll },
+                ...hiddenGroups.map((hg) => ({
+                  id: `show-grp-${hg.id}`,
+                  label: `Show Folder: ${hg.name}`,
+                  icon: <FolderOpen className="w-3.5 h-3.5" />,
+                  onClick: () => toggleHideFolder(hg.id, false)
+                })),
+                ...hiddenTabs.map((ht) => ({
+                  id: `show-tab-${ht}`,
+                  label: `Show Tab: ${TAB_META[ht as Exclude<NavTab, 'settings'>]?.label || ht}`,
+                  icon: <Eye className="w-3.5 h-3.5" />,
+                  onClick: () => showTab(ht)
+                }))
+              ]
+            : []),
+          { type: 'separator' },
+          { id: 'reset-layout', label: 'Reset Sidebar Layout', icon: <RotateCcw className="w-3.5 h-3.5" />, onClick: resetSidebarLayout },
+          { type: 'separator' },
+          { id: 'settings', label: 'Open Settings', icon: <Settings className="w-3.5 h-3.5" />, onClick: () => onSelectTab('settings') },
+          { id: 'lock', label: 'Lock Session', icon: <LogOut className="w-3.5 h-3.5" />, danger: true, onClick: onExit }
+        ])
+      }
+      className={`relative sticky top-0 h-screen shrink-0 hidden md:flex flex-col border-r border-slate-200 dark:border-[#1e222d] bg-white dark:bg-[#0b0c10] ${isResizing ? '' : 'transition-[width] duration-200'
+        }`}
+    >
+      {/* Top Logo Header */}
+      <div
+        className={`h-14 flex items-center border-b border-slate-200 dark:border-[#1e222d] ${collapsed ? 'justify-center px-2' : 'justify-between px-4'
+          }`}
+      >
+        {!collapsed && (
+          <div className="flex items-center space-x-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-sky-500 flex items-center justify-center text-white shadow-xs shrink-0">
+              <Activity className="w-4 h-4" />
+            </div>
+            <div className="truncate">
+              <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-none">
+                Terminal
+              </div>
+              <div className="text-[10px] font-mono uppercase tracking-wider text-sky-600 dark:text-sky-400 mt-0.5">
+                Investing
+              </div>
+            </div>
+          </div>
+        )}
+
+        <button
+          onClick={() => setCollapsed((prev) => !prev)}
+          title={collapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
+          className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-[#141720] hover:text-slate-900 dark:hover:text-white transition active:scale-[0.98] cursor-pointer"
+        >
+          {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+        </button>
+      </div>
+
+      {/* Persistent Portfolio Value & Return Card */}
+      {!collapsed && summary && (
+        <div className="px-3 pt-3">
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] space-y-2">
+            <div>
+              <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                Total Portfolio
+              </div>
+              <div className="text-base font-bold font-mono tabular-nums tracking-tight text-slate-900 dark:text-white mt-0.5 privacy-mask">
+                {fmt(summary.totalValue)}
+              </div>
+            </div>
+            <div className="pt-1.5 border-t border-slate-200/70 dark:border-[#1a1e28] flex items-center justify-between text-[11px] font-mono">
+              <span className="text-slate-500 dark:text-zinc-400">Return</span>
+              <span className={`font-semibold privacy-mask ${isGain ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                {isGain ? '+' : ''}{fmt(summary.totalPpl)} ({isGain ? '+' : ''}{summary.totalReturnPercent}%)
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Draggable & Collapsible Folder Groups */}
+      <nav className={`flex-1 overflow-y-auto ${collapsed ? 'p-2 space-y-1' : 'p-3 space-y-2.5'}`}>
+        {collapsed ? (
+          groups
+            .filter((g) => !g.hidden)
+            .flatMap((g) => g.items)
+            .filter((tabId) => !hiddenTabs.includes(tabId))
+            .map((tabId) => {
+            const meta = TAB_META[tabId as Exclude<NavTab, 'settings'>];
+            if (!meta) return null;
+            const Icon = meta.icon;
+            const active = activeTab === tabId;
+            return (
+              <button
+                key={tabId}
+                onClick={() => onSelectTab(tabId)}
+                title={meta.label}
+                className={`w-full flex items-center justify-center px-2 py-2.5 rounded-lg text-xs font-medium transition cursor-pointer active:scale-[0.98] ${active
+                  ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-700 dark:text-sky-400 font-semibold border border-sky-200/70 dark:border-sky-800/40'
+                  : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-50 dark:hover:bg-[#141720] hover:text-slate-900 dark:hover:text-white border border-transparent'
+                  }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+              </button>
+            );
+          })
+        ) : (
+          groups
+            .filter((g) => !g.hidden)
+            .map((group) => {
+            const isDraggingGroup = dragging?.type === 'group' && dragging.groupId === group.id;
+            const visibleItems = group.items.filter((tabId) => !hiddenTabs.includes(tabId));
+            return (
+              <div
+                key={group.id}
+                draggable={editingGroupId !== group.id}
+                onDragStart={(e) => {
+                  e.stopPropagation();
+                  e.dataTransfer.effectAllowed = 'move';
+                  setDragging({ type: 'group', groupId: group.id });
+                }}
+                onDragEnter={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleDragEnterGroup(group.id);
+                }}
+                onDragOver={(e) => e.preventDefault()}
+                onDragEnd={() => setDragging(null)}
+                className={`rounded-xl transition-all duration-200 ${isDraggingGroup ? 'opacity-50 scale-[0.98] ring-1 ring-sky-500/50 bg-sky-500/5' : ''
+                  }`}
+              >
+                {/* Folder Header */}
+                <div
+                  onClick={() => {
+                    if (editingGroupId !== group.id) toggleGroup(group.id);
+                  }}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    startRenameGroup(group);
+                  }}
+                  onContextMenu={(e) =>
+                    openContextMenu(e, `Folder: ${group.name}`, [
+                      { id: 'toggle-folder', label: group.open ? 'Collapse Folder' : 'Expand Folder', icon: group.open ? <Folder className="w-3.5 h-3.5" /> : <FolderOpen className="w-3.5 h-3.5" />, onClick: () => toggleGroup(group.id) },
+                      { id: 'rename-folder', label: 'Rename Folder', icon: <Pencil className="w-3.5 h-3.5" />, onClick: () => startRenameGroup(group) },
+                      { id: 'new-folder', label: 'New Folder', icon: <FolderPlus className="w-3.5 h-3.5" />, onClick: addNewFolder },
+                      { type: 'separator' },
+                      { id: 'hide-folder', label: 'Hide Folder', icon: <EyeOff className="w-3.5 h-3.5" />, onClick: () => toggleHideFolder(group.id, true) },
+                      { id: 'remove-folder', label: 'Remove Folder', icon: <Trash2 className="w-3.5 h-3.5" />, danger: true, disabled: groups.length <= 1, onClick: () => removeFolder(group.id) },
+                      { type: 'separator' },
+                      { id: 'reset-layout', label: 'Reset Default Layout', icon: <RotateCcw className="w-3.5 h-3.5" />, onClick: resetSidebarLayout }
+                    ])
+                  }
+                  className="group flex items-center justify-between px-2 py-1.5 rounded-lg text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 hover:bg-slate-50 dark:hover:bg-[#141720] cursor-pointer select-none transition-colors"
+                >
+                  <div className="flex items-center space-x-1.5 min-w-0 flex-1">
+                    <GripVertical className="w-3 h-3 text-slate-300 dark:text-zinc-600 opacity-0 group-hover:opacity-100 transition-opacity cursor-grab shrink-0" />
+                    {group.open ? (
+                      <FolderOpen className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                    ) : (
+                      <Folder className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 shrink-0" />
+                    )}
+                    {editingGroupId === group.id ? (
+                      <input
+                        autoFocus
+                        value={editingName}
+                        onChange={(e) => setEditingName(e.target.value)}
+                        onClick={(e) => e.stopPropagation()}
+                        onBlur={() => commitRenameGroup(group.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') commitRenameGroup(group.id);
+                          if (e.key === 'Escape') setEditingGroupId(null);
+                        }}
+                        className="w-full bg-white dark:bg-[#141720] text-slate-900 dark:text-white border border-sky-500 rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider focus:outline-none"
+                      />
+                    ) : (
+                      <span className="truncate">{group.name}</span>
+                    )}
+                  </div>
+                  {group.open ? (
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                  ) : (
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                  )}
+                </div>
+
+                {/* Folder Items */}
+                {group.open && (
+                  <div className="mt-1 pl-2 space-y-1 border-l border-slate-200/80 dark:border-[#1e222d] ml-3">
+                    {visibleItems.map((tabId) => {
+                      const meta = TAB_META[tabId as Exclude<NavTab, 'settings'>];
+                      if (!meta) return null;
+                      const Icon = meta.icon;
+                      const active = activeTab === tabId;
+                      const isDraggingTab = dragging?.type === 'tab' && dragging.tabId === tabId;
+
+                      return (
+                        <button
+                          key={tabId}
+                          draggable
+                          onDragStart={(e) => {
+                            e.stopPropagation();
+                            e.dataTransfer.effectAllowed = 'move';
+                            setDragging({ type: 'tab', tabId, fromGroupId: group.id });
+                          }}
+                          onDragEnter={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleDragEnterTab(tabId, group.id);
+                          }}
+                          onDragOver={(e) => e.preventDefault()}
+                          onDragEnd={(e) => {
+                            e.stopPropagation();
+                            setDragging(null);
+                          }}
+                          onClick={() => onSelectTab(tabId)}
+                          onContextMenu={(e) =>
+                            openContextMenu(e, `Tab: ${meta.label}`, [
+                              { id: 'open-tab', label: `Open ${meta.label}`, icon: <ExternalLink className="w-3.5 h-3.5" />, onClick: () => onSelectTab(tabId) },
+                              { id: 'hide-tab', label: `Hide ${meta.label}`, icon: <EyeOff className="w-3.5 h-3.5" />, onClick: () => hideTab(tabId) },
+                              { type: 'separator' },
+                              { id: 'toggle-folder', label: group.open ? `Collapse "${group.name}"` : `Expand "${group.name}"`, icon: <Folder className="w-3.5 h-3.5" />, onClick: () => toggleGroup(group.id) },
+                              { id: 'toggle-sidebar', label: collapsed ? 'Expand Sidebar' : 'Collapse Sidebar', icon: <PanelLeftClose className="w-3.5 h-3.5" />, shortcut: '⌘B', onClick: () => setCollapsed((p) => !p) },
+                              { id: 'reset-layout', label: 'Reset Default Layout', icon: <RotateCcw className="w-3.5 h-3.5" />, onClick: resetSidebarLayout }
+                            ])
+                          }
+                          className={`group/item w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 cursor-pointer active:scale-[0.98] ${isDraggingTab ? 'opacity-45 scale-[0.97] ring-1 ring-sky-500/60' : ''
+                            } ${active
+                              ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-700 dark:text-sky-400 font-semibold border border-sky-200/70 dark:border-sky-800/40'
+                              : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-50 dark:hover:bg-[#141720] hover:text-slate-900 dark:hover:text-white border border-transparent'
+                            }`}
+                        >
+                          <div className="flex items-center space-x-2 min-w-0">
+                            <Icon className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{meta.label}</span>
+                          </div>
+                          <GripVertical className="w-3 h-3 text-slate-300 dark:text-zinc-600 opacity-0 group-hover/item:opacity-100 transition-opacity cursor-grab shrink-0" />
+                        </button>
+                      );
+                    })}
+                    {visibleItems.length === 0 && (
+                      <div className="px-2.5 py-2 text-[10px] font-mono text-slate-400 dark:text-zinc-600 italic">
+                        Drop tab here
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </nav>
+
+      {/* Bottom Profile, Settings & Exit */}
+      <div className={`border-t border-slate-200 dark:border-[#1e222d] ${collapsed ? 'p-2 flex flex-col items-center space-y-2' : 'p-3 flex items-center justify-between gap-2'}`}>
+        <div className={`flex items-center min-w-0 ${collapsed ? 'justify-center' : 'space-x-2.5 flex-1'}`}>
+          {profile.avatarUrl && !imgError ? (
+            <img
+              src={profile.avatarUrl}
+              alt={profile.name}
+              onError={() => setImgError(true)}
+              className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-[#242838] shrink-0"
+            />
+          ) : (
+            <div className="w-8 h-8 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xs font-bold font-mono shrink-0">
+              {initials}
+            </div>
+          )}
+
+          {!collapsed && (
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{profile.name}</div>
+              <div className="text-[10px] text-slate-500 dark:text-zinc-400 truncate">{profile.email}</div>
+            </div>
+          )}
+        </div>
+
+        <div className={`flex shrink-0 ${collapsed ? 'flex-col items-center space-y-1' : 'items-center space-x-1'}`}>
+          <button
+            onClick={() => onSelectTab('settings')}
+            title="Settings"
+            className={`w-8 h-8 flex items-center justify-center rounded-lg transition active:scale-[0.98] cursor-pointer border ${
+              activeTab === 'settings'
+                ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-700 dark:text-sky-400 border-sky-200/70 dark:border-sky-800/40'
+                : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300'
+            }`}
+          >
+            <Settings className="w-3.5 h-3.5 shrink-0" />
+          </button>
+
+          <button
+            onClick={onExit}
+            title="Exit Terminal"
+            className="w-8 h-8 flex items-center justify-center rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-900/40 dark:border-rose-900/60 transition active:scale-[0.98] cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
+          </button>
+        </div>
+      </div>
+
+      {/* Right-edge Resize Handle */}
+      {!collapsed && (
+        <div
+          onMouseDown={() => setIsResizing(true)}
+          onDoubleClick={() => setSidebarWidth(240)}
+          title="Drag to resize sidebar (double-click to reset)"
+          className={`absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize transition-colors z-20 ${isResizing ? 'bg-sky-500/60' : 'hover:bg-sky-500/35'
+            }`}
+        />
+      )}
+    </aside>
+  );
+};

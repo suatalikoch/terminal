@@ -1,0 +1,563 @@
+import {
+  AccountCash,
+  RawPosition,
+  DividendRecord,
+  OrderRecord,
+  CashTransactionRecord,
+  PieRecord,
+  T212Environment,
+  PortfolioSummary
+} from './types.js';
+import { enrichPortfolio } from './analytics.js';
+import { resolveMetadata, isAccumulatingEtf } from './metadata.js';
+import { fetchTrailingDividendYield } from './marketData.js';
+import { dbService } from './db.js';
+
+interface CacheEntry<T> {
+  data: T;
+  timestamp: number;
+}
+
+export interface EndpointRateSpec {
+  id: string;
+  pattern: RegExp;
+  minIntervalMs: number;
+  description: string;
+  officialLimit: string;
+}
+
+export const ENDPOINT_RATE_SPECS: EndpointRateSpec[] = [
+  { id: 'portfolio', pattern: /^\/equity\/portfolio/, minIntervalMs: 1000, description: 'Open Positions', officialLimit: '1 req / 1s' },
+  { id: 'cash', pattern: /^\/equity\/account\/cash/, minIntervalMs: 5000, description: 'Account Cash', officialLimit: '1 req / 5s' },
+  { id: 'pies', pattern: /^\/equity\/pies/, minIntervalMs: 5000, description: 'AutoInvest Pies', officialLimit: '1 req / 5s' },
+  { id: 'history_dividends', pattern: /^\/equity\/history\/dividends/, minIntervalMs: 3000, description: 'Dividends Ledger', officialLimit: '20 req / 60s' },
+  { id: 'history_orders', pattern: /^\/equity\/history\/orders/, minIntervalMs: 3000, description: 'Orders Ledger', officialLimit: '20 req / 60s' },
+  { id: 'history_transactions', pattern: /^\/equity\/history\/transactions/, minIntervalMs: 3000, description: 'Cash Transactions', officialLimit: '20 req / 60s' },
+  { id: 'orders', pattern: /^\/equity\/orders/, minIntervalMs: 3000, description: 'Active Orders', officialLimit: '20 req / 60s' }
+];
+
+export interface RateLimitStatusItem {
+  id: string;
+  description: string;
+  officialLimit: string;
+  configuredIntervalMs: number;
+  dynamicIntervalMs: number;
+  lastRequestTime: number;
+  lastSuccessfulFetch: number;
+  remaining?: number;
+  reset?: number;
+  totalCallsRequested: number;
+  totalNetworkCallsMade: number;
+  totalServedFromCacheUnderRateLimit: number;
+  total429Backoffs: number;
+  status: 'OPTIMAL_MAX_RATE' | 'COOLDOWN' | 'BACKOFF_429';
+  retryAfterUntil?: number;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const BGN_TO_EUR_RATE = 1.95583;
+const BULGARIA_EURO_DATE_MS = new Date('2026-01-01T00:00:00Z').getTime();
+
+function normalizeDividendAmountToEur(item: any, paidOn: string): number {
+  const paidTime = new Date(paidOn).getTime();
+  const isPreEuro = !isNaN(paidTime) && paidTime < BULGARIA_EURO_DATE_MS;
+  const rawAmount = Number(item.amount ?? 0) || 0;
+  const amountInEuro = Number(item.amountInEuro ?? 0) || 0;
+
+  if (isPreEuro) {
+    if (amountInEuro > 0) return amountInEuro;
+    const itemCurr = String(item.currency || 'BGN').toUpperCase();
+    if (itemCurr !== 'EUR') {
+      return Number((rawAmount / BGN_TO_EUR_RATE).toFixed(6));
+    }
+  }
+
+  return rawAmount > 0 ? rawAmount : amountInEuro;
+}
+
+export function cleanT212Path(rawPath: string): string {
+  if (!rawPath) return '';
+  let path = rawPath.trim();
+  try {
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      const parsed = new URL(path);
+      path = parsed.pathname + parsed.search;
+    }
+  } catch {
+    // ignore
+  }
+  path = path.replace(/^\/?api\/v0/, '');
+  return path.startsWith('/') ? path : `/${path}`;
+}
+
+export class Trading212Service {
+  private cache = new Map<string, CacheEntry<any>>();
+  private inFlight = new Map<string, Promise<any>>();
+  private rateLimitTrackers = new Map<string, RateLimitStatusItem>();
+  private inMemoryApiKey = process.env.T212_API_KEY || '';
+  private inMemoryApiSecret = process.env.T212_API_SECRET || '';
+  private inMemoryEnv: T212Environment = (process.env.T212_ENV as T212Environment) || 'demo';
+
+  public setCredentials(apiKey: string, apiSecret: string = '', env: T212Environment) {
+    this.inMemoryApiKey = apiKey.trim();
+    this.inMemoryApiSecret = apiSecret.trim();
+    this.inMemoryEnv = env;
+    this.cache.clear();
+    this.inFlight.clear();
+    this.rateLimitTrackers.clear();
+  }
+
+  public clearCache() {
+    this.cache.clear();
+    this.inFlight.clear();
+  }
+
+  private getEffectiveKey(k?: string) {
+    return (k ?? this.inMemoryApiKey).trim();
+  }
+  private getEffectiveSecret(s?: string) {
+    return (s ?? this.inMemoryApiSecret).trim();
+  }
+  private getEffectiveEnv(e?: string): T212Environment {
+    const v = (e ?? this.inMemoryEnv).toLowerCase();
+    return v === 'live' ? 'live' : 'demo';
+  }
+  private getBaseUrl(env: T212Environment) {
+    return env === 'live' ? 'https://live.trading212.com/api/v0' : 'https://demo.trading212.com/api/v0';
+  }
+
+  private buildAuthHeader(apiKey: string, apiSecret?: string): string {
+    const key = apiKey.trim();
+    const secret = (apiSecret || '').trim();
+    if (key.toLowerCase().startsWith('basic ')) return key;
+    if (key.includes(':')) return `Basic ${Buffer.from(key).toString('base64')}`;
+    if (key && secret) return `Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`;
+    return key;
+  }
+
+  private getRateTracker(endpoint: string, apiKey: string, env: T212Environment) {
+    const spec = ENDPOINT_RATE_SPECS.find((s) => s.pattern.test(endpoint)) || {
+      id: 'default',
+      pattern: /.*/,
+      minIntervalMs: 2000,
+      description: 'General Endpoint',
+      officialLimit: 'Dynamic'
+    };
+    const trackerKey = `${apiKey.slice(0, 6)}_${env}_${spec.id}`;
+    let tracker = this.rateLimitTrackers.get(trackerKey);
+    if (!tracker) {
+      tracker = {
+        id: spec.id,
+        description: spec.description,
+        officialLimit: spec.officialLimit,
+        configuredIntervalMs: spec.minIntervalMs,
+        dynamicIntervalMs: spec.minIntervalMs,
+        lastRequestTime: 0,
+        lastSuccessfulFetch: 0,
+        totalCallsRequested: 0,
+        totalNetworkCallsMade: 0,
+        totalServedFromCacheUnderRateLimit: 0,
+        total429Backoffs: 0,
+        status: 'OPTIMAL_MAX_RATE'
+      };
+      this.rateLimitTrackers.set(trackerKey, tracker);
+    }
+    return tracker;
+  }
+
+  public getAllRateLimitStatuses(apiKey?: string, env?: string): RateLimitStatusItem[] {
+    const key = this.getEffectiveKey(apiKey);
+    const environment = this.getEffectiveEnv(env);
+    return ENDPOINT_RATE_SPECS.map((spec) => this.getRateTracker(spec.pattern.source.replace('^', '').replace(/\\/g, ''), key, environment));
+  }
+
+  private async fetchT212<T>(
+    endpoint: string,
+    apiKey: string,
+    apiSecret: string | undefined,
+    env: T212Environment,
+    retryCount = 0,
+    forceBypassCache = false
+  ): Promise<T> {
+    const url = `${this.getBaseUrl(env)}${endpoint}`;
+    const authHeader = this.buildAuthHeader(apiKey, apiSecret);
+    const cacheKey = `${apiKey.slice(0, 6)}_${env}_${endpoint}`;
+    const tracker = this.getRateTracker(endpoint, apiKey, env);
+    tracker.totalCallsRequested++;
+
+    const now = Date.now();
+    const cached = this.cache.get(cacheKey);
+
+    if (tracker.retryAfterUntil && now < tracker.retryAfterUntil) {
+      if (cached) {
+        tracker.totalServedFromCacheUnderRateLimit++;
+        tracker.status = 'BACKOFF_429';
+        return cached.data as T;
+      }
+      await sleep(tracker.retryAfterUntil - now);
+    }
+
+    const elapsed = now - tracker.lastRequestTime;
+    if (!forceBypassCache && cached && elapsed < tracker.dynamicIntervalMs) {
+      tracker.totalServedFromCacheUnderRateLimit++;
+      tracker.status = 'OPTIMAL_MAX_RATE';
+      return cached.data as T;
+    }
+
+    const existingFlight = this.inFlight.get(cacheKey);
+    if (existingFlight) return existingFlight as Promise<T>;
+
+    const hasRemainingQuota = tracker.remaining !== undefined ? tracker.remaining > 1 : false;
+    if (elapsed < tracker.dynamicIntervalMs && !cached && !hasRemainingQuota) {
+      await sleep(tracker.dynamicIntervalMs - elapsed);
+    }
+
+    const promise = (async () => {
+      try {
+        tracker.lastRequestTime = Date.now();
+        tracker.totalNetworkCallsMade++;
+
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: { Authorization: authHeader, 'Content-Type': 'application/json' }
+        });
+
+        const hLimit = response.headers.get('x-ratelimit-limit');
+        const hPeriod = response.headers.get('x-ratelimit-period');
+        const hRemaining = response.headers.get('x-ratelimit-remaining');
+        const hReset = response.headers.get('x-ratelimit-reset');
+        const hRetryAfter = response.headers.get('retry-after');
+
+        if (hLimit) tracker.dynamicIntervalMs = tracker.configuredIntervalMs;
+        if (hPeriod && hLimit && Number(hLimit) > 0) {
+          tracker.dynamicIntervalMs = Math.max(900, Math.ceil((Number(hPeriod) * 1000) / Number(hLimit)) + 50);
+        }
+        if (hRemaining != null) tracker.remaining = Number(hRemaining);
+        if (hReset != null) tracker.reset = Number(hReset);
+
+        if (response.status === 429) {
+          tracker.total429Backoffs++;
+          tracker.status = 'BACKOFF_429';
+          const waitMs = (Number(hRetryAfter) || 5) * 1000 + 400;
+          tracker.retryAfterUntil = Date.now() + waitMs;
+          if (cached) return cached.data as T;
+          if (retryCount < 2) {
+            await sleep(waitMs);
+            return this.fetchT212<T>(endpoint, apiKey, apiSecret, env, retryCount + 1, forceBypassCache);
+          }
+          throw new Error(`Trading 212 rate limit exceeded (429) on ${endpoint}`);
+        }
+
+        if (response.status === 401 || response.status === 403) {
+          throw new Error(`Authentication failed (${response.status}) for Trading 212 [${env.toUpperCase()}].`);
+        }
+
+        if (!response.ok) {
+          throw new Error(`Trading 212 API error ${response.status} on ${endpoint}`);
+        }
+
+        const data = (await response.json()) as T;
+        tracker.lastSuccessfulFetch = Date.now();
+        tracker.status = 'OPTIMAL_MAX_RATE';
+        this.cache.set(cacheKey, { data, timestamp: Date.now() });
+        return data;
+      } finally {
+        this.inFlight.delete(cacheKey);
+      }
+    })();
+
+    this.inFlight.set(cacheKey, promise);
+    return promise;
+  }
+
+  public async verifyConnection(apiKey: string, apiSecret: string = '', env: T212Environment) {
+    try {
+      const cash = await this.fetchT212<AccountCash>('/equity/account/cash', apiKey, apiSecret, env, 0, true);
+      return { success: true, message: `Connected to Trading 212 (${env.toUpperCase()})`, cash };
+    } catch (err: any) {
+      return { success: false, message: err.message || 'Connection failed' };
+    }
+  }
+
+  public async getPies(apiKey?: string, apiSecret?: string, env?: string, positions: RawPosition[] = []): Promise<PieRecord[]> {
+    const key = this.getEffectiveKey(apiKey);
+    const secret = this.getEffectiveSecret(apiSecret);
+    const environment = this.getEffectiveEnv(env);
+    if (!key) throw new Error('T212_API_KEY is not configured in server/.env');
+
+    try {
+      const piesList = await this.fetchT212<any[]>('/equity/pies', key, secret, environment);
+      if (!Array.isArray(piesList)) return [];
+
+      const posMap = new Map<string, RawPosition>();
+      positions.forEach((p) => posMap.set(p.ticker, p));
+
+      const detailed: PieRecord[] = [];
+      for (let i = 0; i < piesList.length; i++) {
+        const p = piesList[i];
+        const id = p.id;
+        let detail = p;
+        if (id != null) {
+          try {
+            detail = await this.fetchT212<any>(`/equity/pies/${id}`, key, secret, environment);
+          } catch {
+            // fallback to summary
+          }
+        }
+        const settings = detail.settings || p;
+        const resultObj = detail.result || p.result || {};
+        const rawInstruments = Array.isArray(detail.instruments) ? detail.instruments : [];
+
+        const instruments = rawInstruments.map((inst: any) => {
+          const ticker = inst.ticker || 'UNKNOWN';
+          const meta = resolveMetadata(ticker);
+          const pos = posMap.get(ticker);
+          const ownedQuantity = Number(inst.ownedQuantity ?? pos?.pieQuantity ?? 0);
+          const res = inst.result || {};
+          const investedValue = Number(res.priceAvgInvestedValue ?? 0);
+          const value = Number(res.priceAvgValue ?? (pos ? ownedQuantity * pos.currentPrice : 0));
+          const pnl = Number(res.priceAvgResult ?? value - investedValue);
+          return {
+            ticker,
+            name: meta.name,
+            targetShare: Number(inst.expectedShare ?? 0),
+            currentShare: Number(inst.currentShare ?? 0),
+            ownedQuantity: Number(ownedQuantity.toFixed(4)),
+            investedValue: Number(investedValue.toFixed(2)),
+            value: Number(value.toFixed(2)),
+            result: Number(pnl.toFixed(2))
+          };
+        });
+
+        const invested = Number(resultObj.priceAvgInvestedValue ?? 0) || instruments.reduce((s: number, x: any) => s + x.investedValue, 0);
+        const value = Number(resultObj.priceAvgValue ?? 0) || instruments.reduce((s: number, x: any) => s + x.value, 0);
+        const result = Number(resultObj.priceAvgResult ?? value - invested);
+        const yieldPct = invested > 0 ? Number(((result / invested) * 100).toFixed(2)) : 0;
+
+        detailed.push({
+          id: Number(settings.id ?? id ?? i + 1),
+          name: settings.name || `Pie #${i + 1}`,
+          status: String(detail.status || settings.status || 'ACTIVE').toUpperCase(),
+          progress: Number(detail.progress ?? 1),
+          yield: yieldPct,
+          result: Number(result.toFixed(2)),
+          cash: Number(detail.cash ?? 0),
+          invested: Number(invested.toFixed(2)),
+          value: Number(value.toFixed(2)),
+          dividendCashAction: settings.dividendCashAction || 'REINVEST',
+          instruments
+        });
+      }
+      return detailed;
+    } catch {
+      return [];
+    }
+  }
+
+  public async getDividends(apiKey?: string, apiSecret?: string, env?: string): Promise<DividendRecord[]> {
+    const key = this.getEffectiveKey(apiKey);
+    const secret = this.getEffectiveSecret(apiSecret);
+    const environment = this.getEffectiveEnv(env);
+    if (!key) throw new Error('T212_API_KEY is not configured in server/.env');
+
+    const all: DividendRecord[] = [];
+    let endpoint: string | null = '/equity/history/dividends?limit=50';
+    let page = 0;
+
+    while (endpoint && page < 10) {
+      try {
+        const res = await this.fetchT212<any>(endpoint, key, secret, environment);
+        const items = Array.isArray(res?.items) ? res.items : Array.isArray(res) ? res : [];
+        items.forEach((item: any, idx: number) => {
+          const ticker = item.ticker || item.instrumentCode || 'UNKNOWN';
+          const paidOn = item.paidOn || item.paymentDate || item.date || new Date().toISOString();
+          const amount = normalizeDividendAmountToEur(item, paidOn);
+          const quantity = Number(item.quantity ?? 0) || 0;
+          const gross = Number(item.grossAmountPerShare ?? 0) || (amount > 0 && quantity > 0 ? Number((amount / quantity).toFixed(4)) : 0);
+          all.push({
+            id: item.id || `div-${page}-${idx}`,
+            ticker,
+            amount,
+            grossAmountPerShare: gross,
+            paidOn,
+            quantity
+          });
+        });
+
+        if (typeof res?.nextPagePath === 'string' && res.nextPagePath.trim()) {
+          endpoint = cleanT212Path(res.nextPagePath);
+          page++;
+          await sleep(150);
+        } else {
+          break;
+        }
+      } catch {
+        break;
+      }
+    }
+    if (all.length > 0) dbService.upsertDividends(environment, all);
+    const persisted = dbService.getDividends(environment);
+    const records = persisted.length > 0 ? persisted : all;
+    return records.map((d) => {
+      const meta = resolveMetadata(d.ticker);
+      return {
+        ...d,
+        name: d.name || meta.name,
+        logoUrl: d.logoUrl || meta.logoUrl
+      };
+    });
+  }
+
+  public async getTransactions(apiKey?: string, apiSecret?: string, env?: string): Promise<CashTransactionRecord[]> {
+    const key = this.getEffectiveKey(apiKey);
+    const secret = this.getEffectiveSecret(apiSecret);
+    const environment = this.getEffectiveEnv(env);
+    if (!key) throw new Error('T212_API_KEY is not configured in server/.env');
+
+    const cacheKey = `tx_${key.slice(0, 8)}_${environment}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < 60000) return cached.data as CashTransactionRecord[];
+
+    const allTx: CashTransactionRecord[] = [];
+    let endpoint: string | null = '/equity/history/transactions?limit=50';
+    let page = 0;
+
+    while (endpoint && page < 15) {
+      try {
+        const res = await this.fetchT212<any>(endpoint, key, secret, environment);
+        const items = Array.isArray(res?.items) ? res.items : Array.isArray(res) ? res : [];
+        items.forEach((item: any, idx: number) => {
+          allTx.push({
+            id: item.id || `tx-${page}-${idx}`,
+            type: String(item.type || 'DEPOSIT').toUpperCase(),
+            amount: Number(item.amount) || 0,
+            currency: item.currency || 'EUR',
+            dateTime: item.dateTime || item.date || item.createdTime || new Date().toISOString()
+          });
+        });
+        if (typeof res?.nextPagePath === 'string' && res.nextPagePath.trim()) {
+          endpoint = cleanT212Path(res.nextPagePath);
+          page++;
+          await sleep(150);
+        } else {
+          break;
+        }
+      } catch {
+        break;
+      }
+    }
+    if (allTx.length > 0) dbService.upsertTransactions(environment, allTx);
+    const persisted = dbService.getTransactions(environment);
+    const result = persisted.length > 0 ? persisted : allTx;
+    this.cache.set(cacheKey, { data: result, timestamp: Date.now() });
+    return result;
+  }
+
+  public async getOrders(apiKey?: string, apiSecret?: string, env?: string): Promise<OrderRecord[]> {
+    const key = this.getEffectiveKey(apiKey);
+    const secret = this.getEffectiveSecret(apiSecret);
+    const environment = this.getEffectiveEnv(env);
+    if (!key) throw new Error('T212_API_KEY is not configured in server/.env');
+
+    const cacheKey = `orders_${key.slice(0, 8)}_${environment}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < 60000) return cached.data as OrderRecord[];
+
+    const allOrders: OrderRecord[] = [];
+    let endpoint: string | null = '/equity/history/orders?limit=50';
+    let page = 0;
+
+    while (endpoint && page < 15) {
+      try {
+        const res = await this.fetchT212<any>(endpoint, key, secret, environment);
+        const items = Array.isArray(res?.items) ? res.items : Array.isArray(res) ? res : [];
+        items.forEach((item: any, idx: number) => {
+          const orderObj = item.order || item;
+          const fillObj = item.fill || {};
+          const ticker = orderObj.ticker || item.ticker || 'ORDER';
+          const meta = resolveMetadata(ticker);
+          const qty = Number(fillObj.quantity ?? orderObj.filledQuantity ?? item.filledQuantity ?? 0);
+          const val = Number(orderObj.filledValue ?? fillObj.walletImpact?.netValue ?? item.filledValue ?? 0);
+          const price = Number(fillObj.price ?? orderObj.fillPrice ?? item.fillPrice ?? 0) || (qty > 0 && val > 0 ? val / qty : 0);
+
+          allOrders.push({
+            id: orderObj.id || item.id || `ord-${page}-${idx}`,
+            ticker,
+            name: meta.name,
+            side: (orderObj.side || item.side || 'BUY').toUpperCase() as 'BUY' | 'SELL',
+            type: orderObj.type || item.type || 'MARKET',
+            status: String(orderObj.status || item.status || 'FILLED').toUpperCase(),
+            orderedQuantity: Number(orderObj.orderedQuantity ?? qty),
+            filledQuantity: qty,
+            filledValue: Number(val.toFixed(2)),
+            orderedValue: Number((orderObj.orderedValue ?? val).toFixed(2)),
+            price: Number(price.toFixed(2)),
+            dateCreated: orderObj.createdAt || item.dateCreated || fillObj.filledAt || new Date().toISOString(),
+            dateExecuted: fillObj.filledAt || item.dateExecuted,
+            executor: orderObj.initiatedFrom || item.executor
+          });
+        });
+
+        if (typeof res?.nextPagePath === 'string' && res.nextPagePath.trim()) {
+          endpoint = cleanT212Path(res.nextPagePath);
+          page++;
+          await sleep(150);
+        } else {
+          break;
+        }
+      } catch {
+        break;
+      }
+    }
+
+    if (allOrders.length > 0) dbService.upsertOrders(environment, allOrders);
+    const persisted = dbService.getOrders(environment);
+    const result = (persisted.length > 0 ? persisted : allOrders).map((o) => ({
+      ...o,
+      logoUrl: o.logoUrl || resolveMetadata(o.ticker).logoUrl
+    }));
+    result.sort((a, b) => new Date(b.dateCreated).getTime() - new Date(a.dateCreated).getTime());
+    this.cache.set(cacheKey, { data: result, timestamp: Date.now() });
+    return result;
+  }
+
+  public async getFullPortfolio(headerKey?: string, headerSecret?: string, headerEnv?: string, forceRefresh = false): Promise<PortfolioSummary> {
+    const key = this.getEffectiveKey(headerKey);
+    const secret = this.getEffectiveSecret(headerSecret);
+    const env = this.getEffectiveEnv(headerEnv);
+
+    if (!key) {
+      throw new Error('T212_API_KEY is not configured in server/.env');
+    }
+
+    const [cash, positions] = await Promise.all([
+      this.fetchT212<AccountCash>('/equity/account/cash', key, secret, env, 0, forceRefresh),
+      this.fetchT212<RawPosition[]>('/equity/portfolio', key, secret, env, 0, forceRefresh)
+    ]);
+    const [pies, yieldEntries] = await Promise.all([
+      this.getPies(key, secret, env, positions).catch(() => []),
+      Promise.all(
+        positions.map(async (p) => {
+          if (isAccumulatingEtf(p.ticker)) {
+            const u = await fetchTrailingDividendYield(p.ticker, true).catch(() => 0);
+            return { ticker: p.ticker, distYield: 0, underlyingYield: u ?? 0 };
+          }
+          const y = await fetchTrailingDividendYield(p.ticker, false).catch(() => null);
+          return { ticker: p.ticker, distYield: y, underlyingYield: y };
+        })
+      )
+    ]);
+    const liveYieldMap = new Map<string, number>();
+    const underlyingYieldMap = new Map<string, number>();
+    yieldEntries.forEach(({ ticker, distYield, underlyingYield }) => {
+      if (typeof distYield === 'number') liveYieldMap.set(ticker, distYield);
+      if (typeof underlyingYield === 'number') underlyingYieldMap.set(ticker, underlyingYield);
+    });
+    const summary = enrichPortfolio(cash, positions, pies, false, env, true, liveYieldMap, underlyingYieldMap);
+    dbService.savePortfolioSnapshot(summary);
+    return summary;
+  }
+}
+
+export const trading212Service = new Trading212Service();

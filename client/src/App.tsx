@@ -1,0 +1,237 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { RefreshCw, AlertCircle, Lock, Search, Eye, Sun, FileText, Download } from 'lucide-react';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
+import { PrivacyProvider, usePrivacy } from './context/PrivacyContext';
+import { ContextMenuProvider, useContextMenu } from './context/ContextMenuContext';
+import { Sidebar, MobileBottomNav, NavTab } from './components/Sidebar';
+import { TopBar } from './components/TopBar';
+import { CommandPalette } from './components/CommandPalette';
+import { MetricsCards } from './components/MetricsCards';
+import { PerformanceChart } from './components/PerformanceChart';
+import { PortfolioHeatmap } from './components/PortfolioHeatmap';
+import { AllocationCharts } from './components/AllocationCharts';
+import { PositionsTable } from './components/PositionsTable';
+import { PiesView } from './components/PiesView';
+import { DividendsView } from './components/DividendsView';
+import { OrdersView } from './components/OrdersView';
+import { RebalancerView } from './components/RebalancerView';
+import { SimulatorView } from './components/SimulatorView';
+import { SettingsView } from './components/SettingsView';
+import { StockDetailView } from './components/StockDetailView';
+import { ApiService } from './services/api';
+import { PortfolioSummary } from './types';
+import { exportPositionsCsv, printExecutiveReport } from './utils/exportUtils';
+
+const VALID_TABS: NavTab[] = ['overview', 'pies', 'dividends', 'orders', 'rebalancer', 'simulator', 'settings'];
+
+function TerminalApp() {
+  const [activeTab, setActiveTab] = useState<NavTab>(() => {
+    const saved = localStorage.getItem('p212_active_tab') as NavTab | null;
+    return saved && VALID_TABS.includes(saved) ? saved : 'overview';
+  });
+  const [summary, setSummary] = useState<PortfolioSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [exited, setExited] = useState(false);
+  const [selectedStockStack, setSelectedStockStack] = useState<Array<{ ticker: string; fromLabel: string; pieName?: string }>>([]);
+  const { toggleTheme, resolvedTheme } = useTheme();
+  const { togglePrivacyMode, isPrivacyMode } = usePrivacy();
+  const { openContextMenu } = useContextMenu();
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const loadPortfolio = useCallback(async (forceRefresh = false) => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await ApiService.getPortfolio(forceRefresh);
+      setSummary(data);
+    } catch (err: any) {
+      setError(err.message || 'Failed to load portfolio');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPortfolio(false);
+  }, [loadPortfolio]);
+
+  useEffect(() => {
+    localStorage.setItem('p212_active_tab', activeTab);
+  }, [activeTab]);
+
+  if (exited) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] dark:bg-[#08090c] p-4">
+        <div className="p-6 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs text-center space-y-4 max-w-sm w-full">
+          <div className="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center mx-auto">
+            <Lock className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">Session Locked</h2>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+              You exited Terminal.
+            </p>
+          </div>
+          <button
+            onClick={() => setExited(false)}
+            className="w-full py-2 rounded-lg bg-sky-500 text-white font-semibold text-xs hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
+          >
+            Resume Session
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const handleSelectTab = (tab: NavTab) => {
+    setSelectedStockStack([]);
+    setActiveTab(tab);
+  };
+
+  const currentStock = selectedStockStack.length > 0 ? selectedStockStack[selectedStockStack.length - 1] : null;
+
+  return (
+    <div
+      onContextMenu={(e) =>
+        openContextMenu(e, 'Terminal Page', [
+          { id: 'refresh', label: 'Refresh Portfolio', icon: <RefreshCw className="w-3.5 h-3.5" />, onClick: () => loadPortfolio(true) },
+          { id: 'cmd', label: 'Command Palette', icon: <Search className="w-3.5 h-3.5" />, shortcut: '⌘K', onClick: () => setCommandOpen(true) },
+          { type: 'separator' },
+          { id: 'privacy', label: isPrivacyMode ? 'Disable Privacy Mask' : 'Enable Privacy Mask', icon: <Eye className="w-3.5 h-3.5" />, checked: isPrivacyMode, onClick: togglePrivacyMode },
+          { id: 'theme', label: resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode', icon: <Sun className="w-3.5 h-3.5" />, onClick: toggleTheme },
+          { type: 'separator' },
+          { id: 'report', label: 'Print / PDF Report', icon: <FileText className="w-3.5 h-3.5" />, disabled: !summary, onClick: () => summary && printExecutiveReport(summary) },
+          { id: 'export', label: 'Export Portfolio CSV', icon: <Download className="w-3.5 h-3.5" />, disabled: !summary, onClick: () => summary && exportPositionsCsv(summary.positions, summary.currency) }
+        ])
+      }
+      className="min-h-screen flex bg-[#f8fafc] dark:bg-[#08090c] text-slate-900 dark:text-zinc-100"
+    >
+      <Sidebar activeTab={activeTab} onSelectTab={handleSelectTab} summary={summary} onExit={() => setExited(true)} />
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <TopBar
+          activeTab={activeTab}
+          onSelectTab={handleSelectTab}
+          freeCash={summary?.freeCash}
+          currency={summary?.currency}
+          portfolioYield={summary?.portfolioDividendYield}
+          hasData={Boolean(summary)}
+          onOpenCommand={() => setCommandOpen(true)}
+          onPrintReport={() => summary && printExecutiveReport(summary)}
+          onExportCsv={() => summary && exportPositionsCsv(summary.positions, summary.currency)}
+        />
+
+        <main className="flex-1 p-3 sm:p-6 pb-20 md:pb-6 w-full space-y-4 sm:space-y-5">
+          {error && (
+            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 text-xs flex items-center space-x-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {loading || !summary ? (
+            <div className="h-72 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
+              <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
+              <span>Initializing Terminal...</span>
+            </div>
+          ) : currentStock ? (
+            <StockDetailView
+              ticker={currentStock.ticker}
+              currency={summary.currency}
+              breadcrumbItems={[
+                ...(currentStock.pieName
+                  ? [
+                      { label: 'AutoInvest Pies', onClick: () => setSelectedStockStack([]) },
+                      { label: currentStock.pieName, onClick: () => setSelectedStockStack([]) }
+                    ]
+                  : [{ label: currentStock.fromLabel, onClick: () => setSelectedStockStack([]) }]),
+                ...selectedStockStack.map((item, idx) =>
+                  idx < selectedStockStack.length - 1
+                    ? { label: item.ticker, onClick: () => setSelectedStockStack((prev) => prev.slice(0, idx + 1)) }
+                    : { label: item.ticker }
+                )
+              ]}
+              onBack={() => setSelectedStockStack((prev) => prev.slice(0, -1))}
+              onSelectStock={(nextTicker) =>
+                setSelectedStockStack((prev) => [
+                  ...prev,
+                  { ticker: nextTicker, fromLabel: currentStock.fromLabel, pieName: currentStock.pieName }
+                ])
+              }
+            />
+          ) : (
+            <>
+              {activeTab === 'overview' && (
+                <div className="space-y-5">
+                  <MetricsCards summary={summary} />
+                  <PerformanceChart summary={summary} />
+                  <PortfolioHeatmap positions={summary.positions} currency={summary.currency} />
+                  <AllocationCharts summary={summary} />
+                  <PositionsTable
+                    positions={summary.positions}
+                    currency={summary.currency}
+                    onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Portfolio Overview' }])}
+                  />
+                </div>
+              )}
+
+              {activeTab === 'pies' && (
+                <PiesView
+                  pies={summary.pies}
+                  currency={summary.currency}
+                  onSelectStock={(ticker, pieName) =>
+                    setSelectedStockStack([{ ticker, fromLabel: 'AutoInvest Pies', pieName }])
+                  }
+                />
+              )}
+              {activeTab === 'dividends' && <DividendsView currency={summary.currency} />}
+              {activeTab === 'orders' && <OrdersView currency={summary.currency} />}
+              {activeTab === 'rebalancer' && <RebalancerView summary={summary} />}
+              {activeTab === 'simulator' && <SimulatorView summary={summary} />}
+              {activeTab === 'settings' && (
+                <SettingsView onCacheCleared={() => loadPortfolio(true)} />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      <CommandPalette
+        isOpen={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        summary={summary}
+        onNavigate={handleSelectTab}
+        onTogglePrivacy={togglePrivacyMode}
+        onToggleTheme={toggleTheme}
+        onPrintReport={() => summary && printExecutiveReport(summary)}
+        onExportCsv={() => summary && exportPositionsCsv(summary.positions, summary.currency)}
+      />
+
+      <MobileBottomNav activeTab={activeTab} onSelectTab={handleSelectTab} />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <PrivacyProvider>
+        <ContextMenuProvider>
+          <TerminalApp />
+        </ContextMenuProvider>
+      </PrivacyProvider>
+    </ThemeProvider>
+  );
+}
