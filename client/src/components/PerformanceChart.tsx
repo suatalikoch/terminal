@@ -125,6 +125,30 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
     };
   }, [range]);
 
+  // Silently re-sync chart & KPIs whenever live portfolio summary updates
+  const prevSummaryRef = useRef<{ totalValue?: number; totalPpl?: number }>({});
+  useEffect(() => {
+    if (!summary) return;
+    const prev = prevSummaryRef.current;
+    const changed =
+      prev.totalValue !== undefined &&
+      (prev.totalValue !== summary.totalValue || prev.totalPpl !== summary.totalPpl);
+    prevSummaryRef.current = { totalValue: summary.totalValue, totalPpl: summary.totalPpl };
+    if (!changed) return;
+
+    let cancelled = false;
+    ApiService.getPerformance(range)
+      .then((res) => {
+        if (!cancelled) setData(res);
+      })
+      .catch(() => {
+        // silent background sync
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [summary?.totalValue, summary?.totalPpl, range]);
+
   useEffect(() => {
     localStorage.setItem('p212_chart_benchmark', benchmark);
   }, [benchmark]);

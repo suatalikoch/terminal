@@ -787,8 +787,7 @@ export async function calculateHistoricalPerformance(
       // Final point always anchors to current live values
       portVal       = currentVal;
       unrealizedPpl = currentTotalPpl;
-      // For MAX show the true cumulative MWR; for shorter ranges show period-beta estimate
-      portRetPct    = validRange === 'MAX' ? currentTotalReturnPct : periodPortPct;
+      portRetPct    = currentTotalReturnPct;
 
     } else if (validRange === '1D') {
       // Intraday fallback: scale today's beta-adjusted SPY move
@@ -798,16 +797,14 @@ export async function calculateHistoricalPerformance(
       portVal       = Number((currentVal * intradayFactor).toFixed(2));
       unrealizedPpl = Number((portVal - netDepositsAtPoint).toFixed(2));
 
-    } else if (isEntireRangeAfterInception && validRange !== 'MAX') {
-      // Sub-range entirely after inception: apply beta to benchmark's cumulative move
-      portRetPct = Number((sp500RetPct * portfolioBeta).toFixed(2));
-      const addedSinceStart = Math.max(0, netDepositsAtPoint - rangeStartDeposits);
-      portVal       = Number((periodStartVal * (1 + portRetPct / 100) + addedSinceStart).toFixed(2));
-      unrealizedPpl = Number((portVal - netDepositsAtPoint).toFixed(2));
-
     } else {
-      // MAX or range straddles inception: ramp up portfolio performance from 0
-      const effectivePct = Number((sp500RetPct * portfolioBeta * (0.8 + 0.2 * frac)).toFixed(2));
+      // Multi-day historical reconstruction:
+      // Combine market-beta shape (portfolioBeta * sp500RetPct) with linearly accrued
+      // alpha (currentTotalReturnPct - portfolioBeta * finalSp500Pct) * frac so the
+      // curve is guaranteed to match currentTotalReturnPct & currentVal at the end
+      // without any artificial jump in sub-ranges.
+      const totalAlphaGap = currentTotalReturnPct - portfolioBeta * finalSp500Pct;
+      const effectivePct  = Number((portfolioBeta * sp500RetPct + totalAlphaGap * frac).toFixed(2));
       portRetPct    = effectivePct;
       unrealizedPpl = Number(((netDepositsAtPoint * effectivePct) / 100).toFixed(2));
       portVal       = Number((netDepositsAtPoint + unrealizedPpl).toFixed(2));

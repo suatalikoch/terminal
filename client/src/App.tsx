@@ -73,22 +73,45 @@ function TerminalApp() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const loadPortfolio = useCallback(async (forceRefresh = false) => {
-    setLoading(true);
-    setError('');
+  const loadPortfolio = useCallback(async (forceRefresh = false, silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const data = await ApiService.getPortfolio(forceRefresh);
       setSummary(data);
+      if (silent) setError('');
     } catch (err: any) {
-      setError(err.message || 'Failed to load portfolio');
+      if (!silent) setError(err.message || 'Failed to load portfolio');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadPortfolio(false);
+    loadPortfolio(false, false);
   }, [loadPortfolio]);
+
+  useEffect(() => {
+    if (websitePage !== null || exited) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadPortfolio(false, true);
+      }
+    }, 10_000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        loadPortfolio(false, true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [websitePage, exited, loadPortfolio]);
 
   useEffect(() => {
     localStorage.setItem('p212_active_tab', activeTab);

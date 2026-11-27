@@ -357,7 +357,7 @@ export class Trading212Service {
     if (!key) throw new Error('T212_API_KEY is not configured in server/.env');
 
     const cacheKey = `pies_summary_${key.slice(0, 8)}_${environment}`;
-    const PIES_FRESH_MS = 120_000; // 2 minutes
+    const PIES_FRESH_MS = 15_000; // 15 seconds (respects T212 5s /equity/pies limit)
     const PIES_STALE_MS = 900_000; // 15 minutes stale-while-revalidate
     const cached = this.cache.get(cacheKey) as CacheEntry<PieRecord[]> | undefined;
     const age = cached ? Date.now() - cached.timestamp : Infinity;
@@ -629,7 +629,7 @@ export class Trading212Service {
     }
 
     const cacheKey = `portfolio_summary_${key.slice(0, 8)}_${env}`;
-    const PORTFOLIO_FRESH_MS = 30_000; // 30 seconds
+    const PORTFOLIO_FRESH_MS = 8_000; // 8 seconds (respects T212 5s /equity/account/cash limit)
     const PORTFOLIO_STALE_MS = 900_000; // 15 minutes stale-while-revalidate
     const cached = this.cache.get(cacheKey) as CacheEntry<PortfolioSummary> | undefined;
     const age = cached ? Date.now() - cached.timestamp : Infinity;
