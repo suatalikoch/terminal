@@ -22,6 +22,7 @@ import {
 import { NavTab } from './Sidebar';
 import { PortfolioSummary } from '../types';
 import { ApiService } from '../services/api';
+import { HoldingLogo } from './HoldingLogo';
 
 interface CommandItem {
   id: string;
@@ -29,6 +30,8 @@ interface CommandItem {
   category: 'Navigation' | 'Actions' | 'Holdings' | 'Global Market';
   subtitle?: string;
   maskSubtitle?: boolean;
+  ticker?: string;
+  logoUrl?: string;
   icon: React.ComponentType<{ className?: string }>;
   onSelect: () => void;
 }
@@ -161,6 +164,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       label: `${p.name} (${p.ticker})`,
       subtitle: `${p.weight}% weight • ${curr}${p.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
       maskSubtitle: true,
+      ticker: p.ticker,
+      logoUrl: p.logoUrl,
       category: 'Holdings',
       icon: TrendingUp,
       onSelect: () => onSelectStock(p.ticker)
@@ -185,6 +190,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: `global-${r.symbol}`,
         label: `${r.name} (${r.symbol})`,
         subtitle: [r.type, r.exchange, r.sector].filter(Boolean).join(' • ') || 'Global Market',
+        ticker: r.symbol,
         category: 'Global Market',
         icon: Globe,
         onSelect: () => onSelectStock(r.symbol)
@@ -282,7 +288,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 }`}
               >
                 <div className="flex items-center space-x-2.5 min-w-0">
-                  <Icon className="w-4 h-4 shrink-0" />
+                  {item.ticker ? (
+                    <HoldingLogo ticker={item.ticker} logoUrl={item.logoUrl} name={item.label} />
+                  ) : (
+                    <Icon className="w-4 h-4 shrink-0" />
+                  )}
                   <div className="truncate">
                     <div className="font-medium truncate">{item.label}</div>
                     {item.subtitle && (
