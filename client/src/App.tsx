@@ -6,6 +6,7 @@ import { ContextMenuProvider, useContextMenu } from './context/ContextMenuContex
 import { Sidebar, MobileBottomNav, NavTab } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { CommandPalette } from './components/CommandPalette';
+import { LandingPage } from './components/LandingPage';
 import { MetricsCards } from './components/MetricsCards';
 import { PerformanceChart } from './components/PerformanceChart';
 import { PortfolioHeatmap } from './components/PortfolioHeatmap';
@@ -41,6 +42,10 @@ function TerminalApp() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [commandOpen, setCommandOpen] = useState(false);
+  const [showLanding, setShowLanding] = useState<boolean>(() => {
+    const saved = localStorage.getItem('terminal_show_landing');
+    return saved === null ? true : saved === 'true';
+  });
   const [exited, setExited] = useState(false);
   const [selectedStockStack, setSelectedStockStack] = useState<Array<{ ticker: string; fromLabel: string; pieName?: string }>>([]);
   const [selectedPieId, setSelectedPieId] = useState<string | number | null>(null);
@@ -80,6 +85,25 @@ function TerminalApp() {
     localStorage.setItem('p212_active_tab', activeTab);
   }, [activeTab]);
 
+  useEffect(() => {
+    localStorage.setItem('terminal_show_landing', String(showLanding));
+  }, [showLanding]);
+
+  if (showLanding) {
+    return (
+      <LandingPage
+        onEnter={(initialTab) => {
+          if (initialTab) {
+            setSelectedStockStack([]);
+            setSelectedPieId(null);
+            setActiveTab(initialTab);
+          }
+          setShowLanding(false);
+        }}
+      />
+    );
+  }
+
   if (exited) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] dark:bg-[#08090c] p-4">
@@ -93,12 +117,23 @@ function TerminalApp() {
               You exited Terminal.
             </p>
           </div>
-          <button
-            onClick={() => setExited(false)}
-            className="w-full py-2 rounded-lg bg-sky-500 text-white font-semibold text-xs hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
-          >
-            Resume Session
-          </button>
+          <div className="space-y-2">
+            <button
+              onClick={() => setExited(false)}
+              className="w-full py-2 rounded-lg bg-sky-500 text-white font-semibold text-xs hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
+            >
+              Resume Session
+            </button>
+            <button
+              onClick={() => {
+                setExited(false);
+                setShowLanding(true);
+              }}
+              className="w-full py-2 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 font-medium text-xs active:scale-[0.98] transition cursor-pointer"
+            >
+              Back to Home
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -128,7 +163,13 @@ function TerminalApp() {
       }
       className="min-h-screen flex bg-[#f8fafc] dark:bg-[#08090c] text-slate-900 dark:text-zinc-100"
     >
-      <Sidebar activeTab={activeTab} onSelectTab={handleSelectTab} summary={summary} onExit={() => setExited(true)} />
+      <Sidebar
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        summary={summary}
+        onExit={() => setExited(true)}
+        onGoHome={() => setShowLanding(true)}
+      />
 
       <div className="flex-1 flex flex-col min-w-0">
         <TopBar

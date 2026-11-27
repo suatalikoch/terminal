@@ -157,13 +157,14 @@ interface SidebarProps {
   onSelectTab: (tab: NavTab) => void;
   summary: PortfolioSummary | null;
   onExit: () => void;
+  onGoHome?: () => void;
 }
 
 type DragPayload =
   | { type: 'group'; groupId: string }
   | { type: 'tab'; tabId: NavTab; fromGroupId: string };
 
-export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summary, onExit }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summary, onExit, onGoHome }) => {
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     return localStorage.getItem('p212_sidebar_collapsed') === 'true';
   });
@@ -426,7 +427,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summar
           }`}
       >
         {!collapsed && (
-          <div className="flex items-center space-x-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={onGoHome}
+            title="Back to Landing Page"
+            className="flex items-center space-x-2.5 min-w-0 text-left hover:opacity-80 active:scale-[0.98] transition cursor-pointer"
+          >
             <div className="w-8 h-8 rounded-lg bg-sky-500 flex items-center justify-center text-white shadow-xs shrink-0">
               <Activity className="w-4 h-4" />
             </div>
@@ -438,7 +444,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summar
                 Investing
               </div>
             </div>
-          </div>
+          </button>
         )}
 
         <button
