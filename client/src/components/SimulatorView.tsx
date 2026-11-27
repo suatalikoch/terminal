@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react';
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
-import { TrendingUp } from 'lucide-react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from 'recharts';
+import { TrendingUp, Settings, BarChart2, Table as TableIcon, User, Target } from 'lucide-react';
 import { PortfolioSummary } from '../types';
 import { useTheme } from '../context/ThemeContext';
 
@@ -8,152 +8,520 @@ interface SimulatorViewProps {
   summary: PortfolioSummary;
 }
 
+interface FireSavedSettings {
+  currentAge?: number;
+  initialCapital?: number;
+  monthlyDeposit?: number;
+  divYield?: number;
+  equitiesYield?: number;
+  bondsYield?: number;
+  cashYield?: number;
+  drip?: boolean;
+  equitiesPct?: number;
+  bondsPct?: number;
+  cashPct?: number;
+  withdrawalRate?: number;
+  annualSpending?: number;
+}
+
+function loadFireSettings(): FireSavedSettings {
+  try {
+    const raw = localStorage.getItem('p212_fire_settings');
+    return raw ? (JSON.parse(raw) as FireSavedSettings) : {};
+  } catch {
+    return {};
+  }
+}
+
+const DraftNumberInput: React.FC<{
+  value: number;
+  onChange: (next: number) => void;
+  min?: number;
+  max?: number;
+  allowDecimal?: boolean;
+  title?: string;
+  className?: string;
+}> = ({ value, onChange, min = 0, max = Infinity, allowDecimal = false, title, className }) => {
+  const [draft, setDraft] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) setDraft(String(value));
+  }, [value, focused]);
+
+  return (
+    <input
+      type="text"
+      inputMode={allowDecimal ? 'decimal' : 'numeric'}
+      value={draft}
+      title={title}
+      onFocus={() => setFocused(true)}
+      onChange={(e) => {
+        let raw = e.target.value.replace(allowDecimal ? /[^0-9.]/g : /\D/g, '');
+        if (allowDecimal) {
+          const parts = raw.split('.');
+          if (parts.length > 2) raw = `${parts[0]}.${parts.slice(1).join('')}`;
+        }
+        // Strip leading zeros like "04" -> "4" while preserving "0" or "0."
+        if (/^0\d/.test(raw)) raw = raw.replace(/^0+/, '') || '0';
+        setDraft(raw);
+        if (raw !== '' && raw !== '.') {
+          const n = Number(raw);
+          if (!isNaN(n)) onChange(Math.min(max, Math.max(min, n)));
+        }
+      }}
+      onBlur={() => {
+        setFocused(false);
+        const n = Number(draft);
+        const clamped = draft === '' || draft === '.' || isNaN(n) ? value : Math.min(max, Math.max(min, n));
+        onChange(clamped);
+        setDraft(String(clamped));
+      }}
+      className={className}
+    />
+  );
+};
+
 export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
-  const [initialCapital, setInitialCapital] = useState<number>(Math.round(summary.totalValue || 0));
-  const [monthlyDeposit, setMonthlyDeposit] = useState<number>(1000);
-  const [growthRate, setGrowthRate] = useState<number>(8.5);
-  const [divYield, setDivYield] = useState<number>(summary.portfolioDividendYield || 1.5);
-  const [years, setYears] = useState<number>(15);
-  const [drip, setDrip] = useState<boolean>(true);
+  const [saved] = useState<FireSavedSettings>(() => loadFireSettings());
+  const [currentAge, setCurrentAge] = useState<number>(() => {
+    const age = saved.currentAge ?? Number(localStorage.getItem('p212_fire_age'));
+    return !isNaN(age) && age >= 15 && age <= 90 ? age : 25;
+  });
+  const [ageInput, setAgeInput] = useState<string>(() => {
+    const age = saved.currentAge ?? Number(localStorage.getItem('p212_fire_age'));
+    return String(!isNaN(age) && age >= 15 && age <= 90 ? age : 25);
+  });
+  const [initialCapital, setInitialCapital] = useState<number>(
+    typeof saved.initialCapital === 'number' ? saved.initialCapital : Math.round(summary.totalValue || 0)
+  );
+  const [monthlyDeposit, setMonthlyDeposit] = useState<number>(
+    typeof saved.monthlyDeposit === 'number' ? saved.monthlyDeposit : 1000
+  );
+  const [divYield, setDivYield] = useState<number>(
+    typeof saved.divYield === 'number' ? saved.divYield : summary.portfolioDividendYield || 1.5
+  );
+  const [equitiesYield, setEquitiesYield] = useState<number>(
+    typeof saved.equitiesYield === 'number' ? saved.equitiesYield : 8.5
+  );
+  const [bondsYield, setBondsYield] = useState<number>(
+    typeof saved.bondsYield === 'number' ? saved.bondsYield : 4.0
+  );
+  const [cashYield, setCashYield] = useState<number>(
+    typeof saved.cashYield === 'number' ? saved.cashYield : 2.0
+  );
+  const [drip, setDrip] = useState<boolean>(typeof saved.drip === 'boolean' ? saved.drip : true);
+  const [equitiesPct, setEquitiesPct] = useState<number>(typeof saved.equitiesPct === 'number' ? saved.equitiesPct : 80);
+  const [bondsPct, setBondsPct] = useState<number>(typeof saved.bondsPct === 'number' ? saved.bondsPct : 15);
+  const [cashPct, setCashPct] = useState<number>(typeof saved.cashPct === 'number' ? saved.cashPct : 5);
+  const [withdrawalRate, setWithdrawalRate] = useState<number>(typeof saved.withdrawalRate === 'number' ? saved.withdrawalRate : 4);
+  const [annualSpending, setAnnualSpending] = useState<number>(typeof saved.annualSpending === 'number' ? saved.annualSpending : 30000);
+  const [viewMode, setViewMode] = useState<'CHART' | 'TABLE'>('CHART');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [showGrid, setShowGrid] = useState(true);
+  const [showPrincipal, setShowPrincipal] = useState(true);
+  const [showLumpSum, setShowLumpSum] = useState(true);
+  const [showFireTarget, setShowFireTarget] = useState(true);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setSettingsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [settingsOpen]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      'p212_fire_settings',
+      JSON.stringify({
+        currentAge,
+        initialCapital,
+        monthlyDeposit,
+        divYield,
+        equitiesYield,
+        bondsYield,
+        cashYield,
+        drip,
+        equitiesPct,
+        bondsPct,
+        cashPct,
+        withdrawalRate,
+        annualSpending
+      })
+    );
+  }, [currentAge, initialCapital, monthlyDeposit, divYield, equitiesYield, bondsYield, cashYield, drip, equitiesPct, bondsPct, cashPct, withdrawalRate, annualSpending]);
 
   const curr = summary.currency === 'EUR' ? '€' : summary.currency === 'USD' ? '$' : summary.currency === 'GBP' ? '£' : `${summary.currency} `;
   const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 
-  const projection = useMemo(() => {
-    const points: Array<{ year: string; totalValue: number; principal: number; growth: number }> = [];
+  const sliderTrackStyle = (val: number, min: number, max: number): React.CSSProperties => {
+    const pct = max > min ? Math.min(100, Math.max(0, ((val - min) / (max - min)) * 100)) : 0;
+    const emptyColor = isDark ? '#1a1e28' : '#e2e8f0';
+    return {
+      background: `linear-gradient(to right, #0ea5e9 0%, #0ea5e9 ${pct}%, ${emptyColor} ${pct}%, ${emptyColor} 100%)`
+    };
+  };
+
+  const maxYears = Math.max(1, 100 - currentAge);
+  const fireTarget = annualSpending > 0 ? Math.round(annualSpending / (withdrawalRate / 100)) : 0;
+  const totalAllocPct = equitiesPct + bondsPct + cashPct;
+  const normEq = totalAllocPct > 0 ? equitiesPct / totalAllocPct : 1;
+  const normBonds = totalAllocPct > 0 ? bondsPct / totalAllocPct : 0;
+  const normCash = totalAllocPct > 0 ? cashPct / totalAllocPct : 0;
+  const blendedAnnualRate = Number(
+    (
+      normEq * (equitiesYield + (drip ? divYield : 0)) +
+      normBonds * bondsYield +
+      normCash * cashYield
+    ).toFixed(2)
+  );
+
+  const { projection, fireReachedPoint, effectiveYears } = useMemo(() => {
+    const points: Array<{
+      year: string;
+      ageLabel: string;
+      age: number;
+      totalValue: number;
+      principal: number;
+      lumpSum: number;
+      growth: number;
+      equitiesVal: number;
+      bondsVal: number;
+      cashVal: number;
+    }> = [];
     let balance = initialCapital;
     let principal = initialCapital;
-    const annualRate = (growthRate + (drip ? divYield : 0)) / 100;
+    const annualRate = blendedAnnualRate / 100;
     const monthlyRate = Math.pow(1 + annualRate, 1 / 12) - 1;
 
-    points.push({ year: 'Yr 0', totalValue: Math.round(balance), principal: Math.round(principal), growth: 0 });
-    for (let y = 1; y <= years; y++) {
+    points.push({
+      year: 'Yr 0',
+      ageLabel: `Age ${currentAge}`,
+      age: currentAge,
+      totalValue: Math.round(balance),
+      principal: Math.round(principal),
+      lumpSum: Math.round(initialCapital),
+      growth: 0,
+      equitiesVal: Math.round(balance * normEq),
+      bondsVal: Math.round(balance * normBonds),
+      cashVal: Math.round(balance * normCash)
+    });
+    for (let y = 1; y <= maxYears; y++) {
       for (let m = 0; m < 12; m++) {
         balance = (balance + monthlyDeposit) * (1 + monthlyRate);
         principal += monthlyDeposit;
       }
+      const ageAtY = currentAge + y;
       points.push({
         year: `Yr ${y}`,
+        ageLabel: `Age ${ageAtY}`,
+        age: ageAtY,
         totalValue: Math.round(balance),
         principal: Math.round(principal),
-        growth: Math.round(balance - principal)
+        lumpSum: Math.round(initialCapital),
+        growth: Math.round(balance - principal),
+        equitiesVal: Math.round(balance * normEq),
+        bondsVal: Math.round(balance * normBonds),
+        cashVal: Math.round(balance * normCash)
       });
     }
-    return points;
-  }, [initialCapital, monthlyDeposit, growthRate, divYield, years, drip]);
+    const reachedIdx = fireTarget > 0 ? points.findIndex((pt) => pt.totalValue >= fireTarget) : -1;
+    const reachedPt = reachedIdx !== -1 ? points[reachedIdx] : undefined;
+    const autoYears = reachedIdx !== -1 ? Math.max(1, reachedIdx) : maxYears;
+    return {
+      projection: points.slice(0, autoYears + 1),
+      fireReachedPoint: reachedPt,
+      effectiveYears: autoYears
+    };
+  }, [currentAge, initialCapital, monthlyDeposit, blendedAnnualRate, maxYears, fireTarget, normEq, normBonds, normCash]);
 
   const finalPoint = projection[projection.length - 1];
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Controls */}
-        <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
-          <div className="flex items-center space-x-2">
-            <TrendingUp className="w-4 h-4 text-sky-500" />
-            <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
-              Projection Parameters
-            </h2>
+        {/* Card 1: Today */}
+          <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
+            <div className="flex items-center space-x-2">
+              <User className="w-4 h-4 text-sky-500" />
+              <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+                Today
+              </h2>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-zinc-400">Current Age (15&ndash;90)</span>
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white">{currentAge} yrs</span>
+                </div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={ageInput}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
+                    setAgeInput(digits);
+                    const n = Number(digits);
+                    if (digits !== '' && n >= 15 && n <= 90) {
+                      setCurrentAge(n);
+                      localStorage.setItem('p212_fire_age', String(n));
+                    }
+                  }}
+                  onBlur={() => {
+                    const n = Number(ageInput);
+                    const clamped = ageInput === '' || isNaN(n) ? currentAge : Math.min(90, Math.max(15, n));
+                    setCurrentAge(clamped);
+                    setAgeInput(String(clamped));
+                    localStorage.setItem('p212_fire_age', String(clamped));
+                  }}
+                  className="w-full rounded-lg px-3 py-2 text-xs font-mono border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-zinc-400">Initial Capital</span>
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(initialCapital)}</span>
+                </div>
+                <DraftNumberInput
+                  value={initialCapital}
+                  min={0}
+                  onChange={setInitialCapital}
+                  className="w-full rounded-lg px-3 py-2 text-xs font-mono border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-zinc-400">Monthly Deposit</span>
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(monthlyDeposit)}</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={5000}
+                  step={50}
+                  value={monthlyDeposit}
+                  onChange={(e) => setMonthlyDeposit(Number(e.target.value))}
+                  style={sliderTrackStyle(monthlyDeposit, 0, 5000)}
+                  className="w-full accent-sky-500 h-2 rounded-lg cursor-pointer appearance-none"
+                />
+              </div>
+            </div>
           </div>
 
-          <div className="space-y-3 text-xs">
-            <div className="space-y-1">
-              <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-zinc-400">Initial Capital</span>
-                <span className="font-mono font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(initialCapital)}</span>
-              </div>
-              <input
-                type="number"
-                value={initialCapital}
-                onChange={(e) => setInitialCapital(Math.max(0, Number(e.target.value)))}
-                className="w-full rounded-lg px-3 py-2 text-xs font-mono border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500"
-              />
+          {/* Card 2: Your Plan */}
+          <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
+            <div className="flex items-center space-x-2">
+              <TrendingUp className="w-4 h-4 text-sky-500" />
+              <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+                Your Plan
+              </h2>
             </div>
 
-            <div className="space-y-1">
-              <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-zinc-400">Monthly Deposit</span>
-                <span className="font-mono font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(monthlyDeposit)}</span>
+            <div className="space-y-3 text-xs">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-zinc-400">Dividend Yield</span>
+                  <div className="inline-flex items-center space-x-0.5 font-mono font-semibold text-emerald-500">
+                    <DraftNumberInput
+                      value={divYield}
+                      min={0}
+                      max={8}
+                      allowDecimal
+                      onChange={setDivYield}
+                      title="Click to edit Dividend Yield %"
+                      className="w-12 text-right bg-transparent hover:bg-slate-100 dark:hover:bg-[#1a1e28] focus:bg-white dark:focus:bg-[#141720] rounded px-1 py-0.5 text-xs font-mono font-semibold text-emerald-500 focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-text transition"
+                    />
+                    <span>%</span>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={8}
+                  step={0.25}
+                  value={divYield}
+                  onChange={(e) => setDivYield(Number(e.target.value))}
+                  style={sliderTrackStyle(divYield, 0, 8)}
+                  className="w-full accent-sky-500 h-2 rounded-lg cursor-pointer appearance-none"
+                />
               </div>
-              <input
-                type="range"
-                min={0}
-                max={5000}
-                step={50}
-                value={monthlyDeposit}
-                onChange={(e) => setMonthlyDeposit(Number(e.target.value))}
-                className="w-full accent-sky-500 h-2 bg-slate-200 dark:bg-[#1a1e28] rounded-lg cursor-pointer appearance-none"
-              />
-            </div>
 
-            <div className="space-y-1">
-              <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-zinc-400">Annual Growth Rate</span>
-                <span className="font-mono font-semibold text-sky-500">{growthRate}%</span>
+              <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-[#1e222d]">
+                <span className="font-medium text-slate-700 dark:text-zinc-300">Reinvest Dividends (DRIP)</span>
+                <button
+                  type="button"
+                  onClick={() => setDrip(!drip)}
+                  className={`h-6 w-11 rounded-full transition-colors p-0.5 cursor-pointer ${drip ? 'bg-sky-500' : 'bg-slate-300 dark:bg-[#242838]'}`}
+                >
+                  <div className={`h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${drip ? 'translate-x-5' : 'translate-x-0'}`} />
+                </button>
               </div>
-              <input
-                type="range"
-                min={1}
-                max={18}
-                step={0.5}
-                value={growthRate}
-                onChange={(e) => setGrowthRate(Number(e.target.value))}
-                className="w-full accent-sky-500 h-2 bg-slate-200 dark:bg-[#1a1e28] rounded-lg cursor-pointer appearance-none"
-              />
-            </div>
 
-            <div className="space-y-1">
-              <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-zinc-400">Dividend Yield</span>
-                <span className="font-mono font-semibold text-emerald-500">{divYield}%</span>
+              <div className="pt-2 border-t border-slate-200 dark:border-[#1e222d] space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                    Portfolio Mix & Return
+                  </span>
+                  <span className={`text-[10px] font-mono font-semibold ${totalAllocPct === 100 ? 'text-emerald-500' : 'text-amber-500'}`}>
+                    {totalAllocPct}% &bull; {blendedAnnualRate}% avg
+                  </span>
+                </div>
+
+                <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-[#1a1e28] overflow-hidden flex">
+                  <div className="h-full bg-sky-500 transition-all" style={{ width: `${normEq * 100}%` }} />
+                  <div className="h-full bg-indigo-500 transition-all" style={{ width: `${normBonds * 100}%` }} />
+                  <div className="h-full bg-amber-500 transition-all" style={{ width: `${normCash * 100}%` }} />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    { label: 'ETFs/Stocks', dot: 'bg-sky-500', value: equitiesPct, set: setEquitiesPct, yieldVal: equitiesYield, setYield: setEquitiesYield },
+                    { label: 'Bonds', dot: 'bg-indigo-500', value: bondsPct, set: setBondsPct, yieldVal: bondsYield, setYield: setBondsYield },
+                    { label: 'Cash', dot: 'bg-amber-500', value: cashPct, set: setCashPct, yieldVal: cashYield, setYield: setCashYield }
+                  ]).map((item) => (
+                    <div key={item.label} className="space-y-1.5">
+                      <label className="flex items-center space-x-1 text-[10px] text-slate-500 dark:text-zinc-400">
+                        <span className={`w-1.5 h-1.5 rounded-full ${item.dot}`} />
+                        <span className="truncate">{item.label}</span>
+                      </label>
+                      <div className="relative">
+                        <DraftNumberInput
+                          value={item.value}
+                          min={0}
+                          max={100}
+                          onChange={item.set}
+                          title={`${item.label} Allocation %`}
+                          className="w-full rounded-lg pl-2 pr-5 py-1.5 text-xs font-mono border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500"
+                        />
+                        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-mono text-slate-400">%</span>
+                      </div>
+                      <div className="relative">
+                        <DraftNumberInput
+                          value={item.yieldVal}
+                          min={0}
+                          max={25}
+                          allowDecimal
+                          onChange={item.setYield}
+                          title={`${item.label} Expected Return %`}
+                          className="w-full rounded-lg pl-2 pr-9 py-1 text-[11px] font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#0d0f14] text-sky-600 dark:text-sky-400 focus:outline-none focus:border-sky-500"
+                        />
+                        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-mono text-slate-400">% ret</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <input
-                type="range"
-                min={0}
-                max={8}
-                step={0.25}
-                value={divYield}
-                onChange={(e) => setDivYield(Number(e.target.value))}
-                className="w-full accent-sky-500 h-2 bg-slate-200 dark:bg-[#1a1e28] rounded-lg cursor-pointer appearance-none"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-zinc-400">Horizon</span>
-                <span className="font-mono font-semibold text-slate-900 dark:text-white">{years} Years</span>
-              </div>
-              <input
-                type="range"
-                min={1}
-                max={35}
-                step={1}
-                value={years}
-                onChange={(e) => setYears(Number(e.target.value))}
-                className="w-full accent-sky-500 h-2 bg-slate-200 dark:bg-[#1a1e28] rounded-lg cursor-pointer appearance-none"
-              />
-            </div>
-
-            <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-[#1e222d]">
-              <span className="font-medium text-slate-700 dark:text-zinc-300">Reinvest Dividends (DRIP)</span>
-              <button
-                type="button"
-                onClick={() => setDrip(!drip)}
-                className={`h-6 w-11 rounded-full transition-colors p-0.5 cursor-pointer ${drip ? 'bg-sky-500' : 'bg-slate-300 dark:bg-[#242838]'}`}
-              >
-                <div className={`h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${drip ? 'translate-x-5' : 'translate-x-0'}`} />
-              </button>
             </div>
           </div>
-        </div>
 
-        {/* Chart & Outcome */}
-        <div className="lg:col-span-2 p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
+          {/* Card 3: Retirement */}
+          <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <Target className="w-4 h-4 text-emerald-500" />
+                <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+                  Retirement
+                </h2>
+              </div>
+              {annualSpending > 0 && (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold ${fireReachedPoint
+                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                    }`}
+                >
+                  {fireReachedPoint ? `FIRE @ Age ${fireReachedPoint.age}` : 'RIP (Age 100+)'}
+                </span>
+              )}
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-zinc-400">Withdrawal Rate</span>
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white">{withdrawalRate.toFixed(2).replace(/\.00$/, '')}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={10}
+                  step={0.25}
+                  value={withdrawalRate}
+                  onChange={(e) => setWithdrawalRate(Number(e.target.value))}
+                  style={sliderTrackStyle(withdrawalRate, 1, 10)}
+                  className="w-full accent-sky-500 h-2 rounded-lg cursor-pointer appearance-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-slate-500 dark:text-zinc-400">Annual Spending</span>
+                  <span className="font-mono font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(annualSpending)} / yr</span>
+                </div>
+                <DraftNumberInput
+                  value={annualSpending}
+                  min={0}
+                  onChange={setAnnualSpending}
+                  className="w-full rounded-lg px-3 py-2 text-xs font-mono border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500"
+                />
+              </div>
+
+              <div className="pt-2 border-t border-slate-200 dark:border-[#1e222d] space-y-2">
+                {annualSpending > 0 ? (() => {
+                  const safeWithdrawal = Math.round(finalPoint.totalValue * (withdrawalRate / 100));
+                  const diff = safeWithdrawal - annualSpending;
+                  return (
+                    <>
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500 dark:text-zinc-400">FIRE Target</span>
+                        <span className="font-mono font-semibold text-purple-600 dark:text-purple-400 privacy-mask">
+                          {fmt(fireTarget)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500 dark:text-zinc-400">Safe Withdrawal ({withdrawalRate.toFixed(2).replace(/\.00$/, '')}%)</span>
+                        <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 privacy-mask">
+                          {fmt(safeWithdrawal)} / yr
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500 dark:text-zinc-400">{diff >= 0 ? 'Annual Surplus' : 'Annual Shortfall'}</span>
+                        <span className={`font-mono font-semibold privacy-mask ${diff >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-500'}`}>
+                          {diff >= 0 ? '+' : '-'}{fmt(Math.abs(diff))} / yr
+                        </span>
+                      </div>
+                    </>
+                  );
+                })() : (
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500 dark:text-zinc-400">Safe Withdrawal ({withdrawalRate.toFixed(2).replace(/\.00$/, '')}%)</span>
+                    <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 privacy-mask">
+                      {fmt(Math.round(finalPoint.totalValue * (withdrawalRate / 100)))} / yr
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+      </div>
+
+      {/* Chart & Outcome */}
+      <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
           <div className="grid grid-cols-3 gap-3">
             <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Projected Value</div>
+              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+                Projected Value (Age {currentAge + effectiveYears})
+              </div>
               <div className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 privacy-mask">
                 {fmt(finalPoint.totalValue)}
               </div>
@@ -172,22 +540,224 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
             </div>
           </div>
 
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={projection} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
-                <XAxis dataKey="year" tick={{ fontSize: 10, fill: '#94a3b8' }} />
-                <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
-                <Tooltip
-                  formatter={(v: number) => fmt(v)}
-                  contentStyle={{ backgroundColor: '#12141a', borderColor: '#242838', borderRadius: '8px', fontSize: '12px', color: '#fff' }}
-                />
-                <Area type="linear" dataKey="totalValue" name="Total Portfolio" stroke="#10b981" fill="#10b981" fillOpacity={0.25} isAnimationActive={false} />
-                <Area type="linear" dataKey="principal" name="Contributions" stroke="#22d3ee" fill="#22d3ee" fillOpacity={0.15} isAnimationActive={false} />
-              </AreaChart>
-            </ResponsiveContainer>
+          <div className="grid grid-cols-3 gap-3 text-xs font-mono">
+            <div className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] flex items-center justify-between">
+              <span className="text-slate-500 dark:text-zinc-400">ETFs/Stocks ({Math.round(normEq * 100)}%)</span>
+              <span className="font-semibold text-sky-600 dark:text-sky-400 privacy-mask">{fmt(finalPoint.equitiesVal)}</span>
+            </div>
+            <div className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] flex items-center justify-between">
+              <span className="text-slate-500 dark:text-zinc-400">Bonds ({Math.round(normBonds * 100)}%)</span>
+              <span className="font-semibold text-indigo-600 dark:text-indigo-400 privacy-mask">{fmt(finalPoint.bondsVal)}</span>
+            </div>
+            <div className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] flex items-center justify-between">
+              <span className="text-slate-500 dark:text-zinc-400">Cash ({Math.round(normCash * 100)}%)</span>
+              <span className="font-semibold text-amber-600 dark:text-amber-400 privacy-mask">{fmt(finalPoint.cashVal)}</span>
+            </div>
           </div>
-        </div>
+
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <div className="flex space-x-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('CHART')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-mono inline-flex items-center space-x-1.5 transition cursor-pointer ${viewMode === 'CHART'
+                  ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
+                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                  }`}
+              >
+                <BarChart2 className="w-3.5 h-3.5" />
+                <span>Line Chart</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('TABLE')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-mono inline-flex items-center space-x-1.5 transition cursor-pointer ${viewMode === 'TABLE'
+                  ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
+                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                  }`}
+              >
+                <TableIcon className="w-3.5 h-3.5" />
+                <span>Yearly Table</span>
+              </button>
+            </div>
+
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen((p) => !p)}
+                title="Chart Settings"
+                className={`h-8 w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${settingsOpen
+                  ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
+                  : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300'
+                  }`}
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+
+              {settingsOpen && (
+                <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200 dark:border-[#242838] shadow-2xl p-3.5 z-40 space-y-2.5">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                    Chart Display
+                  </div>
+                  {[
+                    { label: 'Contributions Series', value: showPrincipal, toggle: () => setShowPrincipal((p) => !p) },
+                    { label: 'Lump Sum Line', value: showLumpSum, toggle: () => setShowLumpSum((p) => !p) },
+                    { label: 'FIRE Target Line', value: showFireTarget, toggle: () => setShowFireTarget((p) => !p) },
+                    { label: 'Grid Lines', value: showGrid, toggle: () => setShowGrid((p) => !p) }
+                  ].map((item) => (
+                    <div key={item.label} className="flex items-center justify-between text-xs">
+                      <span className="text-slate-700 dark:text-zinc-300">{item.label}</span>
+                      <button
+                        type="button"
+                        onClick={item.toggle}
+                        className={`h-5 w-9 rounded-full transition-colors p-0.5 cursor-pointer ${item.value ? 'bg-sky-500' : 'bg-slate-300 dark:bg-[#242838]'
+                          }`}
+                      >
+                        <div
+                          className={`h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${item.value ? 'translate-x-4' : 'translate-x-0'
+                            }`}
+                        />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {viewMode === 'CHART' ? (
+            <div className="space-y-2">
+              <div className="h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={projection} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                  {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
+                  <XAxis dataKey="ageLabel" tick={{ fontSize: 10, fill: '#94a3b8' }} />
+                  <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
+                  <Tooltip
+                    cursor={{ stroke: isDark ? '#334155' : '#cbd5e1', strokeWidth: 1, strokeDasharray: '3 3' }}
+                    content={({ active, payload }) => {
+                      if (!active || !payload || !payload.length) return null;
+                      const pt = payload[0].payload;
+                      return (
+                        <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/95 dark:bg-[#12141a]/95 backdrop-blur-md border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100">
+                          <div className="text-[10px] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
+                            {pt.ageLabel} &bull; {pt.year}
+                          </div>
+                          {payload.map((entry: any) => (
+                            <div key={entry.dataKey} className="flex items-center justify-between space-x-4 text-[11px]">
+                              <span className="flex items-center space-x-1.5 text-slate-500 dark:text-zinc-400">
+                                <span className="w-2 h-2 rounded-xs inline-block" style={{ backgroundColor: entry.color }} />
+                                <span>{entry.name}:</span>
+                              </span>
+                              <span className="font-semibold text-slate-900 dark:text-white privacy-mask">
+                                {fmt(Number(entry.value ?? 0))}
+                              </span>
+                            </div>
+                          ))}
+                          <div className="flex items-center justify-between space-x-4 text-[11px] pt-1 border-t border-slate-200/80 dark:border-zinc-800">
+                            <span className="flex items-center space-x-1.5 text-slate-500 dark:text-zinc-400">
+                              <span className="w-2 h-2 rounded-xs inline-block bg-sky-500" />
+                              <span>Growth:</span>
+                            </span>
+                            <span className="font-semibold text-sky-600 dark:text-sky-400 privacy-mask">
+                              +{fmt(Number(pt.growth ?? 0))}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Area type="linear" dataKey="totalValue" name="Total Portfolio" stroke="#10b981" fill="#10b981" fillOpacity={0.25} isAnimationActive={false} />
+                  {showPrincipal && (
+                    <Area type="linear" dataKey="principal" name="Contributions" stroke="#22d3ee" fill="#22d3ee" fillOpacity={0.15} isAnimationActive={false} />
+                  )}
+                  {showLumpSum && (
+                    <Area type="linear" dataKey="lumpSum" name="Lump Sum" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.08} strokeDasharray="4 4" isAnimationActive={false} />
+                  )}
+                  {showFireTarget && annualSpending > 0 && (
+                    <ReferenceLine
+                      y={Math.round(annualSpending / (withdrawalRate / 100))}
+                      stroke="#a855f7"
+                      strokeDasharray="5 5"
+                      label={{
+                        value: `FIRE Target: ${fmt(Math.round(annualSpending / (withdrawalRate / 100)))}`,
+                        position: 'insideTopLeft',
+                        fill: '#a855f7',
+                        fontSize: 10,
+                        fontFamily: 'monospace'
+                      }}
+                    />
+                  )}
+                </AreaChart>
+              </ResponsiveContainer>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 pt-1 text-[11px] font-mono text-slate-600 dark:text-zinc-400">
+                {showLumpSum && (
+                  <div className="flex items-center space-x-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs inline-block bg-amber-500" />
+                    <span>Initial: <span className="font-semibold text-slate-800 dark:text-zinc-200 privacy-mask">{fmt(initialCapital)}</span></span>
+                  </div>
+                )}
+                {showPrincipal && (
+                  <div className="flex items-center space-x-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs inline-block bg-cyan-400" />
+                    <span>Contributions: <span className="font-semibold text-slate-800 dark:text-zinc-200 privacy-mask">{fmt(monthlyDeposit)}/mo</span></span>
+                  </div>
+                )}
+                <div className="flex items-center space-x-1.5">
+                  <span className="w-2.5 h-2.5 rounded-xs inline-block bg-sky-500" />
+                  <span>Growth: <span className="font-semibold text-slate-800 dark:text-zinc-200">{blendedAnnualRate}%</span></span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="h-72 overflow-auto rounded-lg border border-slate-200 dark:border-[#1e222d]">
+              <table className="w-full text-left border-collapse text-xs font-mono">
+                <thead className="sticky top-0 bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
+                  <tr>
+                    <th className="py-2 px-3">Year</th>
+                    <th className="py-2 px-3">Age</th>
+                    <th className="py-2 px-3 text-right">Total Portfolio</th>
+                    <th className="py-2 px-3 text-right">Contributions</th>
+                    <th className="py-2 px-3 text-right">Lump Sum</th>
+                    <th className="py-2 px-3 text-right">Growth</th>
+                    <th className="py-2 px-3 text-right">ETFs/Stocks</th>
+                    <th className="py-2 px-3 text-right">Bonds</th>
+                    <th className="py-2 px-3 text-right">Cash</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-[#1a1d26]">
+                  {projection.map((pt) => (
+                    <tr key={pt.year} className="hover:bg-slate-50 dark:hover:bg-[#141720]">
+                      <td className="py-2 px-3 text-slate-500 dark:text-zinc-400">{pt.year}</td>
+                      <td className="py-2 px-3 font-semibold text-slate-900 dark:text-white">{pt.age}</td>
+                      <td className="py-2 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400 privacy-mask">
+                        {fmt(pt.totalValue)}
+                      </td>
+                      <td className="py-2 px-3 text-right text-cyan-600 dark:text-cyan-400 privacy-mask">
+                        {fmt(pt.principal)}
+                      </td>
+                      <td className="py-2 px-3 text-right text-amber-600 dark:text-amber-400 privacy-mask">
+                        {fmt(pt.lumpSum)}
+                      </td>
+                      <td className="py-2 px-3 text-right text-sky-600 dark:text-sky-400 privacy-mask">
+                        +{fmt(pt.growth)}
+                      </td>
+                      <td className="py-2 px-3 text-right text-slate-700 dark:text-zinc-300 privacy-mask">
+                        {fmt(pt.equitiesVal)}
+                      </td>
+                      <td className="py-2 px-3 text-right text-slate-700 dark:text-zinc-300 privacy-mask">
+                        {fmt(pt.bondsVal)}
+                      </td>
+                      <td className="py-2 px-3 text-right text-slate-700 dark:text-zinc-300 privacy-mask">
+                        {fmt(pt.cashVal)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
       </div>
     </div>
   );

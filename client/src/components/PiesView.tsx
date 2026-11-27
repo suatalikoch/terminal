@@ -47,11 +47,16 @@ type PieSliceSort = 'WEIGHT' | 'VALUE' | 'PNL' | 'DRIFT';
 interface PiesViewProps {
   pies: PieRecord[];
   currency: string;
+  initialPieId?: string | number | null;
   onSelectStock?: (ticker: string, pieName: string) => void;
 }
 
-export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, onSelectStock }) => {
-  const [selectedPieId, setSelectedPieId] = useState<string | number | null>(null);
+export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId = null, onSelectStock }) => {
+  const [selectedPieId, setSelectedPieId] = useState<string | number | null>(initialPieId);
+
+  useEffect(() => {
+    setSelectedPieId(initialPieId);
+  }, [initialPieId]);
   const [chartMetric, setChartMetric] = useState<PieChartMetric>('PNL');
   const [sliceSort, setSliceSort] = useState<PieSliceSort>('WEIGHT');
   const [showGrid, setShowGrid] = useState(true);

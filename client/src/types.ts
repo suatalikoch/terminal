@@ -144,6 +144,14 @@ export interface PerformanceSummaryData {
   maxDrawdown: number;
 }
 
+export interface CashTransactionRecord {
+  id: string | number;
+  type: string;
+  amount: number;
+  currency: string;
+  dateTime: string;
+}
+
 export interface DividendRecord {
   id: string | number;
   ticker: string;
@@ -269,4 +277,19 @@ export interface InstrumentDetailResponse {
       logoUrl?: string;
     }>;
   };
+}
+
+export type NewsSentiment = 'BULLISH' | 'NEUTRAL' | 'BEARISH';
+export type MacroCategory = 'CENTRAL_BANKS' | 'ECONOMICS' | 'POLITICS' | 'MARKETS';
+
+export interface NewsArticle {
+  id: string;
+  title: string;
+  publisher: string;
+  link: string;
+  publishedAt: string;
+  thumbnail?: string;
+  ticker?: string;
+  sentiment: NewsSentiment;
+  category?: MacroCategory;
 }

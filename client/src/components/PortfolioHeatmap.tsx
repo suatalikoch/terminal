@@ -7,6 +7,7 @@ import { ApiService } from '../services/api';
 interface PortfolioHeatmapProps {
   positions: EnrichedPosition[];
   currency: string;
+  onSelectStock?: (ticker: string) => void;
 }
 
 type HeatmapRange = 'ALL_TIME' | '1D' | '1W' | '1M' | '3M' | 'YTD' | '1Y';
@@ -129,7 +130,7 @@ function getTileStyle(returnPct: number) {
   return 'bg-slate-200/60 dark:bg-[#1a1f2c] border-slate-300/70 dark:border-[#2a3142] text-slate-900 dark:text-zinc-100';
 }
 
-export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = ({ positions, currency }) => {
+export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = ({ positions, currency, onSelectStock }) => {
   const [range, setRange] = useState<HeatmapRange>(() => {
     const saved = localStorage.getItem('p212_heatmap_range') as HeatmapRange | null;
     return saved && HEATMAP_RANGES.some((r) => r.id === saved) ? saved : '1D';
@@ -388,10 +389,11 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = ({ positions, c
                           height: `${tRect.h}%`
                         }}
                         onMouseEnter={() => setHovered(pos)}
+                        onClick={() => onSelectStock?.(pos.ticker)}
                         className="absolute p-0.5"
                       >
                         <div
-                          className={`w-full h-full rounded-md border backdrop-blur-xs flex flex-col items-center justify-center text-center px-1 overflow-hidden transition-all duration-150 hover:brightness-110 hover:z-10 cursor-default ${getTileStyle(
+                          className={`w-full h-full rounded-md border backdrop-blur-xs flex flex-col items-center justify-center text-center px-1 overflow-hidden transition-all duration-150 hover:brightness-110 hover:z-10 cursor-pointer ${getTileStyle(
                             pct
                           )}`}
                         >

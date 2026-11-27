@@ -12,6 +12,7 @@ import { enrichPortfolio } from './analytics.js';
 import { resolveMetadata, isAccumulatingEtf } from './metadata.js';
 import { fetchTrailingDividendYield } from './marketData.js';
 import { dbService } from './db.js';
+import { emitLog } from './logger.js';
 
 interface CacheEntry<T> {
   data: T;
@@ -195,7 +196,9 @@ export class Trading212Service {
         tracker.status = 'BACKOFF_429';
         return cached.data as T;
       }
-      await sleep(tracker.retryAfterUntil - now);
+      const waitMs = tracker.retryAfterUntil - now;
+      emitLog('WARN', 'T212', `429 cooldown active for ${endpoint} — waiting ${waitMs}ms`);
+      await sleep(waitMs);
     }
 
     const elapsed = now - tracker.lastRequestTime;
@@ -210,7 +213,9 @@ export class Trading212Service {
 
     const hasRemainingQuota = tracker.remaining !== undefined ? tracker.remaining > 1 : false;
     if (elapsed < tracker.dynamicIntervalMs && !cached && !hasRemainingQuota) {
-      await sleep(tracker.dynamicIntervalMs - elapsed);
+      const waitMs = tracker.dynamicIntervalMs - elapsed;
+      emitLog('WARN', 'T212', `Rate-limit pacing on ${endpoint} — waiting ${waitMs}ms`);
+      await sleep(waitMs);
     }
 
     const promise = (async () => {
@@ -218,10 +223,14 @@ export class Trading212Service {
         tracker.lastRequestTime = Date.now();
         tracker.totalNetworkCallsMade++;
 
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
         const response = await fetch(url, {
           method: 'GET',
+          signal: controller.signal,
           headers: { Authorization: authHeader, 'Content-Type': 'application/json' }
         });
+        clearTimeout(timeoutId);
 
         const hLimit = response.headers.get('x-ratelimit-limit');
         const hPeriod = response.headers.get('x-ratelimit-period');
@@ -241,6 +250,11 @@ export class Trading212Service {
           tracker.status = 'BACKOFF_429';
           const waitMs = (Number(hRetryAfter) || 5) * 1000 + 400;
           tracker.retryAfterUntil = Date.now() + waitMs;
+          emitLog(
+            'WARN',
+            'T212',
+            `429 Rate Limit on ${endpoint} (retry ${retryCount + 1}/2, backoff ${waitMs}ms${cached ? ', serving stale cache' : ''})`
+          );
           if (cached) return cached.data as T;
           if (retryCount < 2) {
             await sleep(waitMs);
@@ -280,79 +294,155 @@ export class Trading212Service {
     }
   }
 
-  public async getPies(apiKey?: string, apiSecret?: string, env?: string, positions: RawPosition[] = []): Promise<PieRecord[]> {
+  private buildPieRecord(detail: any, fallbackP: any, idx: number, posMap: Map<string, RawPosition>): PieRecord {
+    const settings = detail.settings || fallbackP;
+    const resultObj = detail.result || fallbackP.result || {};
+    const rawInstruments = Array.isArray(detail.instruments) ? detail.instruments : [];
+
+    const instruments = rawInstruments.map((inst: any) => {
+      const ticker = inst.ticker || 'UNKNOWN';
+      const meta = resolveMetadata(ticker);
+      const pos = posMap.get(ticker);
+      const ownedQuantity = Number(inst.ownedQuantity ?? pos?.pieQuantity ?? 0);
+      const res = inst.result || {};
+      const investedValue = Number(res.priceAvgInvestedValue ?? 0);
+      const value = Number(res.priceAvgValue ?? (pos ? ownedQuantity * pos.currentPrice : 0));
+      const pnl = Number(res.priceAvgResult ?? value - investedValue);
+      return {
+        ticker,
+        name: meta.name,
+        targetShare: Number(inst.expectedShare ?? 0),
+        currentShare: Number(inst.currentShare ?? 0),
+        ownedQuantity: Number(ownedQuantity.toFixed(4)),
+        investedValue: Number(investedValue.toFixed(2)),
+        value: Number(value.toFixed(2)),
+        result: Number(pnl.toFixed(2))
+      };
+    });
+
+    const invested =
+      Number(resultObj.priceAvgInvestedValue ?? 0) ||
+      instruments.reduce((s: number, x: any) => s + x.investedValue, 0);
+    const value =
+      Number(resultObj.priceAvgValue ?? 0) ||
+      instruments.reduce((s: number, x: any) => s + x.value, 0);
+    const result = Number(resultObj.priceAvgResult ?? value - invested);
+    const yieldPct = invested > 0 ? Number(((result / invested) * 100).toFixed(2)) : 0;
+
+    return {
+      id: Number(settings.id ?? fallbackP.id ?? idx + 1),
+      name: settings.name || `Pie #${idx + 1}`,
+      status: String(detail.status || settings.status || 'ACTIVE').toUpperCase(),
+      progress: Number(detail.progress ?? 1),
+      yield: yieldPct,
+      result: Number(result.toFixed(2)),
+      cash: Number(detail.cash ?? 0),
+      invested: Number(invested.toFixed(2)),
+      value: Number(value.toFixed(2)),
+      dividendCashAction: settings.dividendCashAction || 'REINVEST',
+      instruments
+    };
+  }
+
+  public async getPies(
+    apiKey?: string,
+    apiSecret?: string,
+    env?: string,
+    positions: RawPosition[] = [],
+    forceRefresh = false
+  ): Promise<PieRecord[]> {
     const key = this.getEffectiveKey(apiKey);
     const secret = this.getEffectiveSecret(apiSecret);
     const environment = this.getEffectiveEnv(env);
     if (!key) throw new Error('T212_API_KEY is not configured in server/.env');
 
-    try {
-      const piesList = await this.fetchT212<any[]>('/equity/pies', key, secret, environment);
-      if (!Array.isArray(piesList)) return [];
+    const cacheKey = `pies_summary_${key.slice(0, 8)}_${environment}`;
+    const PIES_FRESH_MS = 120_000; // 2 minutes
+    const PIES_STALE_MS = 900_000; // 15 minutes stale-while-revalidate
+    const cached = this.cache.get(cacheKey) as CacheEntry<PieRecord[]> | undefined;
+    const age = cached ? Date.now() - cached.timestamp : Infinity;
 
-      const posMap = new Map<string, RawPosition>();
-      positions.forEach((p) => posMap.set(p.ticker, p));
-
-      const detailed: PieRecord[] = [];
-      for (let i = 0; i < piesList.length; i++) {
-        const p = piesList[i];
-        const id = p.id;
-        let detail = p;
-        if (id != null) {
-          try {
-            detail = await this.fetchT212<any>(`/equity/pies/${id}`, key, secret, environment);
-          } catch {
-            // fallback to summary
-          }
-        }
-        const settings = detail.settings || p;
-        const resultObj = detail.result || p.result || {};
-        const rawInstruments = Array.isArray(detail.instruments) ? detail.instruments : [];
-
-        const instruments = rawInstruments.map((inst: any) => {
-          const ticker = inst.ticker || 'UNKNOWN';
-          const meta = resolveMetadata(ticker);
-          const pos = posMap.get(ticker);
-          const ownedQuantity = Number(inst.ownedQuantity ?? pos?.pieQuantity ?? 0);
-          const res = inst.result || {};
-          const investedValue = Number(res.priceAvgInvestedValue ?? 0);
-          const value = Number(res.priceAvgValue ?? (pos ? ownedQuantity * pos.currentPrice : 0));
-          const pnl = Number(res.priceAvgResult ?? value - investedValue);
-          return {
-            ticker,
-            name: meta.name,
-            targetShare: Number(inst.expectedShare ?? 0),
-            currentShare: Number(inst.currentShare ?? 0),
-            ownedQuantity: Number(ownedQuantity.toFixed(4)),
-            investedValue: Number(investedValue.toFixed(2)),
-            value: Number(value.toFixed(2)),
-            result: Number(pnl.toFixed(2))
-          };
-        });
-
-        const invested = Number(resultObj.priceAvgInvestedValue ?? 0) || instruments.reduce((s: number, x: any) => s + x.investedValue, 0);
-        const value = Number(resultObj.priceAvgValue ?? 0) || instruments.reduce((s: number, x: any) => s + x.value, 0);
-        const result = Number(resultObj.priceAvgResult ?? value - invested);
-        const yieldPct = invested > 0 ? Number(((result / invested) * 100).toFixed(2)) : 0;
-
-        detailed.push({
-          id: Number(settings.id ?? id ?? i + 1),
-          name: settings.name || `Pie #${i + 1}`,
-          status: String(detail.status || settings.status || 'ACTIVE').toUpperCase(),
-          progress: Number(detail.progress ?? 1),
-          yield: yieldPct,
-          result: Number(result.toFixed(2)),
-          cash: Number(detail.cash ?? 0),
-          invested: Number(invested.toFixed(2)),
-          value: Number(value.toFixed(2)),
-          dividendCashAction: settings.dividendCashAction || 'REINVEST',
-          instruments
-        });
-      }
-      return detailed;
-    } catch {
-      return [];
+    if (!forceRefresh && cached && age < PIES_FRESH_MS) {
+      return cached.data;
     }
+
+    const posMap = new Map<string, RawPosition>();
+    positions.forEach((p) => posMap.set(p.ticker, p));
+
+    const refreshPieDetailsInBg = (piesList: any[]) => {
+      const bgKey = `bg_${cacheKey}`;
+      if (this.inFlight.has(bgKey)) return;
+      const bgPromise = (async () => {
+        try {
+          const detailed: PieRecord[] = [];
+          for (let i = 0; i < piesList.length; i++) {
+            const p = piesList[i];
+            let detail = p;
+            if (p.id != null) {
+              try {
+                detail = await this.fetchT212<any>(`/equity/pies/${p.id}`, key, secret, environment);
+              } catch {
+                // fallback to summary
+              }
+            }
+            detailed.push(this.buildPieRecord(detail, p, i, posMap));
+          }
+          this.cache.set(cacheKey, { data: detailed, timestamp: Date.now() });
+          emitLog('INFO', 'T212', `Background pie details refreshed (${detailed.length} pies)`);
+        } finally {
+          this.inFlight.delete(bgKey);
+        }
+      })();
+      this.inFlight.set(bgKey, bgPromise);
+    };
+
+    const fetchAndCache = async (): Promise<PieRecord[]> => {
+      const flightKey = `flight_${cacheKey}`;
+      const existing = this.inFlight.get(flightKey);
+      if (existing) return existing as Promise<PieRecord[]>;
+
+      const promise = (async () => {
+        try {
+          const piesList = await this.fetchT212<any[]>('/equity/pies', key, secret, environment, 0, forceRefresh);
+          if (!Array.isArray(piesList)) return [];
+
+          // Build immediate response from /equity/pies + any cached per-pie details
+          // so we NEVER block /api/portfolio for N * 30s waiting on per-pie rate limits.
+          const immediate: PieRecord[] = piesList.map((p, i) => {
+            const perPieKey = `${key.slice(0, 6)}_${environment}_/equity/pies/${p.id}`;
+            const cachedDetail = this.cache.get(perPieKey)?.data;
+            return this.buildPieRecord(cachedDetail || p, p, i, posMap);
+          });
+
+          const hasAllDetails = piesList.every((p) => {
+            if (p.id == null) return true;
+            const perPieKey = `${key.slice(0, 6)}_${environment}_/equity/pies/${p.id}`;
+            return this.cache.has(perPieKey);
+          });
+
+          this.cache.set(cacheKey, { data: immediate, timestamp: Date.now() });
+          if (!hasAllDetails || forceRefresh) {
+            void refreshPieDetailsInBg(piesList);
+          }
+          return immediate;
+        } catch {
+          return cached?.data || [];
+        } finally {
+          this.inFlight.delete(flightKey);
+        }
+      })();
+
+      this.inFlight.set(flightKey, promise);
+      return promise;
+    };
+
+    if (!forceRefresh && cached && age < PIES_STALE_MS) {
+      emitLog('INFO', 'T212', `Serving cached pies (${Math.round(age / 1000)}s old) with background refresh`);
+      void fetchAndCache();
+      return cached.data;
+    }
+
+    return fetchAndCache();
   }
 
   public async getDividends(apiKey?: string, apiSecret?: string, env?: string): Promise<DividendRecord[]> {
@@ -428,12 +518,19 @@ export class Trading212Service {
         const res = await this.fetchT212<any>(endpoint, key, secret, environment);
         const items = Array.isArray(res?.items) ? res.items : Array.isArray(res) ? res : [];
         items.forEach((item: any, idx: number) => {
+          const dt = item.dateTime || item.date || item.createdTime || new Date().toISOString();
+          const dtMs = new Date(dt).getTime();
+          const rawCurr = String(item.currency || 'EUR').toUpperCase();
+          let amt = Number(item.amount) || 0;
+          if (!isNaN(dtMs) && dtMs < BULGARIA_EURO_DATE_MS && rawCurr === 'BGN') {
+            amt = Number((amt / BGN_TO_EUR_RATE).toFixed(2));
+          }
           allTx.push({
             id: item.id || `tx-${page}-${idx}`,
             type: String(item.type || 'DEPOSIT').toUpperCase(),
-            amount: Number(item.amount) || 0,
-            currency: item.currency || 'EUR',
-            dateTime: item.dateTime || item.date || item.createdTime || new Date().toISOString()
+            amount: amt,
+            currency: rawCurr === 'BGN' && !isNaN(dtMs) && dtMs < BULGARIA_EURO_DATE_MS ? 'EUR' : rawCurr,
+            dateTime: dt
           });
         });
         if (typeof res?.nextPagePath === 'string' && res.nextPagePath.trim()) {
@@ -531,32 +628,68 @@ export class Trading212Service {
       throw new Error('T212_API_KEY is not configured in server/.env');
     }
 
-    const [cash, positions] = await Promise.all([
-      this.fetchT212<AccountCash>('/equity/account/cash', key, secret, env, 0, forceRefresh),
-      this.fetchT212<RawPosition[]>('/equity/portfolio', key, secret, env, 0, forceRefresh)
-    ]);
-    const [pies, yieldEntries] = await Promise.all([
-      this.getPies(key, secret, env, positions).catch(() => []),
-      Promise.all(
-        positions.map(async (p) => {
-          if (isAccumulatingEtf(p.ticker)) {
-            const u = await fetchTrailingDividendYield(p.ticker, true).catch(() => 0);
-            return { ticker: p.ticker, distYield: 0, underlyingYield: u ?? 0 };
-          }
-          const y = await fetchTrailingDividendYield(p.ticker, false).catch(() => null);
-          return { ticker: p.ticker, distYield: y, underlyingYield: y };
-        })
-      )
-    ]);
-    const liveYieldMap = new Map<string, number>();
-    const underlyingYieldMap = new Map<string, number>();
-    yieldEntries.forEach(({ ticker, distYield, underlyingYield }) => {
-      if (typeof distYield === 'number') liveYieldMap.set(ticker, distYield);
-      if (typeof underlyingYield === 'number') underlyingYieldMap.set(ticker, underlyingYield);
-    });
-    const summary = enrichPortfolio(cash, positions, pies, false, env, true, liveYieldMap, underlyingYieldMap);
-    dbService.savePortfolioSnapshot(summary);
-    return summary;
+    const cacheKey = `portfolio_summary_${key.slice(0, 8)}_${env}`;
+    const PORTFOLIO_FRESH_MS = 30_000; // 30 seconds
+    const PORTFOLIO_STALE_MS = 900_000; // 15 minutes stale-while-revalidate
+    const cached = this.cache.get(cacheKey) as CacheEntry<PortfolioSummary> | undefined;
+    const age = cached ? Date.now() - cached.timestamp : Infinity;
+
+    if (!forceRefresh && cached && age < PORTFOLIO_FRESH_MS) {
+      return cached.data;
+    }
+
+    const fetchAndBuild = async (): Promise<PortfolioSummary> => {
+      const flightKey = `flight_${cacheKey}`;
+      const existing = this.inFlight.get(flightKey);
+      if (existing) return existing as Promise<PortfolioSummary>;
+
+      const promise = (async () => {
+        try {
+          const [cash, positions] = await Promise.all([
+            this.fetchT212<AccountCash>('/equity/account/cash', key, secret, env, 0, forceRefresh),
+            this.fetchT212<RawPosition[]>('/equity/portfolio', key, secret, env, 0, forceRefresh)
+          ]);
+          const [pies, yieldEntries] = await Promise.all([
+            this.getPies(key, secret, env, positions, forceRefresh).catch(() => []),
+            Promise.all(
+              positions.map(async (p) => {
+                if (isAccumulatingEtf(p.ticker)) {
+                  const u = await fetchTrailingDividendYield(p.ticker, true).catch(() => 0);
+                  return { ticker: p.ticker, distYield: 0, underlyingYield: u ?? 0 };
+                }
+                const y = await fetchTrailingDividendYield(p.ticker, false).catch(() => null);
+                return { ticker: p.ticker, distYield: y, underlyingYield: y };
+              })
+            )
+          ]);
+          const liveYieldMap = new Map<string, number>();
+          const underlyingYieldMap = new Map<string, number>();
+          yieldEntries.forEach(({ ticker, distYield, underlyingYield }) => {
+            if (typeof distYield === 'number') liveYieldMap.set(ticker, distYield);
+            if (typeof underlyingYield === 'number') underlyingYieldMap.set(ticker, underlyingYield);
+          });
+          const summary = enrichPortfolio(cash, positions, pies, false, env, true, liveYieldMap, underlyingYieldMap);
+          this.cache.set(cacheKey, { data: summary, timestamp: Date.now() });
+          dbService.savePortfolioSnapshot(summary);
+          return summary;
+        } finally {
+          this.inFlight.delete(flightKey);
+        }
+      })();
+
+      this.inFlight.set(flightKey, promise);
+      return promise;
+    };
+
+    if (!forceRefresh && cached && age < PORTFOLIO_STALE_MS) {
+      emitLog('INFO', 'T212', `Serving stale portfolio (${Math.round(age / 1000)}s old) & refreshing in background`);
+      void fetchAndBuild().catch((err) =>
+        emitLog('WARN', 'T212', `Background portfolio refresh failed: ${err?.message || 'unknown error'}`)
+      );
+      return cached.data;
+    }
+
+    return fetchAndBuild();
   }
 }
 

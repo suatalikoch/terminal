@@ -21,12 +21,13 @@ import { useContextMenu } from '../context/ContextMenuContext';
 
 interface OrdersViewProps {
   currency: string;
+  onSelectStock?: (ticker: string) => void;
 }
 
 type OrderSortKey = 'date' | 'name' | 'side' | 'filledQuantity' | 'price' | 'filledValue' | 'status';
 type OrderFilter = 'ALL' | 'BUY' | 'SELL' | 'PENDING' | 'CANCELLED';
 
-export const OrdersView: React.FC<OrdersViewProps> = ({ currency }) => {
+export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock }) => {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -236,8 +237,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency }) => {
               return (
                 <tr
                   key={o.id}
+                  onClick={() => onSelectStock?.(o.ticker)}
                   onContextMenu={(e) =>
                     openContextMenu(e, `${o.ticker} — Order`, [
+                      ...(onSelectStock ? [{ id: 'open-detail', label: 'View Stock Details', icon: <Search className="w-3.5 h-3.5" />, onClick: () => onSelectStock(o.ticker) }] : []),
                       { id: 'copy-ticker', label: `Copy Ticker (${o.ticker})`, icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(o.ticker) },
                       { id: 'copy-name', label: 'Copy Instrument Name', icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(o.name) },
                       { id: 'filter-ticker', label: `Filter by ${o.ticker}`, icon: <Search className="w-3.5 h-3.5" />, onClick: () => setSearch(o.ticker) },
@@ -245,7 +248,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency }) => {
                       { id: 'clear-sort', label: 'Clear Table Sort', icon: <ArrowUpDown className="w-3.5 h-3.5" />, disabled: sortKey === null, onClick: () => setSortKey(null) }
                     ])
                   }
-                  className="hover:bg-slate-50 dark:hover:bg-[#141720] transition-colors"
+                  className="hover:bg-slate-50 dark:hover:bg-[#141720] transition-colors cursor-pointer"
                 >
                   <td className="py-2.5 px-3.5 text-slate-500 dark:text-zinc-400">
                     {new Date(o.dateExecuted || o.dateCreated).toLocaleDateString()}

@@ -11,7 +11,11 @@ import {
   Eye,
   Sun,
   FileText,
-  Download
+  Download,
+  BarChart3,
+  Wallet,
+  Receipt,
+  Bell
 } from 'lucide-react';
 import { NavTab } from './Sidebar';
 import { PortfolioSummary } from '../types';
@@ -61,8 +65,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const commands = useMemo<CommandItem[]>(() => {
     const navItems: CommandItem[] = [
       { id: 'nav-overview', label: 'Overview', category: 'Navigation', icon: LayoutDashboard, onSelect: () => onNavigate('overview') },
+      { id: 'nav-analytics', label: 'Risk & Portfolio Analytics', category: 'Navigation', icon: BarChart3, onSelect: () => onNavigate('analytics') },
       { id: 'nav-pies', label: 'AutoInvest Pies', category: 'Navigation', icon: PieChart, onSelect: () => onNavigate('pies') },
+      { id: 'nav-watchlist', label: 'Watchlist & Price Alerts', category: 'Navigation', icon: Bell, onSelect: () => onNavigate('watchlist') },
       { id: 'nav-dividends', label: 'Dividends & Passive Income', category: 'Navigation', icon: Coins, onSelect: () => onNavigate('dividends') },
+      { id: 'nav-cashflow', label: 'Cash Flow & Funding', category: 'Navigation', icon: Wallet, onSelect: () => onNavigate('cashflow') },
+      { id: 'nav-tax', label: 'Tax & Realized Gains (FIFO)', category: 'Navigation', icon: Receipt, onSelect: () => onNavigate('tax') },
+      { id: 'nav-news', label: 'Portfolio Stock News', category: 'Navigation', icon: Coins, onSelect: () => onNavigate('news') },
+      { id: 'nav-macro', label: 'Economics, Politics & Central Banks', category: 'Navigation', icon: Coins, onSelect: () => onNavigate('macro') },
       { id: 'nav-orders', label: 'Order History Ledger', category: 'Navigation', icon: History, onSelect: () => onNavigate('orders') },
       { id: 'nav-rebalancer', label: 'Smart Target Rebalancer', category: 'Navigation', icon: Scale, onSelect: () => onNavigate('rebalancer') },
       { id: 'nav-simulator', label: 'Compound Growth & FIRE Simulator', category: 'Navigation', icon: TrendingUp, onSelect: () => onNavigate('simulator') },
@@ -132,7 +142,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-2xl overflow-hidden"
+        className="w-full max-w-xl rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >

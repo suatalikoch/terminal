@@ -307,13 +307,19 @@ export async function calculateHistoricalPerformance(
   const now = new Date();
   const nowTime = now.getTime();
 
-  // 1. Parse and sort cash transactions (deposits / withdrawals)
+  // 1. Parse and sort cash transactions (deposits / withdrawals), normalizing pre-2026 BGN -> EUR
+  const BGN_TO_EUR = 1.95583;
+  const BG_EUR_DATE_MS = new Date('2026-01-01T00:00:00Z').getTime();
   const sortedTx = [...(transactions || [])]
     .map((tx) => {
       const t = new Date(tx.dateTime).getTime();
       const typeUpper = String(tx.type || 'DEPOSIT').toUpperCase();
       const isWithdraw = typeUpper.includes('WITHDRAW');
-      const rawAmt = Number(tx.amount) || 0;
+      let rawAmt = Number(tx.amount) || 0;
+      const txCurr = String(tx.currency || 'EUR').toUpperCase();
+      if (!isNaN(t) && t < BG_EUR_DATE_MS && txCurr === 'BGN') {
+        rawAmt = rawAmt / BGN_TO_EUR;
+      }
       return {
         time: t,
         amount: isWithdraw ? -Math.abs(rawAmt) : Math.abs(rawAmt)
@@ -501,15 +507,27 @@ export async function calculateHistoricalPerformance(
     } else if (isFinalPoint) {
       netDepositsAtPoint = totalNetDepositsNow;
     } else if (sortedTx.length > 0) {
-      netDepositsAtPoint = sortedTx
+      const firstTxTime = sortedTx[0].time;
+      const txSum = sortedTx
         .filter((tx) => tx.time <= timestampMs + 86400000)
         .reduce((sum, tx) => sum + tx.amount, 0);
-      netDepositsAtPoint = Math.max(0, Number(netDepositsAtPoint.toFixed(2)));
+      // If account inception (e.g. initialFillDate) predates the earliest fetched cash transaction,
+      // preserve the implied initial deposit baseline so the chart doesn't flatline at 0.
+      const totalTxSum = sortedTx.reduce((sum, tx) => sum + tx.amount, 0);
+      const impliedPriorDeposit =
+        firstTxTime > accountInceptionTime && totalNetDepositsNow > totalTxSum
+          ? Math.max(0, totalNetDepositsNow - totalTxSum)
+          : firstTxTime > accountInceptionTime && portfolio.investedValue > 0
+          ? Math.max(0, totalNetDepositsNow - totalTxSum) || Math.min(totalNetDepositsNow, portfolio.investedValue * 0.25)
+          : 0;
+      netDepositsAtPoint = Math.max(0, Number((impliedPriorDeposit + txSum).toFixed(2)));
     } else if (sortedOrders.length > 0) {
       netDepositsAtPoint = sortedOrders
         .filter((o) => o.time <= timestampMs + 86400000)
         .reduce((sum, o) => sum + o.amount, 0);
       netDepositsAtPoint = Math.max(0, Number(netDepositsAtPoint.toFixed(2)));
+    } else {
+      netDepositsAtPoint = totalNetDepositsNow;
     }
 
     let portVal = 0;

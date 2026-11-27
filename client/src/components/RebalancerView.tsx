@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Scale, Sparkles, Calculator } from 'lucide-react';
 import { PortfolioSummary, RebalanceAction, RebalanceTarget } from '../types';
 import { ApiService } from '../services/api';
+import { HoldingLogo } from './HoldingLogo';
 
 interface RebalancerViewProps {
   summary: PortfolioSummary;
@@ -135,11 +136,17 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a1d26] text-xs font-mono">
               {actions.map((act) => {
                 const targetObj = targets.find((t) => t.ticker === act.ticker);
+                const pos = summary.positions.find((p) => p.ticker === act.ticker);
                 return (
                   <tr key={act.ticker} className="hover:bg-slate-50 dark:hover:bg-[#141720] transition-colors">
                     <td className="py-2.5 px-3.5 font-sans">
-                      <div className="font-semibold text-slate-900 dark:text-white">{act.name}</div>
-                      <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">{act.ticker}</div>
+                      <div className="flex items-center space-x-2.5">
+                        <HoldingLogo ticker={act.ticker} logoUrl={pos?.logoUrl} name={act.name} />
+                        <div>
+                          <div className="font-semibold text-slate-900 dark:text-white leading-tight">{act.name}</div>
+                          <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">{act.ticker}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className="py-2.5 px-3.5 text-right text-slate-600 dark:text-zinc-400">{act.currentPercent}%</td>
                     <td className="py-2.5 px-3.5 text-right">

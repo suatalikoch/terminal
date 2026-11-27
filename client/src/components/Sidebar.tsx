@@ -22,12 +22,18 @@ import {
   Pencil,
   Trash2,
   EyeOff,
-  Eye
+  Eye,
+  Newspaper,
+  Landmark,
+  Wallet,
+  BarChart3,
+  Receipt,
+  Bell
 } from 'lucide-react';
 import { PortfolioSummary } from '../types';
 import { useContextMenu } from '../context/ContextMenuContext';
 
-export type NavTab = 'overview' | 'pies' | 'dividends' | 'orders' | 'rebalancer' | 'simulator' | 'settings';
+export type NavTab = 'overview' | 'analytics' | 'pies' | 'watchlist' | 'dividends' | 'cashflow' | 'orders' | 'tax' | 'rebalancer' | 'simulator' | 'news' | 'macro' | 'settings';
 
 export interface UserProfile {
   name: string;
@@ -67,16 +73,23 @@ interface SidebarFolderGroup {
 }
 
 const DEFAULT_GROUPS: SidebarFolderGroup[] = [
-  { id: 'grp-portfolio', name: 'Portfolio', open: true, items: ['overview', 'pies'] },
-  { id: 'grp-activity', name: 'Activity & Income', open: true, items: ['dividends', 'orders'] },
+  { id: 'grp-portfolio', name: 'Portfolio', open: true, items: ['overview', 'analytics', 'pies', 'watchlist'] },
+  { id: 'grp-activity', name: 'Activity & Income', open: true, items: ['dividends', 'cashflow', 'orders', 'tax'] },
+  { id: 'grp-intel', name: 'News & Macro', open: true, items: ['news', 'macro'] },
   { id: 'grp-tools', name: 'Planning & Tools', open: true, items: ['rebalancer', 'simulator'] }
 ];
 
 const MOBILE_NAV_ITEMS: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'analytics', label: 'Risk', icon: BarChart3 },
   { id: 'pies', label: 'Pies', icon: PieChart },
+  { id: 'watchlist', label: 'Watch', icon: Bell },
   { id: 'dividends', label: 'Divs', icon: Coins },
+  { id: 'cashflow', label: 'Cash', icon: Wallet },
   { id: 'orders', label: 'Orders', icon: History },
+  { id: 'tax', label: 'Tax', icon: Receipt },
+  { id: 'news', label: 'News', icon: Newspaper },
+  { id: 'macro', label: 'Macro', icon: Landmark },
   { id: 'rebalancer', label: 'Rebal', icon: Scale },
   { id: 'simulator', label: 'FIRE', icon: TrendingUp },
   { id: 'settings', label: 'Settings', icon: Settings }
@@ -107,9 +120,15 @@ export const MobileBottomNav: React.FC<{ activeTab: NavTab; onSelectTab: (tab: N
 
 const TAB_META: Record<Exclude<NavTab, 'settings'>, { label: string; icon: React.ComponentType<{ className?: string }> }> = {
   overview: { label: 'Overview', icon: LayoutDashboard },
+  analytics: { label: 'Risk & Analytics', icon: BarChart3 },
   pies: { label: 'AutoInvest Pies', icon: PieChart },
+  watchlist: { label: 'Watchlist & Alerts', icon: Bell },
   dividends: { label: 'Dividends', icon: Coins },
+  cashflow: { label: 'Cash Flow', icon: Wallet },
   orders: { label: 'Order Ledger', icon: History },
+  tax: { label: 'Tax & Realized P&L', icon: Receipt },
+  news: { label: 'Stock News', icon: Newspaper },
+  macro: { label: 'Macro & Banks', icon: Landmark },
   rebalancer: { label: 'Rebalancer', icon: Scale },
   simulator: { label: 'FIRE Simulator', icon: TrendingUp }
 };

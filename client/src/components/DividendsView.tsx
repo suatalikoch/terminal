@@ -10,11 +10,12 @@ import { useContextMenu } from '../context/ContextMenuContext';
 
 interface DividendsViewProps {
   currency: string;
+  onSelectStock?: (ticker: string) => void;
 }
 
 type DivSortKey = 'paidOn' | 'name' | 'quantity' | 'grossAmountPerShare' | 'amount';
 
-export const DividendsView: React.FC<DividendsViewProps> = ({ currency }) => {
+export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelectStock }) => {
   const [divData, setDivData] = useState<DividendsResponse | null>(null);
   const [calData, setCalData] = useState<DividendCalendarResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -392,8 +393,10 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency }) => {
               {paginatedRecords.map((d) => (
                 <tr
                   key={d.id}
+                  onClick={() => onSelectStock?.(d.ticker)}
                   onContextMenu={(e) =>
                     openContextMenu(e, `${d.ticker} — Dividend`, [
+                      ...(onSelectStock ? [{ id: 'open-detail', label: 'View Stock Details', icon: <BarChart2 className="w-3.5 h-3.5" />, onClick: () => onSelectStock(d.ticker) }] : []),
                       { id: 'copy-ticker', label: `Copy Ticker (${d.ticker})`, icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(d.ticker) },
                       { id: 'copy-name', label: 'Copy Instrument Name', icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(d.name || d.ticker) },
                       { id: 'copy-payout', label: `Copy Payout (${fmt(d.amount)})`, icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(fmt(d.amount)) },
@@ -401,7 +404,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency }) => {
                       { id: 'clear-sort', label: 'Clear Table Sort', icon: <ArrowUpDown className="w-3.5 h-3.5" />, disabled: sortKey === null, onClick: () => setSortKey(null) }
                     ])
                   }
-                  className="hover:bg-slate-50 dark:hover:bg-[#141720] transition-colors"
+                  className="hover:bg-slate-50 dark:hover:bg-[#141720] transition-colors cursor-pointer"
                 >
                   <td className="py-2.5 px-3.5 text-slate-500 dark:text-zinc-400">{new Date(d.paidOn).toLocaleDateString()}</td>
                   <td className="py-2.5 px-3.5 font-sans">

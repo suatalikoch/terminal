@@ -19,9 +19,15 @@ interface TopBarProps {
 
 const TAB_TITLES: Record<NavTab, string> = {
   overview: 'Portfolio Overview',
+  analytics: 'Risk & Portfolio Analytics',
   pies: 'AutoInvest Pies',
+  watchlist: 'Watchlist & Price Alerts',
   dividends: 'Dividends & Passive Income',
+  cashflow: 'Cash Flow & Funding',
   orders: 'Order History Ledger',
+  tax: 'Tax & Realized Gains (FIFO)',
+  news: 'Portfolio Stock News',
+  macro: 'Economics, Politics & Central Banks',
   rebalancer: 'Smart Target Rebalancer',
   simulator: 'Compound Growth & FIRE',
   settings: 'Terminal Settings'

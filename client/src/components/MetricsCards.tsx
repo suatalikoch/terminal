@@ -4,9 +4,10 @@ import { PortfolioSummary } from '../types';
 
 interface MetricsCardsProps {
   summary: PortfolioSummary;
+  onSelectStock?: (ticker: string) => void;
 }
 
-export const MetricsCards: React.FC<MetricsCardsProps> = ({ summary }) => {
+export const MetricsCards: React.FC<MetricsCardsProps> = ({ summary, onSelectStock }) => {
   const curr =
     summary.currency === 'EUR' ? '€' : summary.currency === 'USD' ? '$' : summary.currency === 'GBP' ? '£' : `${summary.currency} `;
   const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -89,7 +90,11 @@ export const MetricsCards: React.FC<MetricsCardsProps> = ({ summary }) => {
       {(summary.bestPerformer || summary.worstPerformer) && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           {summary.bestPerformer && (
-            <div className="p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => onSelectStock?.(summary.bestPerformer!.ticker)}
+              className="w-full text-left p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] hover:border-emerald-300 dark:hover:border-emerald-800/60 flex items-center justify-between transition cursor-pointer"
+            >
               <div className="flex items-center space-x-2.5">
                 <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
                   <ArrowUpRight className="w-4 h-4" />
@@ -103,11 +108,15 @@ export const MetricsCards: React.FC<MetricsCardsProps> = ({ summary }) => {
                 <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">+{summary.bestPerformer.returnPercent}%</div>
                 <div className="text-[11px] text-slate-500 dark:text-zinc-400 privacy-mask">+{fmt(summary.bestPerformer.ppl)}</div>
               </div>
-            </div>
+            </button>
           )}
 
           {summary.worstPerformer && (
-            <div className="p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => onSelectStock?.(summary.worstPerformer!.ticker)}
+              className="w-full text-left p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] hover:border-rose-300 dark:hover:border-rose-800/60 flex items-center justify-between transition cursor-pointer"
+            >
               <div className="flex items-center space-x-2.5">
                 <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
                   <ArrowDownRight className="w-4 h-4" />
@@ -125,7 +134,7 @@ export const MetricsCards: React.FC<MetricsCardsProps> = ({ summary }) => {
                   {summary.worstPerformer.ppl >= 0 ? '+' : ''}{fmt(summary.worstPerformer.ppl)}
                 </div>
               </div>
-            </div>
+            </button>
           )}
         </div>
       )}

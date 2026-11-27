@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, Suspense, lazy } from 'react';
 import { RefreshCw, AlertCircle, Lock, Search, Eye, Sun, FileText, Download } from 'lucide-react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { PrivacyProvider, usePrivacy } from './context/PrivacyContext';
@@ -11,18 +11,26 @@ import { PerformanceChart } from './components/PerformanceChart';
 import { PortfolioHeatmap } from './components/PortfolioHeatmap';
 import { AllocationCharts } from './components/AllocationCharts';
 import { PositionsTable } from './components/PositionsTable';
-import { PiesView } from './components/PiesView';
-import { DividendsView } from './components/DividendsView';
-import { OrdersView } from './components/OrdersView';
-import { RebalancerView } from './components/RebalancerView';
-import { SimulatorView } from './components/SimulatorView';
-import { SettingsView } from './components/SettingsView';
-import { StockDetailView } from './components/StockDetailView';
+import { NewsTickerReel } from './components/NewsTickerReel';
 import { ApiService } from './services/api';
 import { PortfolioSummary } from './types';
 import { exportPositionsCsv, printExecutiveReport } from './utils/exportUtils';
 
-const VALID_TABS: NavTab[] = ['overview', 'pies', 'dividends', 'orders', 'rebalancer', 'simulator', 'settings'];
+const PiesView = lazy(() => import('./components/PiesView').then((m) => ({ default: m.PiesView })));
+const DividendsView = lazy(() => import('./components/DividendsView').then((m) => ({ default: m.DividendsView })));
+const OrdersView = lazy(() => import('./components/OrdersView').then((m) => ({ default: m.OrdersView })));
+const RebalancerView = lazy(() => import('./components/RebalancerView').then((m) => ({ default: m.RebalancerView })));
+const SimulatorView = lazy(() => import('./components/SimulatorView').then((m) => ({ default: m.SimulatorView })));
+const SettingsView = lazy(() => import('./components/SettingsView').then((m) => ({ default: m.SettingsView })));
+const StockDetailView = lazy(() => import('./components/StockDetailView').then((m) => ({ default: m.StockDetailView })));
+const StockNewsView = lazy(() => import('./components/StockNewsView').then((m) => ({ default: m.StockNewsView })));
+const MacroNewsView = lazy(() => import('./components/MacroNewsView').then((m) => ({ default: m.MacroNewsView })));
+const CashFlowView = lazy(() => import('./components/CashFlowView').then((m) => ({ default: m.CashFlowView })));
+const AnalyticsView = lazy(() => import('./components/AnalyticsView').then((m) => ({ default: m.AnalyticsView })));
+const TaxView = lazy(() => import('./components/TaxView').then((m) => ({ default: m.TaxView })));
+const WatchlistView = lazy(() => import('./components/WatchlistView').then((m) => ({ default: m.WatchlistView })));
+
+const VALID_TABS: NavTab[] = ['overview', 'analytics', 'pies', 'watchlist', 'dividends', 'cashflow', 'orders', 'tax', 'news', 'macro', 'rebalancer', 'simulator', 'settings'];
 
 function TerminalApp() {
   const [activeTab, setActiveTab] = useState<NavTab>(() => {
@@ -35,6 +43,7 @@ function TerminalApp() {
   const [commandOpen, setCommandOpen] = useState(false);
   const [exited, setExited] = useState(false);
   const [selectedStockStack, setSelectedStockStack] = useState<Array<{ ticker: string; fromLabel: string; pieName?: string }>>([]);
+  const [selectedPieId, setSelectedPieId] = useState<string | number | null>(null);
   const { toggleTheme, resolvedTheme } = useTheme();
   const { togglePrivacyMode, isPrivacyMode } = usePrivacy();
   const { openContextMenu } = useContextMenu();
@@ -97,6 +106,7 @@ function TerminalApp() {
 
   const handleSelectTab = (tab: NavTab) => {
     setSelectedStockStack([]);
+    setSelectedPieId(null);
     setActiveTab(tab);
   };
 
@@ -146,64 +156,126 @@ function TerminalApp() {
               <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
               <span>Initializing Terminal...</span>
             </div>
-          ) : currentStock ? (
-            <StockDetailView
-              ticker={currentStock.ticker}
-              currency={summary.currency}
-              breadcrumbItems={[
-                ...(currentStock.pieName
-                  ? [
-                      { label: 'AutoInvest Pies', onClick: () => setSelectedStockStack([]) },
-                      { label: currentStock.pieName, onClick: () => setSelectedStockStack([]) }
-                    ]
-                  : [{ label: currentStock.fromLabel, onClick: () => setSelectedStockStack([]) }]),
-                ...selectedStockStack.map((item, idx) =>
-                  idx < selectedStockStack.length - 1
-                    ? { label: item.ticker, onClick: () => setSelectedStockStack((prev) => prev.slice(0, idx + 1)) }
-                    : { label: item.ticker }
-                )
-              ]}
-              onBack={() => setSelectedStockStack((prev) => prev.slice(0, -1))}
-              onSelectStock={(nextTicker) =>
-                setSelectedStockStack((prev) => [
-                  ...prev,
-                  { ticker: nextTicker, fromLabel: currentStock.fromLabel, pieName: currentStock.pieName }
-                ])
-              }
-            />
           ) : (
-            <>
-              {activeTab === 'overview' && (
-                <div className="space-y-5">
-                  <MetricsCards summary={summary} />
-                  <PerformanceChart summary={summary} />
-                  <PortfolioHeatmap positions={summary.positions} currency={summary.currency} />
-                  <AllocationCharts summary={summary} />
-                  <PositionsTable
-                    positions={summary.positions}
-                    currency={summary.currency}
-                    onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Portfolio Overview' }])}
-                  />
+            <Suspense
+              fallback={
+                <div className="h-72 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
+                  <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
+                  <span>Loading view...</span>
                 </div>
-              )}
-
-              {activeTab === 'pies' && (
-                <PiesView
-                  pies={summary.pies}
+              }
+            >
+              {currentStock ? (
+                <StockDetailView
+                  ticker={currentStock.ticker}
                   currency={summary.currency}
-                  onSelectStock={(ticker, pieName) =>
-                    setSelectedStockStack([{ ticker, fromLabel: 'AutoInvest Pies', pieName }])
+                  breadcrumbItems={[
+                    ...(currentStock.pieName
+                      ? [
+                          { label: 'AutoInvest Pies', onClick: () => setSelectedStockStack([]) },
+                          { label: currentStock.pieName, onClick: () => setSelectedStockStack([]) }
+                        ]
+                      : [{ label: currentStock.fromLabel, onClick: () => setSelectedStockStack([]) }]),
+                    ...selectedStockStack.map((item, idx) =>
+                      idx < selectedStockStack.length - 1
+                        ? { label: item.ticker, onClick: () => setSelectedStockStack((prev) => prev.slice(0, idx + 1)) }
+                        : { label: item.ticker }
+                    )
+                  ]}
+                  onBack={() => setSelectedStockStack((prev) => prev.slice(0, -1))}
+                  onSelectStock={(nextTicker) =>
+                    setSelectedStockStack((prev) => [
+                      ...prev,
+                      { ticker: nextTicker, fromLabel: currentStock.fromLabel, pieName: currentStock.pieName }
+                    ])
                   }
+                  onSelectPie={(pieId) => {
+                    setSelectedStockStack([]);
+                    setSelectedPieId(pieId);
+                    setActiveTab('pies');
+                  }}
                 />
+              ) : (
+                <>
+                  {activeTab === 'overview' && (
+                    <div className="space-y-5">
+                      <NewsTickerReel
+                        onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Portfolio Overview' }])}
+                      />
+                      <MetricsCards
+                        summary={summary}
+                        onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Portfolio Overview' }])}
+                      />
+                      <PerformanceChart summary={summary} />
+                      <PortfolioHeatmap
+                        positions={summary.positions}
+                        currency={summary.currency}
+                        onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Portfolio Overview' }])}
+                      />
+                      <AllocationCharts summary={summary} />
+                      <PositionsTable
+                        positions={summary.positions}
+                        currency={summary.currency}
+                        onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Portfolio Overview' }])}
+                      />
+                    </div>
+                  )}
+
+                  {activeTab === 'analytics' && (
+                    <AnalyticsView
+                      summary={summary}
+                      onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Risk & Analytics' }])}
+                    />
+                  )}
+                  {activeTab === 'pies' && (
+                    <PiesView
+                      pies={summary.pies}
+                      currency={summary.currency}
+                      initialPieId={selectedPieId}
+                      onSelectStock={(ticker, pieName) =>
+                        setSelectedStockStack([{ ticker, fromLabel: 'AutoInvest Pies', pieName }])
+                      }
+                    />
+                  )}
+                  {activeTab === 'dividends' && (
+                    <DividendsView
+                      currency={summary.currency}
+                      onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Dividends & Passive Income' }])}
+                    />
+                  )}
+                  {activeTab === 'cashflow' && <CashFlowView currency={summary.currency} />}
+                  {activeTab === 'watchlist' && (
+                    <WatchlistView
+                      currency={summary.currency}
+                      onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Watchlist & Alerts' }])}
+                    />
+                  )}
+                  {activeTab === 'tax' && (
+                    <TaxView
+                      currency={summary.currency}
+                      onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Tax & Realized P&L' }])}
+                    />
+                  )}
+                  {activeTab === 'orders' && (
+                    <OrdersView
+                      currency={summary.currency}
+                      onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Order History Ledger' }])}
+                    />
+                  )}
+                  {activeTab === 'news' && (
+                    <StockNewsView
+                      onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Portfolio Stock News' }])}
+                    />
+                  )}
+                  {activeTab === 'macro' && <MacroNewsView />}
+                  {activeTab === 'rebalancer' && <RebalancerView summary={summary} />}
+                  {activeTab === 'simulator' && <SimulatorView summary={summary} />}
+                  {activeTab === 'settings' && (
+                    <SettingsView onCacheCleared={() => loadPortfolio(true)} />
+                  )}
+                </>
               )}
-              {activeTab === 'dividends' && <DividendsView currency={summary.currency} />}
-              {activeTab === 'orders' && <OrdersView currency={summary.currency} />}
-              {activeTab === 'rebalancer' && <RebalancerView summary={summary} />}
-              {activeTab === 'simulator' && <SimulatorView summary={summary} />}
-              {activeTab === 'settings' && (
-                <SettingsView onCacheCleared={() => loadPortfolio(true)} />
-              )}
-            </>
+            </Suspense>
           )}
         </main>
       </div>

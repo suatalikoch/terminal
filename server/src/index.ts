@@ -4,7 +4,8 @@ import cors from 'cors';
 import { trading212Service } from './trading212.js';
 import { dbService } from './db.js';
 import { fetchSymbolRangeChangePercent, fetchInstrumentChartAndQuote } from './marketData.js';
-import { resolveMetadata, isAccumulatingEtf, resolveInstrumentDistribution } from './metadata.js';
+import { resolveMetadata, isAccumulatingEtf } from './metadata.js';
+import { getFullInstrumentDistribution } from './etfHoldings.js';
 import {
   calculateHistoricalPerformance,
   calculateRebalancePlan,
@@ -12,6 +13,7 @@ import {
 } from './analytics.js';
 import { T212Environment, RebalanceTarget } from './types.js';
 import { emitLog, getRecentLogs, subscribeLogs } from './logger.js';
+import { fetchStockNews, fetchMacroNews } from './news.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3001;
@@ -89,16 +91,20 @@ app.get('/api/heatmap', async (req, res) => {
     }
 
     const validRange = ['1D', '1W', '1M', '3M', 'YTD', '1Y'].includes(range) ? range : '1D';
-    const entries = await Promise.all(
-      portfolio.positions.map(async (p) => {
-        const pct = await fetchSymbolRangeChangePercent(p.ticker, validRange);
-        return [p.ticker, pct ?? 0] as const;
-      })
-    );
+    const CONCURRENCY = 6;
     const changes: Record<string, number> = {};
-    entries.forEach(([ticker, pct]) => {
-      changes[ticker] = pct;
-    });
+    for (let i = 0; i < portfolio.positions.length; i += CONCURRENCY) {
+      const batch = portfolio.positions.slice(i, i + CONCURRENCY);
+      const entries = await Promise.all(
+        batch.map(async (p) => {
+          const pct = await fetchSymbolRangeChangePercent(p.ticker, validRange);
+          return [p.ticker, pct ?? 0] as const;
+        })
+      );
+      entries.forEach(([ticker, pct]) => {
+        changes[ticker] = pct;
+      });
+    }
     res.json({ range: validRange, changes });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to load heatmap' });
@@ -210,6 +216,27 @@ app.get('/api/rate-limits', (req, res) => {
   res.json(trading212Service.getAllRateLimitStatuses(apiKey, env));
 });
 
+app.get('/api/news/stocks', async (req, res) => {
+  try {
+    const { apiKey, apiSecret, env } = getCredentials();
+    const portfolio = await trading212Service.getFullPortfolio(apiKey, apiSecret, env).catch(() => null);
+    const tickers = (portfolio?.positions || []).map((p) => p.ticker);
+    const articles = await fetchStockNews(tickers);
+    res.json({ articles });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to fetch stock news' });
+  }
+});
+
+app.get('/api/news/macro', async (_req, res) => {
+  try {
+    const articles = await fetchMacroNews();
+    res.json({ articles });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to fetch macro news' });
+  }
+});
+
 app.get('/api/instrument/:ticker', async (req, res) => {
   try {
     const ticker = decodeURIComponent(req.params.ticker || '').trim();
@@ -219,11 +246,12 @@ app.get('/api/instrument/:ticker', async (req, res) => {
     const range = String(req.query.range || '1Y').toUpperCase();
     const { apiKey, apiSecret, env } = getCredentials();
 
-    const [portfolio, orders, dividends, market] = await Promise.all([
+    const [portfolio, orders, dividends, market, distribution] = await Promise.all([
       trading212Service.getFullPortfolio(apiKey, apiSecret, env).catch(() => null),
       trading212Service.getOrders(apiKey, apiSecret, env).catch(() => []),
       trading212Service.getDividends(apiKey, apiSecret, env).catch(() => []),
-      fetchInstrumentChartAndQuote(ticker, range).catch(() => null)
+      fetchInstrumentChartAndQuote(ticker, range).catch(() => null),
+      getFullInstrumentDistribution(ticker).catch(() => ({ countries: [], holdings: [] }))
     ]);
 
     const position = portfolio?.positions.find((p) => p.ticker.toUpperCase() === ticker.toUpperCase()) || null;
@@ -244,7 +272,6 @@ app.get('/api/instrument/:ticker', async (req, res) => {
       .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
     const meta = resolveMetadata(ticker);
-    const distribution = resolveInstrumentDistribution(ticker);
     res.json({
       ticker,
       metadata: {
