@@ -166,6 +166,10 @@ export interface PerformancePoint {
   msciWorldReturnPercent: number;
   sp500Value: number;
   msciWorldValue: number;
+  sp500LumpSumValue?: number;
+  sp500LumpSumReturnPercent?: number;
+  msciWorldLumpSumValue?: number;
+  msciWorldLumpSumReturnPercent?: number;
 }
 
 export interface PerformanceSummaryData {
@@ -188,6 +192,14 @@ export interface PerformanceSummaryData {
   periodHigh: number;
   periodLow: number;
   maxDrawdown: number;
+  /** Annualised volatility of daily portfolio returns (stdDev × √252), in % */
+  volatility: number;
+  /** Sharpe ratio: (annualised return − risk-free rate) / annualised volatility */
+  sharpeRatio: number;
+  /** True Money-Weighted Return (XIRR, annualised %) */
+  xirr?: number;
+  /** Rolling 90-day OLS regression beta vs S&P 500 */
+  beta?: number;
 }
 
 export interface RebalanceTarget {

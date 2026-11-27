@@ -74,10 +74,15 @@ export async function fetchHistoricalCloseSeries(
     };
   }
 
-  let querySymbol = cleanSymbol.replace(/_US_EQ$|_EQ$/, '');
-  if (querySymbol === 'VUAA' || querySymbol === 'VUSA') querySymbol = 'VUAA.L';
-  if (querySymbol === 'SPY' || querySymbol === 'VOO') querySymbol = 'SPY';
-  if (querySymbol === 'URTH' || querySymbol === 'SWDA' || querySymbol === 'IWDA') querySymbol = 'URTH';
+  let querySymbol: string;
+  if (/[.\-=^]/.test(cleanSymbol)) {
+    querySymbol = cleanSymbol;
+  } else {
+    querySymbol = toYahooMarketSymbol(symbol);
+    if (querySymbol === 'VUAA' || querySymbol === 'VUSA') querySymbol = 'VUAA.L';
+    if (querySymbol === 'SPY' || querySymbol === 'VOO') querySymbol = 'SPY';
+    if (querySymbol === 'URTH' || querySymbol === 'SWDA' || querySymbol === 'IWDA') querySymbol = 'URTH';
+  }
 
   const encoded = encodeURIComponent(querySymbol);
   let url: string;
@@ -224,16 +229,21 @@ export async function fetchTrailingDividendYield(rawTicker: string, includeAccPr
 }
 
 function toYahooMarketSymbol(rawTicker: string): string {
-  const upper = rawTicker.trim().toUpperCase();
+  const trimmed = rawTicker.trim();
+  const upper = trimmed.toUpperCase();
   if (/[.\-=^]/.test(upper)) return upper;
-  const clean = normalizeSymbol(rawTicker);
+  const clean = normalizeSymbol(trimmed);
   if (clean === 'FB') return 'META';
-  if (/D_EQ$/.test(upper)) return `${clean}.DE`;
-  if (/L_EQ$/.test(upper)) return `${clean}.L`;
-  if (/A_EQ$/.test(upper)) return `${clean}.AS`;
-  if (/M_EQ$/.test(upper)) return `${clean}.MI`;
-  if (/P_EQ$/.test(upper)) return `${clean}.PA`;
-  if (/S_EQ$/.test(upper)) return `${clean}.SW`;
+
+  // Check explicit regional suffixes before single-letter T212 lowercase suffixes
+  if (/_US_EQ$/i.test(trimmed)) return clean;
+  if (/_UK_EQ$/i.test(trimmed)) return `${clean}.L`;
+  if (/d_EQ$/.test(trimmed)) return `${clean}.DE`;
+  if (/l_EQ$/.test(trimmed)) return `${clean}.L`;
+  if (/a_EQ$/.test(trimmed)) return `${clean}.AS`;
+  if (/m_EQ$/.test(trimmed)) return `${clean}.MI`;
+  if (/p_EQ$/.test(trimmed)) return `${clean}.PA`;
+  if (/s_EQ$/.test(trimmed)) return `${clean}.SW`;
 
   const etfMap: Record<string, string> = {
     SXR8: 'SXR8.DE',
@@ -250,11 +260,13 @@ function toYahooMarketSymbol(rawTicker: string): string {
 
 export async function fetchSymbolRangeChangePercent(rawTicker: string, rangeStr: string): Promise<number | null> {
   const querySymbol = toYahooMarketSymbol(rawTicker);
-  const cfg = RANGE_TO_YAHOO[rangeStr] || RANGE_TO_YAHOO['1D'];
+  const cfg = rangeStr === '1D' || rangeStr === '1W'
+    ? { range: '5d', interval: '1d' }
+    : RANGE_TO_YAHOO[rangeStr] || RANGE_TO_YAHOO['1M'];
   const nowMs = Date.now();
   const is1D = rangeStr === '1D';
   const ttl = is1D ? CACHE_TTL_1D_MS : CACHE_TTL_MS;
-  const dbKey = `CHG_${querySymbol}_${rangeStr}`;
+  const dbKey = `CHG3_${querySymbol}_${rangeStr}`;
 
   const dbCached = dbService.getMarketCache(dbKey, ttl);
   if (dbCached && dbCached.closes.length > 0) {
@@ -283,14 +295,21 @@ export async function fetchSymbolRangeChangePercent(rawTicker: string, rangeStr:
     const closes: number[] = (result.indicators?.quote?.[0]?.close || []).filter(
       (c: unknown): c is number => typeof c === 'number' && !isNaN(c) && c > 0
     );
-    const metaPrice = Number(result.meta?.regularMarketPrice) || (closes.length > 0 ? closes[closes.length - 1] : 0);
+    if (closes.length === 0) return null;
+
+    const lastClose = closes[closes.length - 1];
+    const rawMktPrice = Number(result.meta?.regularMarketPrice) || 0;
+    // Guard against LSE GBp/GBP 100x unit mismatches between meta and chart closes
+    const sameUnit = rawMktPrice > 0 && rawMktPrice / lastClose > 0.5 && rawMktPrice / lastClose < 2;
+    const currentPrice = sameUnit ? rawMktPrice : lastClose;
+
     const prevClose = is1D
-      ? Number(result.meta?.chartPreviousClose ?? result.meta?.previousClose ?? closes[0] ?? 0)
-      : closes[0] || 0;
+      ? (closes.length >= 2 ? closes[closes.length - 2] : Number(result.meta?.previousClose ?? result.meta?.chartPreviousClose ?? 0))
+      : closes[0];
 
-    if (prevClose <= 0 || metaPrice <= 0) return null;
+    if (prevClose <= 0 || currentPrice <= 0) return null;
 
-    const pct = Number((((metaPrice - prevClose) / prevClose) * 100).toFixed(2));
+    const pct = Number((((currentPrice - prevClose) / prevClose) * 100).toFixed(2));
     dbService.setMarketCache(dbKey, querySymbol, rangeStr, [Math.floor(nowMs / 1000)], [pct]);
     return pct;
   } catch {

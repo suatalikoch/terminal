@@ -1,15 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   ResponsiveContainer,
-  AreaChart,
+  ComposedChart,
   Area,
   Line,
   XAxis,
   YAxis,
   Tooltip,
-  CartesianGrid
+  CartesianGrid,
+  ReferenceLine
 } from 'recharts';
-import { TrendingUp, TrendingDown, Award, RefreshCw, BarChart2, Shield, Settings, Grid3X3, Activity } from 'lucide-react';
+import { TrendingUp, TrendingDown, Award, RefreshCw, BarChart2, Shield, Settings, Grid3X3, Activity, ArrowUpRight, Download } from 'lucide-react';
 import { PortfolioSummary, PerformanceSummaryData, PerformancePoint } from '../types';
 import { ApiService } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
@@ -45,6 +46,10 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
     const saved = localStorage.getItem('p212_chart_grid');
     return saved === null ? true : saved === 'true';
   });
+  const [showLumpSum, setShowLumpSum] = useState<boolean>(() => {
+    const saved = localStorage.getItem('p212_chart_lumpsum');
+    return saved === 'true';
+  });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<PerformanceSummaryData | null>(null);
@@ -58,6 +63,50 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
 
   const formatCurr = (v: number) =>
     `${curr}${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  /** Compact axis label: 1 234 567 → "1.23M", 12 345 → "12.3k", 999 → "999" */
+  const formatAxisVal = (v: number): string => {
+    const abs = Math.abs(v);
+    if (abs >= 1_000_000) return `${curr}${(v / 1_000_000).toFixed(2)}M`;
+    if (abs >= 1_000)     return `${curr}${(v / 1_000).toFixed(1)}k`;
+    return `${curr}${v.toFixed(0)}`;
+  };
+
+  const handleExportCsv = () => {
+    if (!data?.points?.length) return;
+    const headers = [
+      'Date',
+      'Portfolio Value',
+      'Net Deposits',
+      'Unrealized P&L',
+      'Unrealized P&L %',
+      'Portfolio Return %',
+      'S&P 500 Value (DCA)',
+      'S&P 500 Return %',
+      'MSCI World Value (DCA)',
+      'MSCI World Return %'
+    ];
+    const rows = data.points.map((p) => [
+      p.date,
+      p.portfolioValue,
+      p.netDeposits,
+      p.unrealizedPpl,
+      p.unrealizedPplPercent,
+      p.portfolioReturnPercent,
+      p.sp500Value,
+      p.sp500ReturnPercent,
+      p.msciWorldValue,
+      p.msciWorldReturnPercent
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `portfolio-performance-${range.toLowerCase()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     localStorage.setItem('p212_chart_range', range);
@@ -93,6 +142,10 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
   }, [showGrid]);
 
   useEffect(() => {
+    localStorage.setItem('p212_chart_lumpsum', String(showLumpSum));
+  }, [showLumpSum]);
+
+  useEffect(() => {
     if (!settingsOpen) return;
     const onDocClick = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
@@ -115,57 +168,104 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
   const CustomTooltip = ({ active, payload }: any) => {
     if (!active || !payload || !payload.length) return null;
     const point: PerformancePoint = payload[0].payload;
-    const netDep = point.netDeposits ?? point.investedCapital ?? 0;
-    const unrealized = point.unrealizedPpl ?? Number((point.portfolioValue - netDep).toFixed(2));
-    const unrealizedPct = point.unrealizedPplPercent ?? (netDep > 0 ? Number(((unrealized / netDep) * 100).toFixed(2)) : 0);
-    const benchmarkVal = benchmark === 'SP500' ? point.sp500Value : point.msciWorldValue;
-    const benchmarkPct = benchmark === 'SP500' ? point.sp500ReturnPercent : point.msciWorldReturnPercent;
+
+    // Use pre-computed server fields; never re-derive them on the client
+    const netDep         = point.netDeposits ?? point.investedCapital ?? 0;
+    const unrealized     = point.unrealizedPpl;
+    const unrealizedPct  = point.unrealizedPplPercent;
+    const portRetPct     = point.portfolioReturnPercent;
+
+    const benchmarkRetPct = benchmark === 'SP500'
+      ? point.sp500ReturnPercent
+      : point.msciWorldReturnPercent;
+    const benchmarkVal = benchmark === 'SP500'
+      ? point.sp500Value
+      : point.msciWorldValue;
+    const lumpRetPct = benchmark === 'SP500'
+      ? (point.sp500LumpSumReturnPercent ?? 0)
+      : (point.msciWorldLumpSumReturnPercent ?? 0);
+    const lumpVal = benchmark === 'SP500'
+      ? (point.sp500LumpSumValue ?? 0)
+      : (point.msciWorldLumpSumValue ?? 0);
+
+    const pctSign  = (n: number) => n >= 0 ? '+' : '';
+    const colorPct = (n: number) => n >= 0
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : 'text-rose-600 dark:text-rose-400';
 
     return (
-      <div className="p-3.5 rounded-xl border text-xs font-mono shadow-xl space-y-1.5 min-w-[215px] bg-white/95 dark:bg-[#12141a]/95 backdrop-blur-md border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100">
-        <div className="text-[10px] text-slate-500 dark:text-zinc-400 border-b border-slate-200/80 dark:border-zinc-800 pb-1 flex justify-between items-center">
+      <div className="p-3.5 rounded-xl border text-xs font-mono shadow-xl space-y-1.5 min-w-[230px] bg-white/97 dark:bg-[#12141a]/97 backdrop-blur-md border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100">
+        {/* Header */}
+        <div className="text-[10px] text-slate-500 dark:text-zinc-400 border-b border-slate-200/80 dark:border-zinc-800 pb-1.5 flex justify-between items-center">
           <span className="font-semibold text-slate-800 dark:text-zinc-200">{point.date}</span>
           <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 dark:bg-sky-950/80 dark:text-sky-400">{range}</span>
         </div>
 
+        {/* Portfolio value */}
         <div className="flex justify-between items-center space-x-3 pt-0.5">
-          <span className="text-slate-500 dark:text-zinc-400">Valuation:</span>
+          <span className="text-slate-500 dark:text-zinc-400">Valuation</span>
           <span className="font-bold text-slate-900 dark:text-white text-sm privacy-mask">{formatCurr(point.portfolioValue)}</span>
         </div>
 
+        {/* Net deposits */}
         <div className="flex justify-between items-center space-x-3">
           <span className="flex items-center space-x-1.5 text-slate-500 dark:text-zinc-400">
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 dark:bg-cyan-400 inline-block" />
-            <span>Net Deposits:</span>
+            <span>Net Deposits</span>
           </span>
           <span className="font-semibold text-cyan-600 dark:text-cyan-300 privacy-mask">{formatCurr(netDep)}</span>
         </div>
 
+        {/* Unrealized P&L */}
         <div className="flex justify-between items-center space-x-3">
-          <span className="text-slate-500 dark:text-zinc-400">Unrealized Gains:</span>
-          <span className={`font-bold privacy-mask ${unrealized >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-            {unrealized >= 0 ? '+' : ''}{formatCurr(unrealized)}{' '}
+          <span className="text-slate-500 dark:text-zinc-400">Unrealized P&amp;L</span>
+          <span className={`font-bold privacy-mask ${colorPct(unrealized)}`}>
+            {pctSign(unrealized)}{formatCurr(unrealized)}{' '}
             <span className="text-[10px] font-normal text-slate-500 dark:text-zinc-300">
-              ({unrealized >= 0 ? '+' : ''}{unrealizedPct}%)
+              ({pctSign(unrealizedPct)}{unrealizedPct.toFixed(2)}%)
             </span>
           </span>
         </div>
 
+        {/* Period return */}
         <div className="flex justify-between items-center space-x-3 pt-1 border-t border-slate-200/80 dark:border-zinc-800">
-          <span className="text-slate-500 dark:text-zinc-400">Period Return:</span>
-          <span className={`font-bold ${point.portfolioReturnPercent >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-            {point.portfolioReturnPercent >= 0 ? '+' : ''}{point.portfolioReturnPercent}%
+          <span className="text-slate-500 dark:text-zinc-400">{range} Return</span>
+          <span className={`font-bold ${colorPct(portRetPct)}`}>
+            {pctSign(portRetPct)}{portRetPct.toFixed(2)}%
           </span>
         </div>
 
+        {/* Benchmark */}
         {benchmark !== 'NONE' && (
-          <div className="flex justify-between items-center space-x-3 text-[11px] text-amber-600 dark:text-amber-400">
-            <span>{benchmark === 'SP500' ? 'S&P 500' : 'MSCI World'}:</span>
-            <span>
-              {benchmarkPct >= 0 ? '+' : ''}{benchmarkPct}%
-              {benchmarkVal > 0 && <span className="text-slate-500 dark:text-zinc-400 ml-1 privacy-mask">({formatCurr(benchmarkVal)})</span>}
-            </span>
-          </div>
+          <>
+            <div className="flex justify-between items-center space-x-3 text-[11px] text-amber-600 dark:text-amber-400">
+              <span className="flex items-center space-x-1">
+                <span className="w-1.5 h-1.5 rounded-sm bg-amber-400 inline-block" />
+                <span>{benchmark === 'SP500' ? 'S&P 500 (DCA)' : 'MSCI World (DCA)'}</span>
+              </span>
+              <span>
+                {pctSign(benchmarkRetPct)}{benchmarkRetPct.toFixed(2)}%
+                {benchmarkVal > 0 && (
+                  <span className="text-slate-500 dark:text-zinc-400 ml-1 privacy-mask">({formatCurr(benchmarkVal)})</span>
+                )}
+              </span>
+            </div>
+
+            {showLumpSum && (
+              <div className="flex justify-between items-center space-x-3 text-[11px] text-violet-600 dark:text-violet-400">
+                <span className="flex items-center space-x-1">
+                  <span className="w-1.5 h-1.5 rounded-sm bg-violet-400 inline-block" />
+                  <span>{benchmark === 'SP500' ? 'S&P 500 (Lump)' : 'MSCI (Lump)'}</span>
+                </span>
+                <span>
+                  {pctSign(lumpRetPct)}{lumpRetPct.toFixed(2)}%
+                  {lumpVal > 0 && (
+                    <span className="text-slate-500 dark:text-zinc-400 ml-1 privacy-mask">({formatCurr(lumpVal)})</span>
+                  )}
+                </span>
+              </div>
+            )}
+          </>
         )}
       </div>
     );
@@ -182,8 +282,11 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
           { id: 'bench-msci', label: 'Benchmark: MSCI World', icon: <Award className="w-3.5 h-3.5" />, checked: benchmark === 'MSCI_WORLD', onClick: () => setBenchmark('MSCI_WORLD') },
           { id: 'bench-none', label: 'Benchmark: None', icon: <Award className="w-3.5 h-3.5" />, checked: benchmark === 'NONE', onClick: () => setBenchmark('NONE') },
           { type: 'separator' },
-          { id: 'net-dep', label: 'Net Deposits Line', icon: <Activity className="w-3.5 h-3.5" />, checked: showNetDeposits, onClick: () => setShowNetDeposits((p) => !p) },
-          { id: 'grid', label: 'Grid Lines', icon: <Grid3X3 className="w-3.5 h-3.5" />, checked: showGrid, onClick: () => setShowGrid((p) => !p) }
+          { id: 'net-dep', label: 'Net Deposits Line', icon: <Activity className="w-3.5 h-3.5" />, checked: showNetDeposits, disabled: displayMode === 'PERCENT', onClick: () => setShowNetDeposits((p) => !p) },
+          { id: 'lump-sum', label: 'Lump-Sum Benchmark', icon: <TrendingUp className="w-3.5 h-3.5" />, checked: showLumpSum, disabled: benchmark === 'NONE', onClick: () => setShowLumpSum((p) => !p) },
+          { id: 'grid', label: 'Grid Lines', icon: <Grid3X3 className="w-3.5 h-3.5" />, checked: showGrid, onClick: () => setShowGrid((p) => !p) },
+          { type: 'separator' },
+          { id: 'export-csv', label: `Export ${range} CSV`, icon: <Download className="w-3.5 h-3.5" />, disabled: !data?.points?.length, onClick: handleExportCsv }
         ])
       }
       className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4"
@@ -287,17 +390,48 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
                     Overlays
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-700 dark:text-zinc-300">Net Deposits Line</span>
+                    <span className={displayMode === 'PERCENT' ? 'text-slate-400 dark:text-zinc-500' : 'text-slate-700 dark:text-zinc-300'}>
+                      Net Deposits Line {displayMode === 'PERCENT' ? '(€ mode)' : ''}
+                    </span>
                     <button
                       type="button"
+                      disabled={displayMode === 'PERCENT'}
                       onClick={() => setShowNetDeposits((prev) => !prev)}
-                      className={`h-5 w-9 rounded-full transition-colors p-0.5 cursor-pointer ${
-                        showNetDeposits ? 'bg-sky-500' : 'bg-slate-300 dark:bg-[#242838]'
+                      className={`h-5 w-9 rounded-full transition-colors p-0.5 ${
+                        displayMode === 'PERCENT'
+                          ? 'opacity-40 cursor-not-allowed bg-slate-300 dark:bg-[#242838]'
+                          : showNetDeposits
+                            ? 'bg-sky-500 cursor-pointer'
+                            : 'bg-slate-300 dark:bg-[#242838] cursor-pointer'
                       }`}
                     >
                       <div
                         className={`h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
                           showNetDeposits ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs">
+                    <span className={benchmark === 'NONE' ? 'text-slate-400 dark:text-zinc-500' : 'text-slate-700 dark:text-zinc-300'}>
+                      Lump-Sum Benchmark
+                    </span>
+                    <button
+                      type="button"
+                      disabled={benchmark === 'NONE'}
+                      onClick={() => setShowLumpSum((prev) => !prev)}
+                      className={`h-5 w-9 rounded-full transition-colors p-0.5 ${
+                        benchmark === 'NONE'
+                          ? 'opacity-40 cursor-not-allowed bg-slate-300 dark:bg-[#242838]'
+                          : showLumpSum
+                            ? 'bg-violet-500 cursor-pointer'
+                            : 'bg-slate-300 dark:bg-[#242838] cursor-pointer'
+                      }`}
+                    >
+                      <div
+                        className={`h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+                          showLumpSum ? 'translate-x-4' : 'translate-x-0'
                         }`}
                       />
                     </button>
@@ -327,9 +461,17 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
+        {/* Net Return */}
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">{range} Net Return</div>
+          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 flex items-center justify-between">
+            <span>{range} Net Return</span>
+            {data?.xirr !== undefined && (
+              <span title="Annualised Money-Weighted Return (XIRR)" className="text-[9px] text-sky-600 dark:text-sky-400">
+                XIRR {data.xirr >= 0 ? '+' : ''}{data.xirr}%
+              </span>
+            )}
+          </div>
           <div className={`text-base font-bold font-mono mt-1 flex items-center space-x-1 ${isReturnPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
             {isReturnPositive ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
             <span>{isReturnPositive ? '+' : ''}{data?.totalReturnPercent ?? 0}%</span>
@@ -339,6 +481,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
           </div>
         </div>
 
+        {/* Net Deposits */}
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
           <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Net Deposits</div>
           <div className="text-base font-bold font-mono text-cyan-600 dark:text-cyan-400 mt-1 privacy-mask">
@@ -347,16 +490,35 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
           <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">Cumulative Inflows</div>
         </div>
 
+        {/* Unrealized P&L */}
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Unrealized Gains</div>
+          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Unrealized P&amp;L</div>
           <div className={`text-base font-bold font-mono mt-1 privacy-mask ${(data?.unrealizedPpl ?? 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
             {(data?.unrealizedPpl ?? 0) >= 0 ? '+' : ''}{data ? formatCurr(data.unrealizedPpl) : '—'}
           </div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">Open Positions P&L</div>
+          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">Open Positions P&amp;L</div>
         </div>
 
+        {/* Period High */}
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Alpha vs Market</div>
+          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">{range} High</div>
+          <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 flex items-center space-x-1 privacy-mask">
+            <ArrowUpRight className="w-3.5 h-3.5" />
+            <span>{data ? formatCurr(data.periodHigh) : '—'}</span>
+          </div>
+          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">Period Peak</div>
+        </div>
+
+        {/* Alpha vs Market */}
+        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
+          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 flex items-center justify-between">
+            <span>Alpha vs Market</span>
+            {data?.beta !== undefined && (
+              <span title="90-Day Regression Beta vs S&P 500" className="text-[9px] text-slate-400 dark:text-zinc-500">
+                β {data.beta.toFixed(2)}
+              </span>
+            )}
+          </div>
           <div className={`text-base font-bold font-mono mt-1 flex items-center space-x-1 ${alphaValue >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'}`}>
             <Award className="w-3.5 h-3.5" />
             <span>{alphaValue >= 0 ? '+' : ''}{alphaValue}%</span>
@@ -366,13 +528,17 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
           </div>
         </div>
 
-        <div className="col-span-2 lg:col-span-1 p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Max Drawdown</div>
+        {/* Max Drawdown & Risk */}
+        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
+          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Risk &amp; Drawdown</div>
           <div className="text-base font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 flex items-center space-x-1">
             <Shield className="w-3.5 h-3.5" />
             <span>-{data?.maxDrawdown ?? 0}%</span>
           </div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">Peak-to-trough</div>
+          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 flex items-center justify-between gap-1">
+            <span>Sharpe <strong className="text-slate-700 dark:text-zinc-200">{data?.sharpeRatio?.toFixed(2) ?? '—'}</strong></span>
+            <span>Vol <strong className="text-slate-700 dark:text-zinc-200">{data?.volatility !== undefined ? `${data.volatility}%` : '—'}</strong></span>
+          </div>
         </div>
       </div>
 
@@ -383,104 +549,181 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
             <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
             <span>Loading {range} market series...</span>
           </div>
+        ) : !data?.points?.length ? (
+          <div className="h-full flex flex-col items-center justify-center text-center space-y-1.5 text-slate-500 dark:text-zinc-400 text-xs font-mono border border-dashed border-slate-200 dark:border-[#1e222d] rounded-lg">
+            <BarChart2 className="w-5 h-5 text-slate-400 dark:text-zinc-500" />
+            <span>No historical market data available for {range}.</span>
+            <span className="text-[10px] text-slate-400 dark:text-zinc-500">Chart will populate as trades and market series load.</span>
+          </div>
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart
-              data={data?.points || []}
-              margin={{ top: 10, right: displayMode === 'PERCENT' && showNetDeposits ? 28 : 10, left: -10, bottom: 0 }}
-            >
-              <defs>
-                <linearGradient id="portGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={fillColor} stopOpacity={0.3} />
-                  <stop offset="95%" stopColor={fillColor} stopOpacity={0.0} />
-                </linearGradient>
-              </defs>
+          <div className="space-y-2">
+            <ResponsiveContainer width="100%" height={272}>
+              <ComposedChart
+                data={data?.points || []}
+                margin={{ top: 10, right: 10, left: 4, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id="portGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%"  stopColor={fillColor} stopOpacity={0.28} />
+                    <stop offset="95%" stopColor={fillColor} stopOpacity={0.0}  />
+                  </linearGradient>
+                </defs>
 
-              {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />}
+                {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />}
 
-              <XAxis
-                dataKey="date"
-                stroke={axisColor}
-                tick={{ fontSize: 10, fill: axisColor }}
-                tickFormatter={(d: string) => {
-                  if (!d || d.includes(':')) return d || '';
-                  const parts = d.split('-');
-                  if (parts.length >= 3) {
-                    return range === 'MAX' || range === '1Y' ? `${parts[0].slice(2)}/${parts[1]}/${parts[2]}` : `${parts[1]}/${parts[2]}`;
-                  }
-                  return d;
-                }}
-              />
+                <XAxis
+                  dataKey="date"
+                  stroke={axisColor}
+                  tick={{ fontSize: 10, fill: axisColor }}
+                  tickLine={false}
+                  axisLine={{ stroke: gridColor }}
+                  tickFormatter={(d: string) => {
+                    if (!d || d.includes(':')) return d || '';
+                    const parts = d.split('-');
+                    if (parts.length >= 3) {
+                      return range === 'MAX' || range === '1Y'
+                        ? `${parts[0].slice(2)}/${parts[1]}/${parts[2]}`
+                        : `${parts[1]}/${parts[2]}`;
+                    }
+                    return d;
+                  }}
+                />
 
-              <YAxis
-                yAxisId="leftAxis"
-                stroke={axisColor}
-                domain={displayMode === 'PERCENT' ? ['auto', 'auto'] : [0, 'auto']}
-                tick={{ fontSize: 10, fill: axisColor }}
-                tickFormatter={(v) =>
-                  displayMode === 'PERCENT' ? `${v > 0 ? '+' : ''}${v}%` : `${curr}${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v}`
-                }
-              />
-
-              {displayMode === 'PERCENT' && showNetDeposits && (
                 <YAxis
-                  yAxisId="netDepositsAxis"
-                  orientation="right"
-                  stroke="#22d3ee"
-                  domain={[0, 'auto']}
-                  tick={{ fontSize: 9, fill: '#22d3ee' }}
-                  tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
-                />
-              )}
-
-              <Tooltip content={<CustomTooltip />} />
-
-              {benchmark !== 'NONE' && (
-                <Line
                   yAxisId="leftAxis"
-                  type="linear"
-                  dataKey={
+                  stroke={axisColor}
+                  domain={displayMode === 'PERCENT' ? ['auto', 'auto'] : [0, 'auto']}
+                  tick={{ fontSize: 10, fill: axisColor }}
+                  tickLine={false}
+                  axisLine={false}
+                  width={62}
+                  tickFormatter={(v) =>
                     displayMode === 'PERCENT'
-                      ? benchmark === 'SP500'
-                        ? 'sp500ReturnPercent'
-                        : 'msciWorldReturnPercent'
-                      : benchmark === 'SP500'
-                      ? 'sp500Value'
-                      : 'msciWorldValue'
+                      ? `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`
+                      : formatAxisVal(v)
                   }
-                  stroke="#fbbf24"
-                  strokeWidth={1.8}
-                  strokeDasharray="4 4"
-                  dot={false}
-                  isAnimationActive={false}
                 />
-              )}
 
-              {showNetDeposits && (
-                <Line
-                  yAxisId={displayMode === 'PERCENT' ? 'netDepositsAxis' : 'leftAxis'}
-                  type="linear"
-                  dataKey="netDeposits"
-                  stroke="#22d3ee"
-                  strokeWidth={1.8}
-                  strokeDasharray="3 3"
-                  dot={false}
-                  isAnimationActive={false}
+                <Tooltip
+                  content={<CustomTooltip />}
+                  cursor={{ stroke: axisColor, strokeWidth: 1, strokeDasharray: '3 3' }}
                 />
-              )}
 
-              <Area
-                yAxisId="leftAxis"
-                type="linear"
-                dataKey={displayMode === 'PERCENT' ? 'portfolioReturnPercent' : 'portfolioValue'}
-                stroke={strokeColor}
-                strokeWidth={2.2}
-                fillOpacity={1}
-                fill="url(#portGradient)"
-                isAnimationActive={false}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+                {/* Break-even reference line in % mode */}
+                {displayMode === 'PERCENT' && (
+                  <ReferenceLine
+                    yAxisId="leftAxis"
+                    y={0}
+                    stroke={axisColor}
+                    strokeDasharray="2 4"
+                    strokeWidth={1}
+                  />
+                )}
+
+                {/* Portfolio area */}
+                <Area
+                  yAxisId="leftAxis"
+                  type="monotone"
+                  dataKey={displayMode === 'PERCENT' ? 'portfolioReturnPercent' : 'portfolioValue'}
+                  stroke={strokeColor}
+                  strokeWidth={2.2}
+                  fillOpacity={1}
+                  fill="url(#portGradient)"
+                  isAnimationActive={false}
+                  dot={false}
+                />
+
+                {/* Net deposits line */}
+                {displayMode === 'VALUE' && showNetDeposits && (
+                  <Line
+                    yAxisId="leftAxis"
+                    type="monotone"
+                    dataKey="netDeposits"
+                    stroke="#22d3ee"
+                    strokeWidth={1.8}
+                    strokeDasharray="4 3"
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                )}
+
+                {/* Benchmark overlay (DCA) */}
+                {benchmark !== 'NONE' && (
+                  <Line
+                    yAxisId="leftAxis"
+                    type="monotone"
+                    name={benchmark === 'SP500' ? 'S&P 500' : 'MSCI World'}
+                    dataKey={
+                      displayMode === 'PERCENT'
+                        ? benchmark === 'SP500' ? 'sp500ReturnPercent'  : 'msciWorldReturnPercent'
+                        : benchmark === 'SP500' ? 'sp500Value'          : 'msciWorldValue'
+                    }
+                    stroke="#fbbf24"
+                    strokeWidth={2}
+                    strokeDasharray="5 3"
+                    dot={false}
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                )}
+
+                {/* Benchmark overlay (Lump-Sum) */}
+                {benchmark !== 'NONE' && showLumpSum && (
+                  <Line
+                    yAxisId="leftAxis"
+                    type="monotone"
+                    name={benchmark === 'SP500' ? 'S&P 500 (Lump)' : 'MSCI (Lump)'}
+                    dataKey={
+                      displayMode === 'PERCENT'
+                        ? benchmark === 'SP500' ? 'sp500LumpSumReturnPercent' : 'msciWorldLumpSumReturnPercent'
+                        : benchmark === 'SP500' ? 'sp500LumpSumValue'         : 'msciWorldLumpSumValue'
+                    }
+                    stroke="#a78bfa"
+                    strokeWidth={1.7}
+                    strokeDasharray="2 3"
+                    dot={false}
+                    connectNulls
+                    isAnimationActive={false}
+                  />
+                )}
+              </ComposedChart>
+            </ResponsiveContainer>
+
+            {/* Chart Legend */}
+            <div className="flex items-center flex-wrap gap-x-4 gap-y-1 px-1 text-[10px] font-mono text-slate-500 dark:text-zinc-400">
+              <span className="flex items-center space-x-1.5">
+                <span className="w-5 h-0.5 rounded" style={{ backgroundColor: strokeColor }} />
+                <span className="text-slate-700 dark:text-zinc-300">Portfolio</span>
+              </span>
+              {displayMode === 'VALUE' && showNetDeposits && (
+                <span className="flex items-center space-x-1.5">
+                  <span className="w-5 h-0.5 rounded border-t-2 border-dashed border-cyan-500" style={{ display: 'inline-block', background: 'transparent' }} />
+                  <span>Net Deposits</span>
+                </span>
+              )}
+              {benchmark !== 'NONE' && (
+                <span className="flex items-center space-x-1.5">
+                  <span className="w-5 h-0.5 rounded border-t-2 border-dashed border-amber-400" style={{ display: 'inline-block', background: 'transparent' }} />
+                  <span>{benchmark === 'SP500' ? 'S&P 500 (DCA)' : 'MSCI World (DCA)'}</span>
+                </span>
+              )}
+              {benchmark !== 'NONE' && showLumpSum && (
+                <span className="flex items-center space-x-1.5">
+                  <span className="w-5 h-0.5 rounded border-t-2 border-dotted border-violet-400" style={{ display: 'inline-block', background: 'transparent' }} />
+                  <span>{benchmark === 'SP500' ? 'S&P 500 (Lump)' : 'MSCI (Lump)'}</span>
+                </span>
+              )}
+              <span className="ml-auto text-[9px] tabular-nums">
+                {data && displayMode === 'VALUE' && (
+                  <span>
+                    H: <span className="text-emerald-500 dark:text-emerald-400 privacy-mask">{formatCurr(data.periodHigh)}</span>
+                    {' · '}
+                    L: <span className="text-rose-500 dark:text-rose-400 privacy-mask">{formatCurr(data.periodLow)}</span>
+                  </span>
+                )}
+              </span>
+            </div>
+          </div>
         )}
       </div>
     </div>

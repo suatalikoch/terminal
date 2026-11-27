@@ -32,7 +32,7 @@ export const NewsTickerReel: React.FC<NewsTickerReelProps> = ({ onSelectStock })
         className="flex items-center space-x-2.5 px-4 py-2 border-r border-slate-200/70 dark:border-[#1e222d] shrink-0"
       >
         <span
-          className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border ${
+          className={`inline-flex items-center space-x-1 px-1.5 py-1 rounded text-[9px] leading-none font-mono font-bold border shrink-0 ${
             isBull
               ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/60 dark:border-emerald-800/60'
               : isBear
@@ -40,7 +40,7 @@ export const NewsTickerReel: React.FC<NewsTickerReelProps> = ({ onSelectStock })
               : 'text-slate-600 bg-slate-100 border-slate-200 dark:text-zinc-300 dark:bg-[#1a1e28] dark:border-[#2a3040]'
           }`}
         >
-          {isBull ? <TrendingUp className="w-2.5 h-2.5" /> : isBear ? <TrendingDown className="w-2.5 h-2.5" /> : <Minus className="w-2.5 h-2.5" />}
+          {isBull ? <TrendingUp className="w-2.5 h-2.5 shrink-0" /> : isBear ? <TrendingDown className="w-2.5 h-2.5 shrink-0" /> : <Minus className="w-2.5 h-2.5 shrink-0" />}
           <span>{a.sentiment}</span>
         </span>
 
@@ -48,13 +48,13 @@ export const NewsTickerReel: React.FC<NewsTickerReelProps> = ({ onSelectStock })
           <button
             type="button"
             onClick={() => onSelectStock?.(a.ticker!)}
-            className="text-[10px] font-mono font-bold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+            className="inline-flex items-center text-[10px] leading-none font-mono font-bold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer shrink-0"
           >
             {a.ticker}
           </button>
         ) : (
           a.category && (
-            <span className="text-[10px] font-mono font-semibold text-amber-600 dark:text-amber-400">
+            <span className="inline-flex items-center text-[10px] leading-none font-mono font-semibold text-amber-600 dark:text-amber-400 shrink-0">
               {a.category.replace('_', ' ')}
             </span>
           )
@@ -64,13 +64,13 @@ export const NewsTickerReel: React.FC<NewsTickerReelProps> = ({ onSelectStock })
           href={a.link}
           target="_blank"
           rel="noreferrer"
-          className="text-xs font-medium text-slate-800 dark:text-zinc-200 hover:text-sky-600 dark:hover:text-sky-400 whitespace-nowrap inline-flex items-center space-x-1 transition"
+          className="text-xs leading-none font-medium text-slate-800 dark:text-zinc-200 hover:text-sky-600 dark:hover:text-sky-400 whitespace-nowrap inline-flex items-center space-x-1 transition"
         >
           <span>{a.title}</span>
-          <ExternalLink className="w-2.5 h-2.5 opacity-50" />
+          <ExternalLink className="w-2.5 h-2.5 opacity-50 shrink-0" />
         </a>
 
-        <span className="text-[10px] font-mono text-slate-400 dark:text-zinc-500 whitespace-nowrap">
+        <span className="inline-flex items-center text-[10px] leading-none font-mono text-slate-400 dark:text-zinc-500 whitespace-nowrap">
           &bull; {a.publisher}
         </span>
       </div>

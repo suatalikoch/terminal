@@ -120,6 +120,10 @@ export interface PerformancePoint {
   msciWorldReturnPercent: number;
   sp500Value: number;
   msciWorldValue: number;
+  sp500LumpSumValue?: number;
+  sp500LumpSumReturnPercent?: number;
+  msciWorldLumpSumValue?: number;
+  msciWorldLumpSumReturnPercent?: number;
 }
 
 export interface PerformanceSummaryData {
@@ -142,6 +146,10 @@ export interface PerformanceSummaryData {
   periodHigh: number;
   periodLow: number;
   maxDrawdown: number;
+  volatility?: number;
+  sharpeRatio?: number;
+  xirr?: number;
+  beta?: number;
 }
 
 export interface CashTransactionRecord {

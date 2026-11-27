@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
 import { Eye, Copy } from 'lucide-react';
 import { PortfolioSummary } from '../types';
@@ -15,10 +15,12 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) =
   const isDark = resolvedTheme === 'dark';
   const { isPrivacyMode, togglePrivacyMode } = usePrivacy();
   const { openContextMenu } = useContextMenu();
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const curr =
     summary.currency === 'EUR' ? '€' : summary.currency === 'USD' ? '$' : summary.currency === 'GBP' ? '£' : `${summary.currency} `;
   const fmt = (v: number) => `${curr}${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const topSector = summary.sectors[0];
+  const activeSector = activeIndex !== null ? summary.sectors[activeIndex] : topSector;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -36,20 +38,27 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) =
           Sector Allocation
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-          <div className="h-52">
+          <div className="h-52 relative">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={summary.sectors}
                   dataKey="value"
                   nameKey="name"
-                  innerRadius={52}
-                  outerRadius={80}
+                  innerRadius={54}
+                  outerRadius={82}
                   paddingAngle={2}
                   isAnimationActive={false}
+                  onMouseEnter={(_, idx) => setActiveIndex(idx)}
+                  onMouseLeave={() => setActiveIndex(null)}
                 >
-                  {summary.sectors.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} stroke="transparent" />
+                  {summary.sectors.map((entry, idx) => (
+                    <Cell
+                      key={entry.name}
+                      fill={entry.color}
+                      stroke="transparent"
+                      opacity={activeIndex === null || activeIndex === idx ? 1 : 0.45}
+                    />
                   ))}
                 </Pie>
                 <Tooltip
@@ -69,6 +78,16 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) =
                 />
               </PieChart>
             </ResponsiveContainer>
+            {activeSector && (
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-2">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 max-w-[92px] truncate">
+                  {activeSector.name}
+                </span>
+                <span className="text-sm font-bold font-mono text-slate-900 dark:text-white">
+                  {activeSector.percentage}%
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
