@@ -7,6 +7,9 @@ import { Sidebar, MobileBottomNav, NavTab } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { CommandPalette } from './components/CommandPalette';
 import { LandingPage } from './components/LandingPage';
+import { DocsPage } from './components/DocsPage';
+import { ChangelogPage } from './components/ChangelogPage';
+import { WebsitePage } from './components/WebsiteLayout';
 import { MetricsCards } from './components/MetricsCards';
 import { PerformanceChart } from './components/PerformanceChart';
 import { PortfolioHeatmap } from './components/PortfolioHeatmap';
@@ -42,9 +45,13 @@ function TerminalApp() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [commandOpen, setCommandOpen] = useState(false);
-  const [showLanding, setShowLanding] = useState<boolean>(() => {
-    const saved = localStorage.getItem('terminal_show_landing');
-    return saved === null ? true : saved === 'true';
+  const [websitePage, setWebsitePage] = useState<WebsitePage | null>(() => {
+    const saved = localStorage.getItem('terminal_website_page');
+    if (saved === 'app') return null;
+    if (saved === 'home' || saved === 'docs' || saved === 'changelog') return saved;
+    const legacy = localStorage.getItem('terminal_show_landing');
+    if (legacy === 'false') return null;
+    return 'home';
   });
   const [exited, setExited] = useState(false);
   const [selectedStockStack, setSelectedStockStack] = useState<Array<{ ticker: string; fromLabel: string; pieName?: string }>>([]);
@@ -86,22 +93,28 @@ function TerminalApp() {
   }, [activeTab]);
 
   useEffect(() => {
-    localStorage.setItem('terminal_show_landing', String(showLanding));
-  }, [showLanding]);
+    localStorage.setItem('terminal_website_page', websitePage === null ? 'app' : websitePage);
+  }, [websitePage]);
 
-  if (showLanding) {
-    return (
-      <LandingPage
-        onEnter={(initialTab) => {
-          if (initialTab) {
-            setSelectedStockStack([]);
-            setSelectedPieId(null);
-            setActiveTab(initialTab);
-          }
-          setShowLanding(false);
-        }}
-      />
-    );
+  const enterTerminal = (initialTab?: NavTab) => {
+    if (initialTab) {
+      setSelectedStockStack([]);
+      setSelectedPieId(null);
+      setActiveTab(initialTab);
+    }
+    setWebsitePage(null);
+  };
+
+  if (websitePage === 'home') {
+    return <LandingPage onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
+  }
+
+  if (websitePage === 'docs') {
+    return <DocsPage onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
+  }
+
+  if (websitePage === 'changelog') {
+    return <ChangelogPage onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
   }
 
   if (exited) {
@@ -127,7 +140,7 @@ function TerminalApp() {
             <button
               onClick={() => {
                 setExited(false);
-                setShowLanding(true);
+                setWebsitePage('home');
               }}
               className="w-full py-2 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 font-medium text-xs active:scale-[0.98] transition cursor-pointer"
             >
@@ -168,7 +181,7 @@ function TerminalApp() {
         onSelectTab={handleSelectTab}
         summary={summary}
         onExit={() => setExited(true)}
-        onGoHome={() => setShowLanding(true)}
+        onGoHome={() => setWebsitePage('home')}
       />
 
       <div className="flex-1 flex flex-col min-w-0">

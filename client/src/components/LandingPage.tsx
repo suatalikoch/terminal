@@ -7,21 +7,18 @@ import {
   Download,
   EyeOff,
   LayoutDashboard,
-  Moon,
   Newspaper,
   PieChart,
   Receipt,
   Scale,
-  Settings,
   ShieldCheck,
-  Sun,
-  Terminal as TerminalIcon,
   TrendingUp
 } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
 import { NavTab } from './Sidebar';
+import { WebsiteLayout, WebsitePage } from './WebsiteLayout';
 
 interface LandingPageProps {
+  onNavigatePage: (page: WebsitePage) => void;
   onEnter: (initialTab?: NavTab) => void;
 }
 
@@ -121,66 +118,11 @@ const UTILITIES: Array<{ label: string; detail: string; icon: React.ReactNode; t
   }
 ];
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onEnter }) => {
-  const { resolvedTheme, toggleTheme } = useTheme();
+export const LandingPage: React.FC<LandingPageProps> = ({ onNavigatePage, onEnter }) => {
   const [previewTab, setPreviewTab] = useState<PreviewTab>('overview');
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f8fafc] dark:bg-[#08090c] text-slate-900 dark:text-zinc-100">
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-30 h-14 px-4 sm:px-8 flex items-center justify-between relative bg-white/80 dark:bg-[#0b0c10]/80 backdrop-blur-md border-b border-slate-200/80 dark:border-[#1e222d]">
-        <div className="flex items-center space-x-2.5">
-          <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/25 text-sky-500 flex items-center justify-center">
-            <TerminalIcon className="w-4 h-4" />
-          </div>
-          <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">
-            Terminal
-          </span>
-        </div>
-
-        <nav className="hidden md:flex items-center space-x-6 text-xs font-medium text-slate-600 dark:text-zinc-400 md:absolute md:left-1/2 md:-translate-x-1/2">
-          <a href="#preview" className="hover:text-slate-900 dark:hover:text-white transition">
-            Preview
-          </a>
-          <a href="#features" className="hover:text-slate-900 dark:hover:text-white transition">
-            Features
-          </a>
-          <a href="#tools" className="hover:text-slate-900 dark:hover:text-white transition">
-            Utilities
-          </a>
-          <a href="#workflow" className="hover:text-slate-900 dark:hover:text-white transition">
-            Workflow
-          </a>
-        </nav>
-
-        <div className="flex items-center space-x-2">
-          <button
-            onClick={toggleTheme}
-            title={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="h-8 w-8 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300 flex items-center justify-center transition active:scale-[0.98] cursor-pointer"
-          >
-            {resolvedTheme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-          </button>
-
-          <button
-            onClick={() => onEnter('settings')}
-            className="hidden sm:inline-flex h-8 px-3 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium items-center space-x-1.5 transition active:scale-[0.98] cursor-pointer"
-          >
-            <Settings className="w-3.5 h-3.5" />
-            <span>Settings</span>
-          </button>
-
-          <button
-            onClick={() => onEnter('overview')}
-            className="h-8 px-3.5 rounded-lg bg-sky-500 text-white font-semibold text-xs inline-flex items-center space-x-1.5 hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
-          >
-            <span>Open Terminal</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </header>
-
-      <main className="flex-1">
+    <WebsiteLayout currentPage="home" onNavigatePage={onNavigatePage} onEnter={onEnter}>
         {/* Hero Section */}
         <section className="max-w-6xl mx-auto px-4 sm:px-8 pt-12 sm:pt-20 pb-12 sm:pb-16 text-center">
           <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] text-[11px] font-medium text-slate-600 dark:text-zinc-400 mb-6">
@@ -617,34 +559,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onEnter }) => {
               </button>
             </div>
           </div>
-        </section>
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t border-slate-200/80 dark:border-[#1e222d] py-6 px-4 sm:px-8">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-zinc-400">
-          <div className="flex items-center space-x-2">
-            <TerminalIcon className="w-3.5 h-3.5 text-sky-500" />
-            <span className="font-semibold text-slate-700 dark:text-zinc-300">Terminal</span>
-            <span>•</span>
-            <span>Local-first portfolio analytics</span>
-          </div>
-          <div className="flex items-center space-x-4">
-            <button onClick={() => onEnter('overview')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
-              Overview
-            </button>
-            <button onClick={() => onEnter('analytics')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
-              Analytics
-            </button>
-            <button onClick={() => onEnter('simulator')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
-              Simulator
-            </button>
-            <button onClick={() => onEnter('settings')} className="hover:text-slate-900 dark:hover:text-white cursor-pointer">
-              Settings
-            </button>
-          </div>
-        </div>
-      </footer>
-    </div>
+      </section>
+    </WebsiteLayout>
   );
 };
