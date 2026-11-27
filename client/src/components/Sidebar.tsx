@@ -28,12 +28,14 @@ import {
   Wallet,
   BarChart3,
   Receipt,
-  Bell
+  Bell,
+  CalendarDays,
+  Target
 } from 'lucide-react';
 import { PortfolioSummary } from '../types';
 import { useContextMenu } from '../context/ContextMenuContext';
 
-export type NavTab = 'overview' | 'analytics' | 'pies' | 'watchlist' | 'dividends' | 'cashflow' | 'orders' | 'tax' | 'rebalancer' | 'simulator' | 'news' | 'macro' | 'settings';
+export type NavTab = 'overview' | 'analytics' | 'pies' | 'watchlist' | 'dividends' | 'cashflow' | 'orders' | 'tax' | 'calendar' | 'goals' | 'rebalancer' | 'simulator' | 'news' | 'macro' | 'settings';
 
 export interface UserProfile {
   name: string;
@@ -75,8 +77,8 @@ interface SidebarFolderGroup {
 const DEFAULT_GROUPS: SidebarFolderGroup[] = [
   { id: 'grp-portfolio', name: 'Portfolio', open: true, items: ['overview', 'analytics', 'pies', 'watchlist'] },
   { id: 'grp-activity', name: 'Activity & Income', open: true, items: ['dividends', 'cashflow', 'orders', 'tax'] },
-  { id: 'grp-intel', name: 'News & Macro', open: true, items: ['news', 'macro'] },
-  { id: 'grp-tools', name: 'Planning & Tools', open: true, items: ['rebalancer', 'simulator'] }
+  { id: 'grp-intel', name: 'News & Macro', open: true, items: ['news', 'macro', 'calendar'] },
+  { id: 'grp-tools', name: 'Planning & Tools', open: true, items: ['goals', 'rebalancer', 'simulator'] }
 ];
 
 const MOBILE_NAV_ITEMS: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
@@ -88,8 +90,10 @@ const MOBILE_NAV_ITEMS: Array<{ id: NavTab; label: string; icon: React.Component
   { id: 'cashflow', label: 'Cash', icon: Wallet },
   { id: 'orders', label: 'Orders', icon: History },
   { id: 'tax', label: 'Tax', icon: Receipt },
+  { id: 'calendar', label: 'Cal', icon: CalendarDays },
   { id: 'news', label: 'News', icon: Newspaper },
   { id: 'macro', label: 'Macro', icon: Landmark },
+  { id: 'goals', label: 'Goals', icon: Target },
   { id: 'rebalancer', label: 'Rebal', icon: Scale },
   { id: 'simulator', label: 'FIRE', icon: TrendingUp },
   { id: 'settings', label: 'Settings', icon: Settings }
@@ -127,8 +131,10 @@ const TAB_META: Record<Exclude<NavTab, 'settings'>, { label: string; icon: React
   cashflow: { label: 'Cash Flow', icon: Wallet },
   orders: { label: 'Order Ledger', icon: History },
   tax: { label: 'Tax & Realized P&L', icon: Receipt },
+  calendar: { label: 'Events Calendar', icon: CalendarDays },
   news: { label: 'Stock News', icon: Newspaper },
   macro: { label: 'Macro & Banks', icon: Landmark },
+  goals: { label: 'Goals & Milestones', icon: Target },
   rebalancer: { label: 'Rebalancer', icon: Scale },
   simulator: { label: 'FIRE Simulator', icon: TrendingUp }
 };

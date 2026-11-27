@@ -2,15 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Bell, Plus, Trash2, RefreshCw, TrendingUp, TrendingDown } from 'lucide-react';
 import { ApiService } from '../services/api';
 import { HoldingLogo } from './HoldingLogo';
+import { WatchItem, loadWatchlist, saveWatchlist } from '../utils/watchlist';
 
 interface WatchlistViewProps {
   currency: string;
   onSelectStock: (ticker: string) => void;
-}
-
-interface WatchItem {
-  ticker: string;
-  targetPrice?: number;
 }
 
 interface WatchQuote {
@@ -22,26 +18,6 @@ interface WatchQuote {
   error?: boolean;
 }
 
-const DEFAULT_WATCHLIST: WatchItem[] = [
-  { ticker: 'AAPL', targetPrice: 210 },
-  { ticker: 'MSFT', targetPrice: 400 },
-  { ticker: 'NVDA', targetPrice: 120 },
-  { ticker: 'SPY', targetPrice: 550 }
-];
-
-function loadWatchlist(): WatchItem[] {
-  try {
-    const raw = localStorage.getItem('p212_watchlist');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // ignore
-  }
-  return DEFAULT_WATCHLIST;
-}
-
 export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelectStock }) => {
   const [items, setItems] = useState<WatchItem[]>(loadWatchlist);
   const [quotes, setQuotes] = useState<Record<string, WatchQuote>>({});
@@ -49,7 +25,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelect
   const [newTarget, setNewTarget] = useState('');
 
   useEffect(() => {
-    localStorage.setItem('p212_watchlist', JSON.stringify(items));
+    saveWatchlist(items);
   }, [items]);
 
   const fetchQuotes = useCallback(async (list: WatchItem[]) => {

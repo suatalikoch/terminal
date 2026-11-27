@@ -33,8 +33,10 @@ const CashFlowView = lazy(() => import('./components/CashFlowView').then((m) => 
 const AnalyticsView = lazy(() => import('./components/AnalyticsView').then((m) => ({ default: m.AnalyticsView })));
 const TaxView = lazy(() => import('./components/TaxView').then((m) => ({ default: m.TaxView })));
 const WatchlistView = lazy(() => import('./components/WatchlistView').then((m) => ({ default: m.WatchlistView })));
+const CalendarView = lazy(() => import('./components/CalendarView').then((m) => ({ default: m.CalendarView })));
+const GoalsView = lazy(() => import('./components/GoalsView').then((m) => ({ default: m.GoalsView })));
 
-const VALID_TABS: NavTab[] = ['overview', 'analytics', 'pies', 'watchlist', 'dividends', 'cashflow', 'orders', 'tax', 'news', 'macro', 'rebalancer', 'simulator', 'settings'];
+const VALID_TABS: NavTab[] = ['overview', 'analytics', 'pies', 'watchlist', 'dividends', 'cashflow', 'orders', 'tax', 'calendar', 'goals', 'news', 'macro', 'rebalancer', 'simulator', 'settings'];
 
 function TerminalApp() {
   const [activeTab, setActiveTab] = useState<NavTab>(() => {
@@ -322,6 +324,13 @@ function TerminalApp() {
                     />
                   )}
                   {activeTab === 'macro' && <MacroNewsView />}
+                  {activeTab === 'calendar' && (
+                    <CalendarView
+                      currency={summary.currency}
+                      onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Events Calendar' }])}
+                    />
+                  )}
+                  {activeTab === 'goals' && <GoalsView summary={summary} />}
                   {activeTab === 'rebalancer' && <RebalancerView summary={summary} />}
                   {activeTab === 'simulator' && <SimulatorView summary={summary} />}
                   {activeTab === 'settings' && (

@@ -23,7 +23,9 @@ import {
   Copy,
   Globe,
   Building2,
-  Search
+  Search,
+  Bell,
+  Check
 } from 'lucide-react';
 import { InstrumentDetailResponse } from '../types';
 import { ApiService } from '../services/api';
@@ -31,6 +33,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { HoldingLogo } from './HoldingLogo';
 import { TablePagination } from './TablePagination';
+import { isInWatchlist, toggleWatchlistTicker } from '../utils/watchlist';
 
 interface StockDetailViewProps {
   ticker: string;
@@ -108,6 +111,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
   const [holdingSearch, setHoldingSearch] = useState('');
   const [holdingPage, setHoldingPage] = useState(1);
   const [holdingPageSize, setHoldingPageSize] = useState(25);
+  const [watched, setWatched] = useState<boolean>(() => isInWatchlist(ticker));
   const menuRef = useRef<HTMLDivElement | null>(null);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
@@ -120,6 +124,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
   useEffect(() => {
     setHoldingSearch('');
     setHoldingPage(1);
+    setWatched(isInWatchlist(ticker));
   }, [ticker]);
 
   useEffect(() => {
@@ -205,6 +210,19 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
             ))}
           </nav>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setWatched(toggleWatchlistTicker(ticker))}
+          className={`h-8 px-3 rounded-lg border text-xs font-medium inline-flex items-center space-x-1.5 transition active:scale-[0.98] cursor-pointer shrink-0 ${
+            watched
+              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400'
+              : 'bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200'
+          }`}
+        >
+          {watched ? <Check className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
+          <span>{watched ? 'In Watchlist' : 'Add to Watchlist'}</span>
+        </button>
       </div>
 
       {loading && !data ? (

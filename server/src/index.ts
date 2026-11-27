@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import { trading212Service } from './trading212.js';
 import { dbService } from './db.js';
-import { fetchSymbolRangeChangePercent, fetchInstrumentChartAndQuote, searchTickers } from './marketData.js';
+import { fetchSymbolRangeChangePercent, fetchInstrumentChartAndQuote, searchTickers, fetchUnifiedCalendarEvents } from './marketData.js';
 import { resolveMetadata, isAccumulatingEtf } from './metadata.js';
 import { getFullInstrumentDistribution } from './etfHoldings.js';
 import {
@@ -151,6 +151,17 @@ app.get('/api/dividends/calendar', async (req, res) => {
     res.json(calculateDividendCalendar(portfolio, dividends));
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to calculate dividend calendar' });
+  }
+});
+
+app.get('/api/calendar', async (_req, res) => {
+  try {
+    const { apiKey, apiSecret, env } = getCredentials();
+    const portfolio = await trading212Service.getFullPortfolio(apiKey, apiSecret, env);
+    const events = await fetchUnifiedCalendarEvents(portfolio.positions || []);
+    res.json({ count: events.length, events });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to load calendar events' });
   }
 });
 

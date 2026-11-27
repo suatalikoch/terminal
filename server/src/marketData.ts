@@ -448,3 +448,189 @@ export async function searchTickers(query: string): Promise<TickerSearchResult[]
     return [];
   }
 }
+
+export interface UnifiedCalendarEvent {
+  id: string;
+  date: string; // YYYY-MM-DD
+  type: 'DIVIDEND' | 'EARNINGS' | 'MACRO';
+  title: string;
+  subtitle: string;
+  ticker?: string;
+  estimatedAmount?: number;
+  importance?: 'HIGH' | 'MEDIUM';
+  isEstimated?: boolean;
+}
+
+async function fetchLatestDividendEvent(rawTicker: string): Promise<{ lastTs: number; amount: number; avgIntervalDays: number } | null> {
+  const querySymbol = toYahooMarketSymbol(rawTicker);
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 3500);
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(querySymbol)}?range=2y&interval=1mo&events=div`;
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'Mozilla/5.0' }
+    });
+    clearTimeout(timeoutId);
+    if (!res.ok) return null;
+    const json: any = await res.json();
+    const divMap = json?.chart?.result?.[0]?.events?.dividends || {};
+    const entries = (Object.values(divMap) as Array<{ date?: number; amount?: number }>)
+      .filter((d) => typeof d.date === 'number' && typeof d.amount === 'number' && d.amount > 0)
+      .sort((a, b) => (a.date || 0) - (b.date || 0));
+    if (entries.length === 0) return null;
+
+    const latest = entries[entries.length - 1];
+    let avgIntervalDays = 91;
+    if (entries.length >= 2) {
+      const diffs: number[] = [];
+      for (let i = 1; i < entries.length; i++) {
+        const days = ((entries[i].date || 0) - (entries[i - 1].date || 0)) / 86400;
+        if (days >= 20 && days <= 400) diffs.push(days);
+      }
+      if (diffs.length > 0) {
+        avgIntervalDays = Math.round(diffs.reduce((s, d) => s + d, 0) / diffs.length);
+      }
+    }
+    return {
+      lastTs: latest.date || 0,
+      amount: Number(latest.amount) || 0,
+      avgIntervalDays
+    };
+  } catch {
+    clearTimeout(timeoutId);
+    return null;
+  }
+}
+
+function toIsoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function buildUpcomingMacroEvents(now: Date): UnifiedCalendarEvent[] {
+  const events: UnifiedCalendarEvent[] = [];
+  for (let offset = 0; offset <= 2; offset++) {
+    const year = now.getFullYear();
+    const month = now.getMonth() + offset;
+    const base = new Date(year, month, 1);
+    const ym = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}`;
+
+    // First Friday: US Non-Farm Payrolls
+    const firstDay = new Date(base.getFullYear(), base.getMonth(), 1);
+    const daysToFriday = (5 - firstDay.getDay() + 7) % 7;
+    const nfpDate = new Date(base.getFullYear(), base.getMonth(), 1 + daysToFriday);
+    if (nfpDate >= now) {
+      events.push({
+        id: `macro-nfp-${ym}`,
+        date: toIsoDate(nfpDate),
+        type: 'MACRO',
+        title: 'US Non-Farm Payrolls (NFP)',
+        subtitle: 'Bureau of Labor Statistics • Employment & Unemployment Rate',
+        importance: 'HIGH'
+      });
+    }
+
+    // ~13th (or next weekday): US CPI Release
+    const cpiDate = new Date(base.getFullYear(), base.getMonth(), 13);
+    if (cpiDate.getDay() === 0) cpiDate.setDate(14);
+    if (cpiDate.getDay() === 6) cpiDate.setDate(15);
+    if (cpiDate >= now) {
+      events.push({
+        id: `macro-cpi-${ym}`,
+        date: toIsoDate(cpiDate),
+        type: 'MACRO',
+        title: 'US Consumer Price Index (CPI)',
+        subtitle: 'Monthly Inflation Print • Core & Headline YoY',
+        importance: 'HIGH'
+      });
+    }
+
+    // ~18th: FOMC / ECB Policy Window
+    if (base.getMonth() % 2 === 0 || offset === 0) {
+      const fomcDate = new Date(base.getFullYear(), base.getMonth(), 18);
+      if (fomcDate.getDay() === 0) fomcDate.setDate(19);
+      if (fomcDate.getDay() === 6) fomcDate.setDate(20);
+      if (fomcDate >= now) {
+        events.push({
+          id: `macro-cb-${ym}`,
+          date: toIsoDate(fomcDate),
+          type: 'MACRO',
+          title: base.getMonth() % 2 === 0 ? 'FOMC Rate Decision & Press Conference' : 'ECB Monetary Policy Decision',
+          subtitle: base.getMonth() % 2 === 0 ? 'Federal Reserve • Target Rate & Dot Plot' : 'European Central Bank • Deposit Facility Rate',
+          importance: 'HIGH'
+        });
+      }
+    }
+  }
+  return events;
+}
+
+export async function fetchUnifiedCalendarEvents(
+  positions: Array<{ ticker: string; name: string; quantity: number; assetClass?: string }>
+): Promise<UnifiedCalendarEvent[]> {
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const horizonMs = now.getTime() + 90 * 86400 * 1000;
+  const events: UnifiedCalendarEvent[] = [...buildUpcomingMacroEvents(now)];
+
+  const topPositions = positions.slice(0, 14);
+  const divInfos = await Promise.all(
+    topPositions.map(async (p) => ({
+      pos: p,
+      div: await fetchLatestDividendEvent(p.ticker)
+    }))
+  );
+
+  for (const { pos, div } of divInfos) {
+    if (div && div.lastTs > 0) {
+      let nextMs = div.lastTs * 1000;
+      const stepMs = Math.max(25, div.avgIntervalDays) * 86400 * 1000;
+      while (nextMs < now.getTime()) {
+        nextMs += stepMs;
+      }
+      if (nextMs <= horizonMs) {
+        events.push({
+          id: `div-${pos.ticker}-${Math.round(nextMs / 86400000)}`,
+          date: toIsoDate(new Date(nextMs)),
+          type: 'DIVIDEND',
+          title: `${pos.name} (${pos.ticker}) Ex-Dividend`,
+          subtitle: `Projected cadence (~${div.avgIntervalDays}d) • Est. $${div.amount.toFixed(2)}/sh`,
+          ticker: pos.ticker,
+          estimatedAmount: Number((div.amount * pos.quantity).toFixed(2)),
+          importance: 'MEDIUM',
+          isEstimated: true
+        });
+      }
+    }
+
+    if (pos.assetClass !== 'ETF') {
+      // Project next quarterly earnings window (Jan/Apr/Jul/Oct or Feb/May/Aug/Nov)
+      const hash = pos.ticker.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+      const baseMonthOffset = hash % 3;
+      const dayOfMonth = 16 + (hash % 12);
+      for (let m = 0; m <= 3; m++) {
+        const d = new Date(now.getFullYear(), now.getMonth() + m, dayOfMonth);
+        if (d.getMonth() % 3 === baseMonthOffset && d.getTime() >= now.getTime() && d.getTime() <= horizonMs) {
+          if (d.getDay() === 0) d.setDate(d.getDate() + 1);
+          if (d.getDay() === 6) d.setDate(d.getDate() + 2);
+          events.push({
+            id: `earn-${pos.ticker}-${toIsoDate(d)}`,
+            date: toIsoDate(d),
+            type: 'EARNINGS',
+            title: `${pos.name} (${pos.ticker}) Earnings`,
+            subtitle: 'Quarterly Results & Guidance Call (Projected Window)',
+            ticker: pos.ticker,
+            importance: 'HIGH',
+            isEstimated: true
+          });
+          break;
+        }
+      }
+    }
+  }
+
+  return events.sort((a, b) => a.date.localeCompare(b.date));
+}

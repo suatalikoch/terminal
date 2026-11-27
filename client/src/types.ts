@@ -177,6 +177,18 @@ export interface DividendCalendarResponse {
   monthlyForecast: Array<{ month: string; monthIndex: number; projected: number; historical: number }>;
 }
 
+export interface UnifiedCalendarEvent {
+  id: string;
+  date: string;
+  type: 'DIVIDEND' | 'EARNINGS' | 'MACRO';
+  title: string;
+  subtitle: string;
+  ticker?: string;
+  estimatedAmount?: number;
+  importance?: 'HIGH' | 'MEDIUM';
+  isEstimated?: boolean;
+}
+
 export interface OrderRecord {
   id: string | number;
   ticker: string;

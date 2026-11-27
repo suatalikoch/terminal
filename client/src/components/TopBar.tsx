@@ -26,8 +26,10 @@ const TAB_TITLES: Record<NavTab, string> = {
   cashflow: 'Cash Flow & Funding',
   orders: 'Order History Ledger',
   tax: 'Tax & Realized Gains (FIFO)',
+  calendar: 'Earnings, Dividends & Macro Calendar',
   news: 'Portfolio Stock News',
   macro: 'Economics, Politics & Central Banks',
+  goals: 'Goals & Milestones',
   rebalancer: 'Smart Target Rebalancer',
   simulator: 'Compound Growth & FIRE',
   settings: 'Terminal Settings'

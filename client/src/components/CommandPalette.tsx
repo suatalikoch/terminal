@@ -17,7 +17,9 @@ import {
   Receipt,
   Bell,
   Globe,
-  RefreshCw
+  RefreshCw,
+  CalendarDays,
+  Target
 } from 'lucide-react';
 import { NavTab } from './Sidebar';
 import { PortfolioSummary } from '../types';
@@ -137,9 +139,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       { id: 'nav-dividends', label: 'Dividends & Passive Income', category: 'Navigation', icon: Coins, onSelect: () => onNavigate('dividends') },
       { id: 'nav-cashflow', label: 'Cash Flow & Funding', category: 'Navigation', icon: Wallet, onSelect: () => onNavigate('cashflow') },
       { id: 'nav-tax', label: 'Tax & Realized Gains (FIFO)', category: 'Navigation', icon: Receipt, onSelect: () => onNavigate('tax') },
+      { id: 'nav-calendar', label: 'Events Calendar', category: 'Navigation', icon: CalendarDays, onSelect: () => onNavigate('calendar') },
       { id: 'nav-news', label: 'Portfolio Stock News', category: 'Navigation', icon: Coins, onSelect: () => onNavigate('news') },
       { id: 'nav-macro', label: 'Economics, Politics & Central Banks', category: 'Navigation', icon: Coins, onSelect: () => onNavigate('macro') },
       { id: 'nav-orders', label: 'Order History Ledger', category: 'Navigation', icon: History, onSelect: () => onNavigate('orders') },
+      { id: 'nav-goals', label: 'Goals & Milestones', category: 'Navigation', icon: Target, onSelect: () => onNavigate('goals') },
       { id: 'nav-rebalancer', label: 'Smart Target Rebalancer', category: 'Navigation', icon: Scale, onSelect: () => onNavigate('rebalancer') },
       { id: 'nav-simulator', label: 'Compound Growth & FIRE Simulator', category: 'Navigation', icon: TrendingUp, onSelect: () => onNavigate('simulator') },
       { id: 'nav-settings', label: 'Terminal Settings', category: 'Navigation', icon: Settings, onSelect: () => onNavigate('settings') }

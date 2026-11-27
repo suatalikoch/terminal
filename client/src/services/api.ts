@@ -3,6 +3,7 @@ import {
   PerformanceSummaryData,
   DividendsResponse,
   DividendCalendarResponse,
+  UnifiedCalendarEvent,
   OrderRecord,
   PieRecord,
   CashTransactionRecord,
@@ -77,6 +78,8 @@ export const ApiService = {
   getDividends: () => request<DividendsResponse>('/api/dividends'),
 
   getDividendCalendar: () => request<DividendCalendarResponse>('/api/dividends/calendar'),
+
+  getUnifiedCalendar: () => request<{ count: number; events: UnifiedCalendarEvent[] }>('/api/calendar'),
 
   getPies: () => request<{ count: number; pies: PieRecord[] }>('/api/pies'),
 
