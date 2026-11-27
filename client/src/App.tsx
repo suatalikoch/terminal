@@ -339,6 +339,7 @@ function TerminalApp() {
         onClose={() => setCommandOpen(false)}
         summary={summary}
         onNavigate={handleSelectTab}
+        onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Search' }])}
         onTogglePrivacy={togglePrivacyMode}
         onToggleTheme={toggleTheme}
         onPrintReport={() => summary && printExecutiveReport(summary)}

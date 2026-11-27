@@ -224,9 +224,10 @@ export async function fetchTrailingDividendYield(rawTicker: string, includeAccPr
 }
 
 function toYahooMarketSymbol(rawTicker: string): string {
+  const upper = rawTicker.trim().toUpperCase();
+  if (/[.\-=^]/.test(upper)) return upper;
   const clean = normalizeSymbol(rawTicker);
   if (clean === 'FB') return 'META';
-  const upper = rawTicker.trim().toUpperCase();
   if (/D_EQ$/.test(upper)) return `${clean}.DE`;
   if (/L_EQ$/.test(upper)) return `${clean}.L`;
   if (/A_EQ$/.test(upper)) return `${clean}.AS`;
@@ -393,5 +394,57 @@ export async function fetchInstrumentChartAndQuote(
   } catch {
     clearTimeout(timeoutId);
     return null;
+  }
+}
+
+export interface TickerSearchResult {
+  symbol: string;
+  name: string;
+  exchange: string;
+  type: string;
+  sector?: string;
+}
+
+const searchCache = new Map<string, { results: TickerSearchResult[]; fetchedAt: number }>();
+const SEARCH_CACHE_TTL_MS = 1000 * 60 * 10; // 10 minutes
+
+export async function searchTickers(query: string): Promise<TickerSearchResult[]> {
+  const q = query.trim();
+  if (!q) return [];
+
+  const cacheKey = q.toLowerCase();
+  const cached = searchCache.get(cacheKey);
+  if (cached && Date.now() - cached.fetchedAt < SEARCH_CACHE_TTL_MS) {
+    return cached.results;
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 4500);
+
+  try {
+    const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=12&newsCount=0`;
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'Mozilla/5.0' }
+    });
+    clearTimeout(timeoutId);
+    if (!res.ok) return [];
+
+    const json = (await res.json()) as { quotes?: Array<Record<string, any>> };
+    const results: TickerSearchResult[] = (json.quotes || [])
+      .filter((item) => typeof item.symbol === 'string' && item.symbol.trim().length > 0)
+      .map((item) => ({
+        symbol: String(item.symbol),
+        name: String(item.shortname || item.longname || item.symbol),
+        exchange: String(item.exchDisp || item.exchange || ''),
+        type: String(item.typeDisp || item.quoteType || ''),
+        sector: item.sectorDisp || item.sector ? String(item.sectorDisp || item.sector) : undefined
+      }));
+
+    searchCache.set(cacheKey, { results, fetchedAt: Date.now() });
+    return results;
+  } catch {
+    clearTimeout(timeoutId);
+    return [];
   }
 }

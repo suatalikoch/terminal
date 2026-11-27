@@ -15,16 +15,20 @@ import {
   BarChart3,
   Wallet,
   Receipt,
-  Bell
+  Bell,
+  Globe,
+  RefreshCw
 } from 'lucide-react';
 import { NavTab } from './Sidebar';
 import { PortfolioSummary } from '../types';
+import { ApiService } from '../services/api';
 
 interface CommandItem {
   id: string;
   label: string;
-  category: 'Navigation' | 'Actions' | 'Holdings';
+  category: 'Navigation' | 'Actions' | 'Holdings' | 'Global Market';
   subtitle?: string;
+  maskSubtitle?: boolean;
   icon: React.ComponentType<{ className?: string }>;
   onSelect: () => void;
 }
@@ -34,6 +38,7 @@ interface CommandPaletteProps {
   onClose: () => void;
   summary: PortfolioSummary | null;
   onNavigate: (tab: NavTab) => void;
+  onSelectStock: (ticker: string) => void;
   onTogglePrivacy: () => void;
   onToggleTheme: () => void;
   onPrintReport: () => void;
@@ -45,6 +50,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onClose,
   summary,
   onNavigate,
+  onSelectStock,
   onTogglePrivacy,
   onToggleTheme,
   onPrintReport,
@@ -52,15 +58,72 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [remoteResults, setRemoteResults] = useState<
+    Array<{ symbol: string; name: string; exchange: string; type: string; sector?: string }>
+  >([]);
+  const [searchingRemote, setSearchingRemote] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    const prevPaddingRight = document.body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+
+    document.body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) {
+      document.body.style.paddingRight = `${scrollbarWidth}px`;
+    }
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.body.style.paddingRight = prevPaddingRight;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
       setQuery('');
       setSelectedIndex(0);
+      setRemoteResults([]);
+      setSearchingRemote(false);
       setTimeout(() => inputRef.current?.focus(), 20);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const q = query.trim();
+    if (!q) {
+      setRemoteResults([]);
+      setSearchingRemote(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchingRemote(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await ApiService.searchTickers(q);
+        if (!cancelled) {
+          setRemoteResults(res.results || []);
+        }
+      } catch {
+        if (!cancelled) {
+          setRemoteResults([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setSearchingRemote(false);
+        }
+      }
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, isOpen]);
 
   const commands = useMemo<CommandItem[]>(() => {
     const navItems: CommandItem[] = [
@@ -97,21 +160,57 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       id: `hold-${p.ticker}`,
       label: `${p.name} (${p.ticker})`,
       subtitle: `${p.weight}% weight • ${curr}${p.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      maskSubtitle: true,
       category: 'Holdings',
       icon: TrendingUp,
-      onSelect: () => onNavigate('overview')
+      onSelect: () => onSelectStock(p.ticker)
     }));
 
     return [...navItems, ...actionItems, ...holdingItems];
-  }, [summary, onNavigate, onTogglePrivacy, onToggleTheme, onPrintReport, onExportCsv]);
+  }, [summary, onNavigate, onSelectStock, onTogglePrivacy, onToggleTheme, onPrintReport, onExportCsv]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const raw = query.trim();
+    const q = raw.toLowerCase();
     if (!q) return commands.slice(0, 14);
-    return commands.filter(
+
+    const localMatches = commands.filter(
       (c) => c.label.toLowerCase().includes(q) || c.category.toLowerCase().includes(q) || (c.subtitle || '').toLowerCase().includes(q)
     );
-  }, [commands, query]);
+
+    const heldTickers = new Set((summary?.positions || []).map((p) => p.ticker.toUpperCase()));
+    const remoteItems: CommandItem[] = remoteResults
+      .filter((r) => !heldTickers.has(r.symbol.toUpperCase()))
+      .map((r) => ({
+        id: `global-${r.symbol}`,
+        label: `${r.name} (${r.symbol})`,
+        subtitle: [r.type, r.exchange, r.sector].filter(Boolean).join(' • ') || 'Global Market',
+        category: 'Global Market',
+        icon: Globe,
+        onSelect: () => onSelectStock(r.symbol)
+      }));
+
+    const upper = raw.toUpperCase();
+    const looksLikeTicker = /^[A-Z0-9.^=\-_]{1,15}$/.test(upper);
+    const hasExactTicker =
+      heldTickers.has(upper) || remoteResults.some((r) => r.symbol.toUpperCase() === upper);
+
+    const directLookup: CommandItem[] =
+      looksLikeTicker && !hasExactTicker
+        ? [
+            {
+              id: `lookup-${upper}`,
+              label: `Open ticker "${upper}"`,
+              subtitle: 'Load live quote, chart & details',
+              category: 'Global Market',
+              icon: Search,
+              onSelect: () => onSelectStock(upper)
+            }
+          ]
+        : [];
+
+    return [...localMatches, ...remoteItems, ...directLookup];
+  }, [commands, query, remoteResults, summary, onSelectStock]);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -153,9 +252,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search views, holdings, or commands..."
+            placeholder="Search any ticker (AAPL, ASML.AS, BTC-USD), holdings, or views..."
             className="flex-1 bg-transparent text-xs text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none"
           />
+          {searchingRemote && (
+            <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-500 shrink-0" />
+          )}
           <kbd className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-100 dark:bg-[#1a1e28] text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-[#242838]">
             ESC
           </kbd>
@@ -184,7 +286,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   <div className="truncate">
                     <div className="font-medium truncate">{item.label}</div>
                     {item.subtitle && (
-                      <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 privacy-mask">{item.subtitle}</div>
+                      <div
+                        className={`text-[10px] font-mono text-slate-500 dark:text-zinc-400 ${
+                          item.maskSubtitle ? 'privacy-mask' : ''
+                        }`}
+                      >
+                        {item.subtitle}
+                      </div>
                     )}
                   </div>
                 </div>

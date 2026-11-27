@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import { trading212Service } from './trading212.js';
 import { dbService } from './db.js';
-import { fetchSymbolRangeChangePercent, fetchInstrumentChartAndQuote } from './marketData.js';
+import { fetchSymbolRangeChangePercent, fetchInstrumentChartAndQuote, searchTickers } from './marketData.js';
 import { resolveMetadata, isAccumulatingEtf } from './metadata.js';
 import { getFullInstrumentDistribution } from './etfHoldings.js';
 import {
@@ -234,6 +234,19 @@ app.get('/api/news/macro', async (_req, res) => {
     res.json({ articles });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to fetch macro news' });
+  }
+});
+
+app.get('/api/tickers/search', async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    if (!q) {
+      return res.json({ results: [] });
+    }
+    const results = await searchTickers(q);
+    res.json({ results });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to search tickers' });
   }
 });
 

@@ -95,6 +95,11 @@ export const ApiService = {
   getInstrumentDetail: (ticker: string, range: string = '1Y') =>
     request<InstrumentDetailResponse>(`/api/instrument/${encodeURIComponent(ticker)}?range=${encodeURIComponent(range)}`),
 
+  searchTickers: (query: string) =>
+    request<{
+      results: Array<{ symbol: string; name: string; exchange: string; type: string; sector?: string }>;
+    }>(`/api/tickers/search?q=${encodeURIComponent(query)}`),
+
   getStockNews: () => cachedNewsRequest('stocks', '/api/news/stocks'),
 
   getMacroNews: () => cachedNewsRequest('macro', '/api/news/macro')
