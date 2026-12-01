@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import { trading212Service } from './trading212.js';
 import { dbService } from './db.js';
-import { fetchSymbolRangeChangePercent, fetchInstrumentChartAndQuote, searchTickers, fetchUnifiedCalendarEvents } from './marketData.js';
+import { fetchSymbolRangeChangePercent, fetchInstrumentChartAndQuote, searchTickers, fetchUnifiedCalendarEvents, fetchFearAndGreedIndex, fetchCryptoMarketPrices } from './marketData.js';
 import { resolveMetadata, isAccumulatingEtf } from './metadata.js';
 import { getFullInstrumentDistribution } from './etfHoldings.js';
 import {
@@ -245,6 +245,25 @@ app.get('/api/news/macro', async (_req, res) => {
     res.json({ articles });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to fetch macro news' });
+  }
+});
+
+app.get('/api/market/fear-greed', async (_req, res) => {
+  try {
+    const data = await fetchFearAndGreedIndex();
+    res.json(data);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to fetch Fear & Greed Index' });
+  }
+});
+
+app.get('/api/crypto/prices', async (req, res) => {
+  try {
+    const currency = String(req.query.currency || 'EUR');
+    const data = await fetchCryptoMarketPrices(currency);
+    res.json(data);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to fetch crypto prices' });
   }
 });
 

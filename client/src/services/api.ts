@@ -11,7 +11,9 @@ import {
   RebalanceAction,
   RateLimitStatusItem,
   InstrumentDetailResponse,
-  NewsArticle
+  NewsArticle,
+  FearGreedResponse,
+  CryptoPricesResponse
 } from '../types';
 
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
@@ -105,5 +107,10 @@ export const ApiService = {
 
   getStockNews: () => cachedNewsRequest('stocks', '/api/news/stocks'),
 
-  getMacroNews: () => cachedNewsRequest('macro', '/api/news/macro')
+  getMacroNews: () => cachedNewsRequest('macro', '/api/news/macro'),
+
+  getFearGreed: () => request<FearGreedResponse>('/api/market/fear-greed'),
+
+  getCryptoPrices: (currency: string = 'EUR') =>
+    request<CryptoPricesResponse>(`/api/crypto/prices?currency=${encodeURIComponent(currency)}`)
 };

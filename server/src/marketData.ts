@@ -653,3 +653,286 @@ export async function fetchUnifiedCalendarEvents(
 
   return events.sort((a, b) => a.date.localeCompare(b.date));
 }
+
+export interface FearGreedIndicator {
+  name: string;
+  score: number;
+  rating: string;
+}
+
+export interface FearGreedData {
+  score: number;
+  rating: string;
+  source: 'CNN' | 'VIX_COMPOSITE';
+  updatedAt: string;
+  previousClose: number | null;
+  previous1Week: number | null;
+  previous1Month: number | null;
+  previous1Year: number | null;
+  history: Array<{ date: string; score: number }>;
+  indicators: FearGreedIndicator[];
+  crypto?: {
+    score: number;
+    rating: string;
+    previousClose: number | null;
+  };
+}
+
+const FEAR_GREED_TTL_MS = 1000 * 60 * 15; // 15 minutes
+let fearGreedCache: { data: FearGreedData; fetchedAt: number } | null = null;
+
+function scoreToRating(score: number): string {
+  if (score <= 24) return 'Extreme Fear';
+  if (score <= 44) return 'Fear';
+  if (score <= 55) return 'Neutral';
+  if (score <= 74) return 'Greed';
+  return 'Extreme Greed';
+}
+
+function formatCnnRating(raw?: string, score?: number): string {
+  if (raw) {
+    return raw
+      .split(/\s+/)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ');
+  }
+  return scoreToRating(score ?? 50);
+}
+
+export async function fetchFearAndGreedIndex(): Promise<FearGreedData> {
+  if (fearGreedCache && Date.now() - fearGreedCache.fetchedAt < FEAR_GREED_TTL_MS) {
+    return fearGreedCache.data;
+  }
+
+  // Fetch CNN Stock Fear & Greed + Alternative.me Crypto Fear & Greed in parallel
+  const fetchCnn = async (): Promise<FearGreedData | null> => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await fetch('https://production.dataviz.cnn.io/index/fearandgreed/graphdata', {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
+          Accept: 'application/json',
+          Referer: 'https://edition.cnn.com/'
+        }
+      });
+      clearTimeout(timeoutId);
+      if (!res.ok) return null;
+      const json: any = await res.json();
+      const fg = json?.fear_and_greed;
+      if (!fg || typeof fg.score !== 'number') return null;
+
+      const rawHist: Array<{ x?: number; y?: number }> = json?.fear_and_greed_historical?.data || [];
+      const history = rawHist
+        .slice(-45)
+        .filter((p) => typeof p.x === 'number' && typeof p.y === 'number')
+        .map((p) => ({
+          date: toIsoDate(new Date(p.x!)),
+          score: Math.round(p.y!)
+        }));
+
+      const indicatorKeys: Array<{ key: string; label: string }> = [
+        { key: 'market_momentum_sp500', label: 'Market Momentum' },
+        { key: 'stock_price_strength', label: 'Price Strength' },
+        { key: 'stock_price_breadth', label: 'Price Breadth' },
+        { key: 'put_call_options', label: 'Put / Call Ratio' },
+        { key: 'market_volatility_vix', label: 'Volatility (VIX)' },
+        { key: 'junk_bond_demand', label: 'Junk Bond Demand' },
+        { key: 'safe_haven_demand', label: 'Safe Haven Demand' }
+      ];
+
+      const indicators: FearGreedIndicator[] = indicatorKeys
+        .map(({ key, label }) => {
+          const item = json?.[key];
+          if (!item || typeof item.score !== 'number') return null;
+          return {
+            name: label,
+            score: Math.round(item.score),
+            rating: formatCnnRating(item.rating, item.score)
+          };
+        })
+        .filter((x): x is FearGreedIndicator => x !== null);
+
+      return {
+        score: Math.round(fg.score),
+        rating: formatCnnRating(fg.rating, fg.score),
+        source: 'CNN',
+        updatedAt: fg.timestamp || new Date().toISOString(),
+        previousClose: typeof fg.previous_close === 'number' ? Math.round(fg.previous_close) : null,
+        previous1Week: typeof fg.previous_1_week === 'number' ? Math.round(fg.previous_1_week) : null,
+        previous1Month: typeof fg.previous_1_month === 'number' ? Math.round(fg.previous_1_month) : null,
+        previous1Year: typeof fg.previous_1_year === 'number' ? Math.round(fg.previous_1_year) : null,
+        history,
+        indicators
+      };
+    } catch {
+      clearTimeout(timeoutId);
+      return null;
+    }
+  };
+
+  const fetchCryptoFg = async () => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3500);
+    try {
+      const res = await fetch('https://api.alternative.me/fng/?limit=2', { signal: controller.signal });
+      clearTimeout(timeoutId);
+      if (!res.ok) return undefined;
+      const json: any = await res.json();
+      const list = json?.data;
+      if (!Array.isArray(list) || list.length === 0) return undefined;
+      const latest = list[0];
+      const prev = list[1];
+      const score = Number(latest?.value);
+      if (isNaN(score)) return undefined;
+      return {
+        score: Math.round(score),
+        rating: String(latest?.value_classification || scoreToRating(score)),
+        previousClose: prev && !isNaN(Number(prev.value)) ? Math.round(Number(prev.value)) : null
+      };
+    } catch {
+      clearTimeout(timeoutId);
+      return undefined;
+    }
+  };
+
+  const [cnnData, cryptoData] = await Promise.all([fetchCnn(), fetchCryptoFg()]);
+
+  if (cnnData) {
+    const result: FearGreedData = { ...cnnData, crypto: cryptoData };
+    fearGreedCache = { data: result, fetchedAt: Date.now() };
+    return result;
+  }
+
+  // Fallback: compute VIX + S&P 500 6M momentum composite from Yahoo Finance
+  const [vixSeries, spySeries] = await Promise.all([
+    fetchHistoricalCloseSeries('^VIX', '3M').catch(() => null),
+    fetchHistoricalCloseSeries('SPY', '6M').catch(() => null)
+  ]);
+
+  const vixNow = vixSeries?.closes[vixSeries.closes.length - 1] ?? 18;
+  const vixScore = Math.max(0, Math.min(100, Math.round(100 - ((vixNow - 12) / 26) * 100)));
+
+  let momScore = 50;
+  if (spySeries && spySeries.closes.length > 10) {
+    const avg = spySeries.closes.reduce((s, c) => s + c, 0) / spySeries.closes.length;
+    const latest = spySeries.closes[spySeries.closes.length - 1];
+    const diffPct = avg > 0 ? ((latest - avg) / avg) * 100 : 0;
+    momScore = Math.max(0, Math.min(100, Math.round(50 + diffPct * 5)));
+  }
+
+  const composite = Math.round(vixScore * 0.55 + momScore * 0.45);
+  const history = (vixSeries?.dates || []).slice(-30).map((date, idx, arr) => {
+    const v = vixSeries!.closes[vixSeries!.closes.length - arr.length + idx] ?? vixNow;
+    return { date, score: Math.max(0, Math.min(100, Math.round(100 - ((v - 12) / 26) * 100))) };
+  });
+
+  const fallback: FearGreedData = {
+    score: composite,
+    rating: scoreToRating(composite),
+    source: 'VIX_COMPOSITE',
+    updatedAt: new Date().toISOString(),
+    previousClose: history.length >= 2 ? history[history.length - 2].score : null,
+    previous1Week: history.length >= 6 ? history[history.length - 6].score : null,
+    previous1Month: history.length >= 22 ? history[history.length - 22].score : null,
+    previous1Year: null,
+    history,
+    indicators: [
+      { name: 'Volatility (VIX)', score: vixScore, rating: scoreToRating(vixScore) },
+      { name: 'Market Momentum', score: momScore, rating: scoreToRating(momScore) }
+    ],
+    crypto: cryptoData
+  };
+
+  fearGreedCache = { data: fallback, fetchedAt: Date.now() };
+  return fallback;
+}
+
+export interface CryptoAssetQuote {
+  id: string;
+  symbol: string;
+  name: string;
+  price: number;
+  change24h: number;
+  marketCap: number;
+}
+
+const CRYPTO_COINGECKO_MAP: Array<{ id: string; symbol: string; name: string }> = [
+  { id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin' },
+  { id: 'ethereum', symbol: 'ETH', name: 'Ethereum' },
+  { id: 'solana', symbol: 'SOL', name: 'Solana' },
+  { id: 'binancecoin', symbol: 'BNB', name: 'BNB' },
+  { id: 'ripple', symbol: 'XRP', name: 'XRP' },
+  { id: 'cardano', symbol: 'ADA', name: 'Cardano' },
+  { id: 'avalanche-2', symbol: 'AVAX', name: 'Avalanche' },
+  { id: 'chainlink', symbol: 'LINK', name: 'Chainlink' },
+  { id: 'polkadot', symbol: 'DOT', name: 'Polkadot' },
+  { id: 'sui', symbol: 'SUI', name: 'Sui' }
+];
+
+const cryptoCache = new Map<string, { quotes: CryptoAssetQuote[]; fetchedAt: number }>();
+const CRYPTO_CACHE_TTL_MS = 60_000; // 60 seconds
+
+export async function fetchCryptoMarketPrices(currency = 'EUR'): Promise<{ currency: string; quotes: CryptoAssetQuote[] }> {
+  const vs = ['EUR', 'USD', 'GBP'].includes(currency.toUpperCase()) ? currency.toLowerCase() : 'eur';
+  const cached = cryptoCache.get(vs);
+  if (cached && Date.now() - cached.fetchedAt < CRYPTO_CACHE_TTL_MS) {
+    return { currency: vs.toUpperCase(), quotes: cached.quotes };
+  }
+
+  const ids = CRYPTO_COINGECKO_MAP.map((c) => c.id).join(',');
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 5000);
+  try {
+    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=${vs}&include_24hr_change=true&include_market_cap=true`;
+    const res = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+    clearTimeout(timeoutId);
+    if (res.ok) {
+      const json: any = await res.json();
+      const quotes: CryptoAssetQuote[] = CRYPTO_COINGECKO_MAP.map((c) => {
+        const entry = json?.[c.id] || {};
+        return {
+          id: c.id,
+          symbol: c.symbol,
+          name: c.name,
+          price: Number(entry[vs]) || 0,
+          change24h: Number((Number(entry[`${vs}_24h_change`]) || 0).toFixed(2)),
+          marketCap: Number(entry[`${vs}_market_cap`]) || 0
+        };
+      }).filter((q) => q.price > 0);
+      if (quotes.length > 0) {
+        cryptoCache.set(vs, { quotes, fetchedAt: Date.now() });
+        return { currency: vs.toUpperCase(), quotes };
+      }
+    }
+  } catch {
+    clearTimeout(timeoutId);
+  }
+
+  // Fallback to stale cache if available
+  if (cached) {
+    return { currency: vs.toUpperCase(), quotes: cached.quotes };
+  }
+
+  // Fallback via Yahoo Finance for top coins
+  const yahooList = CRYPTO_COINGECKO_MAP.slice(0, 6);
+  const seriesList = await Promise.all(
+    yahooList.map((c) => fetchHistoricalCloseSeries(`${c.symbol}-${vs.toUpperCase()}`, '1W').catch(() => null))
+  );
+  const quotes: CryptoAssetQuote[] = yahooList
+    .map((c, idx) => {
+      const s = seriesList[idx];
+      if (!s || s.closes.length === 0) return null;
+      const last = s.closes[s.closes.length - 1];
+      const prev = s.closes.length >= 2 ? s.closes[s.closes.length - 2] : last;
+      const change24h = prev > 0 ? Number((((last - prev) / prev) * 100).toFixed(2)) : 0;
+      return { id: c.id, symbol: c.symbol, name: c.name, price: last, change24h, marketCap: 0 };
+    })
+    .filter((q): q is CryptoAssetQuote => q !== null);
+
+  if (quotes.length > 0) {
+    cryptoCache.set(vs, { quotes, fetchedAt: Date.now() });
+  }
+  return { currency: vs.toUpperCase(), quotes };
+}

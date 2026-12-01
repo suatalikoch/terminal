@@ -30,7 +30,8 @@ export interface EndpointRateSpec {
 export const ENDPOINT_RATE_SPECS: EndpointRateSpec[] = [
   { id: 'portfolio', pattern: /^\/equity\/portfolio/, minIntervalMs: 1000, description: 'Open Positions', officialLimit: '1 req / 1s' },
   { id: 'cash', pattern: /^\/equity\/account\/cash/, minIntervalMs: 5000, description: 'Account Cash', officialLimit: '1 req / 5s' },
-  { id: 'pies', pattern: /^\/equity\/pies/, minIntervalMs: 5000, description: 'AutoInvest Pies', officialLimit: '1 req / 5s' },
+  { id: 'pie_detail', pattern: /^\/equity\/pies\/\d+/, minIntervalMs: 5500, description: 'Pie Details', officialLimit: '1 req / 5s' },
+  { id: 'pies', pattern: /^\/equity\/pies/, minIntervalMs: 31000, description: 'AutoInvest Pies', officialLimit: '1 req / 30s' },
   { id: 'history_dividends', pattern: /^\/equity\/history\/dividends/, minIntervalMs: 3000, description: 'Dividends Ledger', officialLimit: '20 req / 60s' },
   { id: 'history_orders', pattern: /^\/equity\/history\/orders/, minIntervalMs: 3000, description: 'Orders Ledger', officialLimit: '20 req / 60s' },
   { id: 'history_transactions', pattern: /^\/equity\/history\/transactions/, minIntervalMs: 3000, description: 'Cash Transactions', officialLimit: '20 req / 60s' },
@@ -357,7 +358,7 @@ export class Trading212Service {
     if (!key) throw new Error('T212_API_KEY is not configured in server/.env');
 
     const cacheKey = `pies_summary_${key.slice(0, 8)}_${environment}`;
-    const PIES_FRESH_MS = 15_000; // 15 seconds (respects T212 5s /equity/pies limit)
+    const PIES_FRESH_MS = 60_000; // 60 seconds (T212 /equity/pies has a ~30s rate limit)
     const PIES_STALE_MS = 900_000; // 15 minutes stale-while-revalidate
     const cached = this.cache.get(cacheKey) as CacheEntry<PieRecord[]> | undefined;
     const age = cached ? Date.now() - cached.timestamp : Infinity;

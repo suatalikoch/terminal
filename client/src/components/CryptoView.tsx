@@ -1,0 +1,536 @@
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
+import {
+  Coins,
+  TrendingUp,
+  TrendingDown,
+  Plus,
+  Trash2,
+  RefreshCw,
+  Activity,
+  Download,
+  Shield,
+  Sparkles
+} from 'lucide-react';
+import { CryptoAssetQuote, FearGreedResponse } from '../types';
+import { ApiService } from '../services/api';
+
+export type CryptoTab = 'crypto_overview' | 'crypto_holdings' | 'crypto_staking';
+
+export interface CryptoHolding {
+  id: string;
+  symbol: string;
+  quantity: number;
+  avgPrice: number;
+  wallet: string;
+  stakingApy: number;
+}
+
+const CRYPTO_STORAGE_KEY = 'terminal_crypto_holdings_v1';
+
+const COIN_COLORS: Record<string, string> = {
+  BTC: '#f59e0b',
+  ETH: '#6366f1',
+  SOL: '#14b8a6',
+  BNB: '#eab308',
+  XRP: '#38bdf8',
+  ADA: '#3b82f6',
+  AVAX: '#f43f5e',
+  LINK: '#2563eb',
+  DOT: '#ec4899',
+  SUI: '#06b6d4'
+};
+
+const DEFAULT_HOLDINGS: CryptoHolding[] = [
+  { id: 'c-1', symbol: 'BTC', quantity: 0.15, avgPrice: 52000, wallet: 'Ledger', stakingApy: 0 },
+  { id: 'c-2', symbol: 'ETH', quantity: 1.8, avgPrice: 2350, wallet: 'Ledger', stakingApy: 3.4 },
+  { id: 'c-3', symbol: 'SOL', quantity: 22, avgPrice: 115, wallet: 'Phantom', stakingApy: 6.8 }
+];
+
+export function loadCryptoSummaryStats(): { totalCost: number; count: number } {
+  try {
+    const raw = localStorage.getItem(CRYPTO_STORAGE_KEY);
+    const list: CryptoHolding[] = raw ? JSON.parse(raw) : DEFAULT_HOLDINGS;
+    const totalCost = list.reduce((s, h) => s + h.quantity * h.avgPrice, 0);
+    return { totalCost, count: list.length };
+  } catch {
+    return { totalCost: 0, count: 0 };
+  }
+}
+
+interface CryptoViewProps {
+  activeTab: CryptoTab;
+  currency?: string;
+  onCryptoChanged?: () => void;
+}
+
+export const CryptoView: React.FC<CryptoViewProps> = ({
+  activeTab,
+  currency = 'EUR',
+  onCryptoChanged
+}) => {
+  const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
+  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const [holdings, setHoldings] = useState<CryptoHolding[]>(() => {
+    try {
+      const raw = localStorage.getItem(CRYPTO_STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch { /* ignore */ }
+    return DEFAULT_HOLDINGS;
+  });
+
+  const [quotes, setQuotes] = useState<CryptoAssetQuote[]>([]);
+  const [fearGreed, setFearGreed] = useState<FearGreedResponse['crypto'] | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Add holding form
+  const [symbol, setSymbol] = useState('BTC');
+  const [quantity, setQuantity] = useState('');
+  const [avgPrice, setAvgPrice] = useState('');
+  const [wallet, setWallet] = useState('Ledger');
+  const [stakingApy, setStakingApy] = useState('0');
+
+  const isFirstEffect = useRef(true);
+  const onChangedRef = useRef(onCryptoChanged);
+  onChangedRef.current = onCryptoChanged;
+
+  useEffect(() => {
+    localStorage.setItem(CRYPTO_STORAGE_KEY, JSON.stringify(holdings));
+    if (isFirstEffect.current) {
+      isFirstEffect.current = false;
+      return;
+    }
+    onChangedRef.current?.();
+  }, [holdings]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    Promise.all([
+      ApiService.getCryptoPrices(currency).catch(() => ({ currency, quotes: [] })),
+      ApiService.getFearGreed().catch(() => null)
+    ])
+      .then(([priceRes, fgRes]) => {
+        if (cancelled) return;
+        setQuotes(priceRes.quotes || []);
+        if (fgRes?.crypto) setFearGreed(fgRes.crypto);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currency]);
+
+  const quoteMap = useMemo(() => {
+    const map = new Map<string, CryptoAssetQuote>();
+    quotes.forEach((q) => map.set(q.symbol.toUpperCase(), q));
+    return map;
+  }, [quotes]);
+
+  const enriched = useMemo(() => {
+    let totalValue = 0;
+    let totalInvested = 0;
+    let weighted24hNumerator = 0;
+    let totalAnnualYield = 0;
+
+    const rows = holdings.map((h) => {
+      const q = quoteMap.get(h.symbol.toUpperCase());
+      const livePrice = q?.price ?? h.avgPrice;
+      const change24h = q?.change24h ?? 0;
+      const value = h.quantity * livePrice;
+      const invested = h.quantity * h.avgPrice;
+      const ppl = value - invested;
+      const returnPct = invested > 0 ? (ppl / invested) * 100 : 0;
+      const annualReward = (value * (h.stakingApy || 0)) / 100;
+
+      totalValue += value;
+      totalInvested += invested;
+      weighted24hNumerator += value * change24h;
+      totalAnnualYield += annualReward;
+
+      return {
+        ...h,
+        name: q?.name || h.symbol,
+        livePrice,
+        change24h,
+        value,
+        invested,
+        ppl,
+        returnPct,
+        annualReward,
+        color: COIN_COLORS[h.symbol.toUpperCase()] || '#f59e0b'
+      };
+    });
+
+    rows.sort((a, b) => b.value - a.value);
+    const totalPpl = totalValue - totalInvested;
+    const totalReturnPct = totalInvested > 0 ? (totalPpl / totalInvested) * 100 : 0;
+    const change24hPct = totalValue > 0 ? weighted24hNumerator / totalValue : 0;
+    const weightedApy = totalValue > 0 ? (totalAnnualYield / totalValue) * 100 : 0;
+
+    return {
+      rows,
+      totalValue,
+      totalInvested,
+      totalPpl,
+      totalReturnPct,
+      change24hPct,
+      totalAnnualYield,
+      weightedApy
+    };
+  }, [holdings, quoteMap]);
+
+  const handleAddHolding = (e: React.FormEvent) => {
+    e.preventDefault();
+    const qty = Number(quantity);
+    const avg = Number(avgPrice);
+    const apy = Math.max(0, Number(stakingApy) || 0);
+    if (!qty || qty <= 0 || isNaN(avg) || avg < 0) return;
+
+    setHoldings((prev) => [
+      ...prev,
+      {
+        id: `c-${Date.now()}`,
+        symbol: symbol.toUpperCase(),
+        quantity: qty,
+        avgPrice: avg,
+        wallet: wallet.trim() || 'Wallet',
+        stakingApy: apy
+      }
+    ]);
+    setQuantity('');
+    setAvgPrice('');
+    setStakingApy('0');
+  };
+
+  const handleExportCsv = () => {
+    const headers = ['Symbol', 'Name', 'Wallet', 'Quantity', 'Avg Price', 'Live Price', 'Value', 'P&L', 'Return %', 'Staking APY %'];
+    const lines = enriched.rows.map((r) => [
+      r.symbol,
+      `"${r.name}"`,
+      `"${r.wallet}"`,
+      r.quantity,
+      r.avgPrice,
+      r.livePrice,
+      r.value.toFixed(2),
+      r.ppl.toFixed(2),
+      r.returnPct.toFixed(2),
+      r.stakingApy
+    ]);
+    const csv = [headers.join(','), ...lines.map((l) => l.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'crypto-holdings.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  if (loading && quotes.length === 0) {
+    return (
+      <div className="h-64 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500">
+        <RefreshCw className="w-4 h-4 animate-spin text-amber-500" />
+        <span>Loading live crypto quotes...</span>
+      </div>
+    );
+  }
+
+  // ─── OVERVIEW TAB ──────────────────────────────────────────────────────────
+  if (activeTab === 'crypto_overview') {
+    const isGain = enriched.totalPpl >= 0;
+    const is24hPos = enriched.change24hPct >= 0;
+    return (
+      <div className="space-y-4">
+        {/* KPI Row */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+              <span>Crypto Portfolio</span>
+              <Coins className="w-3.5 h-3.5 text-amber-500" />
+            </div>
+            <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1.5 privacy-mask">
+              {fmt(enriched.totalValue)}
+            </div>
+            <div className="text-[11px] font-mono text-slate-400 mt-0.5">{enriched.rows.length} positions</div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+              <span>Unrealized P&amp;L</span>
+              {isGain ? <TrendingUp className="w-3.5 h-3.5 text-emerald-500" /> : <TrendingDown className="w-3.5 h-3.5 text-rose-500" />}
+            </div>
+            <div className={`text-xl font-bold font-mono mt-1.5 privacy-mask ${isGain ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+              {isGain ? '+' : ''}{fmt(enriched.totalPpl)}
+            </div>
+            <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+              {isGain ? '+' : ''}{enriched.totalReturnPct.toFixed(2)}% on cost
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+              <span>24h Market Move</span>
+              <Activity className="w-3.5 h-3.5 text-amber-500" />
+            </div>
+            <div className={`text-xl font-bold font-mono mt-1.5 ${is24hPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+              {is24hPos ? '+' : ''}{enriched.change24hPct.toFixed(2)}%
+            </div>
+            <div className="text-[11px] font-mono text-slate-400 mt-0.5">Weighted 24h change</div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+              <span>Crypto Fear &amp; Greed</span>
+              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+            </div>
+            <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1.5">
+              {fearGreed ? fearGreed.score : '—'}
+            </div>
+            <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+              {fearGreed ? fearGreed.rating : 'Sentiment'}
+            </div>
+          </div>
+        </div>
+
+        {/* Allocation + Live Market Strip */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
+            <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+              Coin Allocation
+            </h2>
+            <div className="h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={enriched.rows} dataKey="value" nameKey="symbol" innerRadius={42} outerRadius={68} paddingAngle={2} isAnimationActive={false}>
+                    {enriched.rows.map((r) => (
+                      <Cell key={r.id} fill={r.color} stroke="transparent" />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(val: number) => fmt(val)} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="space-y-1.5">
+              {enriched.rows.map((r) => {
+                const pct = enriched.totalValue > 0 ? ((r.value / enriched.totalValue) * 100).toFixed(1) : '0.0';
+                return (
+                  <div key={r.id} className="flex items-center justify-between text-xs font-mono">
+                    <span className="flex items-center space-x-2">
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: r.color }} />
+                      <span className="font-semibold text-slate-800 dark:text-zinc-200">{r.symbol}</span>
+                      <span className="text-slate-400 text-[10px]">({r.wallet})</span>
+                    </span>
+                    <span className="text-slate-600 dark:text-zinc-300">{pct}%</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="lg:col-span-2 p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
+            <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+              Live Spot Market ({currency})
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+              {quotes.map((q) => {
+                const pos = q.change24h >= 0;
+                return (
+                  <div key={q.id} className="p-3 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] space-y-1">
+                    <div className="flex items-center justify-between text-xs font-mono">
+                      <span className="font-bold text-slate-900 dark:text-white">{q.symbol}</span>
+                      <span className={`text-[10px] font-semibold ${pos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                        {pos ? '+' : ''}{q.change24h}%
+                      </span>
+                    </div>
+                    <div className="text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200">
+                      {fmt(q.price)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── HOLDINGS & DCA TAB ────────────────────────────────────────────────────
+  if (activeTab === 'crypto_holdings') {
+    return (
+      <div className="space-y-4">
+        <form
+          onSubmit={handleAddHolding}
+          className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3"
+        >
+          <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white flex items-center space-x-2">
+            <Plus className="w-4 h-4 text-amber-500" />
+            <span>Add Crypto Position</span>
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+            <select
+              value={symbol}
+              onChange={(e) => setSymbol(e.target.value)}
+              className="px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+            >
+              {['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'AVAX', 'LINK', 'DOT', 'SUI'].map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+            <input
+              type="number"
+              step="any"
+              min="0.000001"
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+              placeholder="Quantity"
+              className="px-3 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+              required
+            />
+            <input
+              type="number"
+              step="any"
+              min="0"
+              value={avgPrice}
+              onChange={(e) => setAvgPrice(e.target.value)}
+              placeholder={`Avg Buy (${curr.trim()})`}
+              className="px-3 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+              required
+            />
+            <input
+              type="text"
+              value={wallet}
+              onChange={(e) => setWallet(e.target.value)}
+              placeholder="Wallet (e.g. Ledger, Kraken)"
+              className="px-3 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+            />
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              value={stakingApy}
+              onChange={(e) => setStakingApy(e.target.value)}
+              placeholder="Staking APY %"
+              className="px-3 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+            />
+            <button
+              type="submit"
+              className="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition cursor-pointer"
+            >
+              Add Coin
+            </button>
+          </div>
+        </form>
+
+        <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+          <div className="p-4 border-b border-slate-200 dark:border-[#1e222d] flex items-center justify-between">
+            <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+              Wallets &amp; Holdings ({enriched.rows.length})
+            </h2>
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] text-xs font-mono inline-flex items-center space-x-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>CSV</span>
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] font-mono uppercase border-b border-slate-200 dark:border-[#1e222d]">
+                  <th className="py-2.5 px-4">Asset</th>
+                  <th className="py-2.5 px-4">Wallet</th>
+                  <th className="py-2.5 px-4 text-right">Quantity</th>
+                  <th className="py-2.5 px-4 text-right">Avg Price</th>
+                  <th className="py-2.5 px-4 text-right">Live Price</th>
+                  <th className="py-2.5 px-4 text-right">Value</th>
+                  <th className="py-2.5 px-4 text-right">P&amp;L</th>
+                  <th className="py-2.5 px-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-[#1a1d26]">
+                {enriched.rows.map((r) => (
+                  <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-[#141720]">
+                    <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-white">
+                      <span className="inline-flex items-center space-x-2">
+                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: r.color }} />
+                        <span>{r.symbol}</span>
+                        <span className="text-slate-400 font-normal text-[11px]">{r.name}</span>
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-4 font-mono text-slate-500 dark:text-zinc-400">{r.wallet}</td>
+                    <td className="py-2.5 px-4 text-right font-mono">{r.quantity}</td>
+                    <td className="py-2.5 px-4 text-right font-mono privacy-mask">{fmt(r.avgPrice)}</td>
+                    <td className="py-2.5 px-4 text-right font-mono">{fmt(r.livePrice)}</td>
+                    <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-white privacy-mask">{fmt(r.value)}</td>
+                    <td className={`py-2.5 px-4 text-right font-mono font-bold privacy-mask ${r.ppl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                      {r.ppl >= 0 ? '+' : ''}{fmt(r.ppl)} ({r.returnPct >= 0 ? '+' : ''}{r.returnPct.toFixed(1)}%)
+                    </td>
+                    <td className="py-2.5 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setHoldings((prev) => prev.filter((item) => item.id !== r.id))}
+                        className="p-1 text-slate-400 hover:text-rose-500 transition cursor-pointer"
+                        title="Delete holding"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── STAKING & YIELD TAB ───────────────────────────────────────────────────
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Projected Annual Yield</div>
+          <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1.5 privacy-mask">{fmt(enriched.totalAnnualYield)}</div>
+        </div>
+        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Monthly Passive Rewards</div>
+          <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1.5 privacy-mask">{fmt(enriched.totalAnnualYield / 12)}</div>
+        </div>
+        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Weighted Portfolio APY</div>
+          <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1.5">{enriched.weightedApy.toFixed(2)}%</div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        {enriched.rows.map((r) => (
+          <div key={r.id} className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <Shield className="w-4 h-4 text-amber-500" />
+                <span className="text-sm font-bold text-slate-900 dark:text-white">{r.symbol}</span>
+                <span className="text-[10px] font-mono text-slate-400">{r.wallet}</span>
+              </div>
+              <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400">
+                {r.stakingApy}% APY
+              </span>
+            </div>
+            <div className="flex justify-between text-xs font-mono text-slate-500 dark:text-zinc-400 pt-1 border-t border-slate-100 dark:border-[#1e222d]">
+              <span>Staked Value: <strong className="text-slate-900 dark:text-white privacy-mask">{fmt(r.value)}</strong></span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold privacy-mask">+{fmt(r.annualReward)}/yr</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};

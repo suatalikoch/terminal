@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Landmark, Globe, Search, ExternalLink, RefreshCw, TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { MacroCategory, NewsArticle } from '../types';
+import { Landmark, Globe, Search, ExternalLink, RefreshCw, TrendingUp, TrendingDown, Minus, Gauge, Activity } from 'lucide-react';
+import { ResponsiveContainer, AreaChart, Area, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
+import { MacroCategory, NewsArticle, FearGreedResponse } from '../types';
 import { ApiService } from '../services/api';
 
 type MacroFilter = 'ALL' | MacroCategory;
@@ -12,15 +13,87 @@ const CATEGORY_LABELS: Record<MacroCategory, string> = {
   MARKETS: 'Global Markets'
 };
 
+function getFgColor(score: number): string {
+  if (score <= 24) return '#f43f5e';
+  if (score <= 44) return '#f97316';
+  if (score <= 55) return '#eab308';
+  if (score <= 74) return '#84cc16';
+  return '#10b981';
+}
+
+function scoreToRatingLabel(score: number): string {
+  if (score <= 24) return 'Extreme Fear';
+  if (score <= 44) return 'Fear';
+  if (score <= 55) return 'Neutral';
+  if (score <= 74) return 'Greed';
+  return 'Extreme Greed';
+}
+
+function getFgBadgeClass(score: number): string {
+  if (score <= 24) return 'text-rose-700 bg-rose-50 border-rose-200 dark:text-rose-400 dark:bg-rose-950/60 dark:border-rose-800/60';
+  if (score <= 44) return 'text-orange-700 bg-orange-50 border-orange-200 dark:text-orange-400 dark:bg-orange-950/60 dark:border-orange-800/60';
+  if (score <= 55) return 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-400 dark:bg-amber-950/60 dark:border-amber-800/60';
+  if (score <= 74) return 'text-lime-700 bg-lime-50 border-lime-200 dark:text-lime-400 dark:bg-lime-950/60 dark:border-lime-800/60';
+  return 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/60 dark:border-emerald-800/60';
+}
+
+const FearGreedGauge: React.FC<{ score: number; rating: string }> = ({ score, rating }) => {
+  const clamped = Math.max(0, Math.min(100, score));
+  // Angle from -90 deg (left, 0) to +90 deg (right, 100)
+  const angleDeg = -90 + (clamped / 100) * 180;
+  const color = getFgColor(clamped);
+
+  return (
+    <div className="flex flex-col items-center justify-center">
+      <svg viewBox="0 0 200 115" className="w-48 h-28 overflow-visible">
+        {/* Background segmented arc */}
+        <path d="M 20 100 A 80 80 0 0 1 50 38" fill="none" stroke="#f43f5e" strokeWidth="12" strokeLinecap="round" opacity="0.85" />
+        <path d="M 54 35 A 80 80 0 0 1 88 21" fill="none" stroke="#f97316" strokeWidth="12" opacity="0.85" />
+        <path d="M 92 20 A 80 80 0 0 1 108 20" fill="none" stroke="#eab308" strokeWidth="12" opacity="0.85" />
+        <path d="M 112 21 A 80 80 0 0 1 146 35" fill="none" stroke="#84cc16" strokeWidth="12" opacity="0.85" />
+        <path d="M 150 38 A 80 80 0 0 1 180 100" fill="none" stroke="#10b981" strokeWidth="12" strokeLinecap="round" opacity="0.85" />
+
+        {/* Needle */}
+        <g transform={`translate(100, 100) rotate(${angleDeg})`}>
+          <line x1="0" y1="0" x2="0" y2="-66" stroke={color} strokeWidth="3" strokeLinecap="round" />
+          <circle cx="0" cy="0" r="6" fill={color} />
+          <circle cx="0" cy="0" r="2.5" fill="#ffffff" />
+        </g>
+
+        {/* Scale labels */}
+        <text x="14" y="114" fontSize="9" className="fill-slate-400 dark:fill-zinc-500 font-mono">0</text>
+        <text x="94" y="12" fontSize="9" className="fill-slate-400 dark:fill-zinc-500 font-mono">50</text>
+        <text x="176" y="114" fontSize="9" className="fill-slate-400 dark:fill-zinc-500 font-mono">100</text>
+      </svg>
+
+      <div className="text-center -mt-1 space-y-1">
+        <div className="text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-white leading-none">
+          {clamped}
+        </div>
+        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold border ${getFgBadgeClass(clamped)}`}>
+          {rating}
+        </span>
+      </div>
+    </div>
+  );
+};
+
 export const MacroNewsView: React.FC = () => {
   const [articles, setArticles] = useState<NewsArticle[]>([]);
+  const [fearGreed, setFearGreed] = useState<FearGreedResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [categoryFilter, setCategoryFilter] = useState<MacroFilter>('ALL');
   const [search, setSearch] = useState('');
 
   useEffect(() => {
-    ApiService.getMacroNews()
-      .then((res) => setArticles(res.articles || []))
+    Promise.all([
+      ApiService.getMacroNews().catch(() => ({ articles: [] })),
+      ApiService.getFearGreed().catch(() => null)
+    ])
+      .then(([newsRes, fgRes]) => {
+        setArticles(newsRes.articles || []);
+        if (fgRes) setFearGreed(fgRes);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -45,6 +118,115 @@ export const MacroNewsView: React.FC = () => {
 
   return (
     <div className="space-y-4">
+      {/* Fear & Greed Index Panel */}
+      {fearGreed && (
+        <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center space-x-2">
+              <Gauge className="w-4 h-4 text-sky-500" />
+              <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+                Market Sentiment — Fear &amp; Greed Index
+              </h2>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-[#1a1e28] text-slate-500 dark:text-zinc-400">
+                {fearGreed.source === 'CNN' ? 'CNN Markets' : 'VIX + S&P 500 Composite'}
+              </span>
+            </div>
+
+            {fearGreed.crypto && (
+              <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] text-[11px] font-mono">
+                <Activity className="w-3.5 h-3.5 text-amber-500" />
+                <span className="text-slate-500 dark:text-zinc-400">Crypto F&amp;G:</span>
+                <span className="font-bold text-slate-900 dark:text-white">{fearGreed.crypto.score}</span>
+                <span className={`px-1.5 py-0.2 rounded text-[10px] border ${getFgBadgeClass(fearGreed.crypto.score)}`}>
+                  {fearGreed.crypto.rating}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+            {/* Gauge + Historical Comparison */}
+            <div className="lg:col-span-4 flex flex-col items-center justify-center p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] space-y-3">
+              <FearGreedGauge score={fearGreed.score} rating={fearGreed.rating} />
+              <div className="grid grid-cols-4 gap-2 w-full pt-2 border-t border-slate-200/70 dark:border-[#1e222d] text-center font-mono">
+                {[
+                  { label: 'Prev', val: fearGreed.previousClose },
+                  { label: '1W', val: fearGreed.previous1Week },
+                  { label: '1M', val: fearGreed.previous1Month },
+                  { label: '1Y', val: fearGreed.previous1Year }
+                ].map((item) => (
+                  <div key={item.label}>
+                    <div className="text-[9px] uppercase text-slate-400 dark:text-zinc-500">{item.label}</div>
+                    <div className="text-xs font-bold text-slate-800 dark:text-zinc-200">
+                      {item.val !== null ? item.val : '—'}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 45-Day Trend Sparkline */}
+            <div className="lg:col-span-4 p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] flex flex-col justify-between h-full min-h-[190px]">
+              <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 mb-1">
+                <span>Recent Sentiment Trend</span>
+                <span>0–100 Scale</span>
+              </div>
+              <div className="h-36 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={fearGreed.history} margin={{ top: 6, right: 4, left: -24, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="fgGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={getFgColor(fearGreed.score)} stopOpacity={0.35} />
+                        <stop offset="95%" stopColor={getFgColor(fearGreed.score)} stopOpacity={0.0} />
+                      </linearGradient>
+                    </defs>
+                    <XAxis dataKey="date" hide />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 9, fill: '#94a3b8' }} tickLine={false} axisLine={false} />
+                    <RechartsTooltip
+                      contentStyle={{
+                        backgroundColor: '#12141a',
+                        borderColor: '#242838',
+                        borderRadius: '8px',
+                        fontSize: '11px',
+                        fontFamily: 'monospace',
+                        color: '#f4f4f5'
+                      }}
+                      formatter={(val: any) => [`${val} (${scoreToRatingLabel(Number(val))})`, 'Score']}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="score"
+                      stroke={getFgColor(fearGreed.score)}
+                      strokeWidth={2}
+                      fill="url(#fgGrad)"
+                      isAnimationActive={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* 7 Market Sub-Indicators */}
+            <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+              {fearGreed.indicators.slice(0, 7).map((ind) => (
+                <div
+                  key={ind.name}
+                  className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] flex items-center justify-between gap-2 text-[11px] font-mono"
+                >
+                  <span className="text-slate-600 dark:text-zinc-300 truncate">{ind.name}</span>
+                  <div className="flex items-center space-x-2 shrink-0">
+                    <span className="font-bold text-slate-900 dark:text-white">{ind.score}</span>
+                    <span className={`px-1.5 py-0.2 rounded text-[9px] border ${getFgBadgeClass(ind.score)}`}>
+                      {ind.rating}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center space-x-2">
           <Landmark className="w-4 h-4 text-amber-500" />

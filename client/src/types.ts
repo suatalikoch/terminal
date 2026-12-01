@@ -197,6 +197,44 @@ export interface UnifiedCalendarEvent {
   isEstimated?: boolean;
 }
 
+export interface FearGreedIndicator {
+  name: string;
+  score: number;
+  rating: string;
+}
+
+export interface FearGreedResponse {
+  score: number;
+  rating: string;
+  source: 'CNN' | 'VIX_COMPOSITE';
+  updatedAt: string;
+  previousClose: number | null;
+  previous1Week: number | null;
+  previous1Month: number | null;
+  previous1Year: number | null;
+  history: Array<{ date: string; score: number }>;
+  indicators: FearGreedIndicator[];
+  crypto?: {
+    score: number;
+    rating: string;
+    previousClose: number | null;
+  };
+}
+
+export interface CryptoAssetQuote {
+  id: string;
+  symbol: string;
+  name: string;
+  price: number;
+  change24h: number;
+  marketCap: number;
+}
+
+export interface CryptoPricesResponse {
+  currency: string;
+  quotes: CryptoAssetQuote[];
+}
+
 export interface OrderRecord {
   id: string | number;
   ticker: string;

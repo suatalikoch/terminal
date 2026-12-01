@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   LayoutDashboard,
   PieChart,
@@ -30,12 +30,50 @@ import {
   Receipt,
   Bell,
   CalendarDays,
-  Target
+  Target,
+  Home,
+  PiggyBank,
+  CreditCard,
+  Building2,
+  MapPin,
+  ChevronsUpDown,
+  Check
 } from 'lucide-react';
 import { PortfolioSummary } from '../types';
 import { useContextMenu } from '../context/ContextMenuContext';
+import { loadFinanceSummaryStats } from './FinancesView';
+import { loadCryptoSummaryStats } from './CryptoView';
+import { loadRealEstateSummaryStats } from './RealEstateView';
 
-export type NavTab = 'overview' | 'analytics' | 'pies' | 'watchlist' | 'dividends' | 'cashflow' | 'orders' | 'tax' | 'calendar' | 'goals' | 'rebalancer' | 'simulator' | 'news' | 'macro' | 'settings';
+export type TerminalWorkspace = 'investing' | 'finances' | 'crypto' | 'realestate';
+
+export type NavTab =
+  | 'overview'
+  | 'analytics'
+  | 'pies'
+  | 'watchlist'
+  | 'dividends'
+  | 'cashflow'
+  | 'orders'
+  | 'tax'
+  | 'calendar'
+  | 'goals'
+  | 'rebalancer'
+  | 'simulator'
+  | 'news'
+  | 'macro'
+  | 'fin_overview'
+  | 'fin_transactions'
+  | 'fin_household'
+  | 'fin_savings'
+  | 'fin_debt'
+  | 'crypto_overview'
+  | 'crypto_holdings'
+  | 'crypto_staking'
+  | 're_overview'
+  | 're_properties'
+  | 're_cashflow'
+  | 'settings';
 
 export interface UserProfile {
   name: string;
@@ -81,6 +119,19 @@ const DEFAULT_GROUPS: SidebarFolderGroup[] = [
   { id: 'grp-tools', name: 'Planning & Tools', open: true, items: ['goals', 'rebalancer', 'simulator'] }
 ];
 
+const FINANCE_GROUPS: SidebarFolderGroup[] = [
+  { id: 'fin-grp-main', name: 'Personal Finances', open: true, items: ['fin_overview', 'fin_transactions'] },
+  { id: 'fin-grp-home', name: 'Household & Net Worth', open: true, items: ['fin_household', 'fin_savings', 'fin_debt'] }
+];
+
+const CRYPTO_GROUPS: SidebarFolderGroup[] = [
+  { id: 'cry-grp-main', name: 'Crypto Portfolio', open: true, items: ['crypto_overview', 'crypto_holdings', 'crypto_staking'] }
+];
+
+const REAL_ESTATE_GROUPS: SidebarFolderGroup[] = [
+  { id: 're-grp-main', name: 'Real Estate & Map', open: true, items: ['re_overview', 're_properties', 're_cashflow'] }
+];
+
 const MOBILE_NAV_ITEMS: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'analytics', label: 'Risk', icon: BarChart3 },
@@ -102,25 +153,38 @@ const MOBILE_NAV_ITEMS: Array<{ id: NavTab; label: string; icon: React.Component
 export const MobileBottomNav: React.FC<{ activeTab: NavTab; onSelectTab: (tab: NavTab) => void }> = ({
   activeTab,
   onSelectTab
-}) => (
-  <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#0b0c10]/95 backdrop-blur-md border-t border-slate-200 dark:border-[#1e222d] px-1 py-1.5 flex items-center justify-around">
-    {MOBILE_NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-      const active = activeTab === id;
-      return (
-        <button
-          key={id}
-          onClick={() => onSelectTab(id)}
-          className={`flex flex-col items-center justify-center px-1.5 py-1 rounded-lg min-w-0 flex-1 transition cursor-pointer ${
-            active ? 'text-sky-600 dark:text-sky-400' : 'text-slate-500 dark:text-zinc-400'
-          }`}
-        >
-          <Icon className="w-4 h-4 shrink-0" />
-          <span className={`text-[10px] mt-0.5 truncate ${active ? 'font-semibold' : 'font-medium'}`}>{label}</span>
-        </button>
-      );
-    })}
-  </nav>
-);
+}) => {
+  const isFinances = activeTab.startsWith('fin_');
+  const isCrypto = activeTab.startsWith('crypto_');
+  const isRealEstate = activeTab.startsWith('re_');
+  return (
+    <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#0b0c10]/95 backdrop-blur-md border-t border-slate-200 dark:border-[#1e222d] px-1 py-1.5 flex items-center justify-around">
+      {MOBILE_NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+        const active = activeTab === id;
+        return (
+          <button
+            key={id}
+            onClick={() => onSelectTab(id)}
+            className={`flex flex-col items-center justify-center px-1.5 py-1 rounded-lg min-w-0 flex-1 transition cursor-pointer ${
+              active
+                ? isFinances
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : isCrypto
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : isRealEstate
+                      ? 'text-indigo-600 dark:text-indigo-400'
+                      : 'text-sky-600 dark:text-sky-400'
+                : 'text-slate-500 dark:text-zinc-400'
+            }`}
+          >
+            <Icon className="w-4 h-4 shrink-0" />
+            <span className={`text-[10px] mt-0.5 truncate ${active ? 'font-semibold' : 'font-medium'}`}>{label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+};
 
 const TAB_META: Record<Exclude<NavTab, 'settings'>, { label: string; icon: React.ComponentType<{ className?: string }> }> = {
   overview: { label: 'Overview', icon: LayoutDashboard },
@@ -136,8 +200,23 @@ const TAB_META: Record<Exclude<NavTab, 'settings'>, { label: string; icon: React
   macro: { label: 'Macro & Banks', icon: Landmark },
   goals: { label: 'Goals & Milestones', icon: Target },
   rebalancer: { label: 'Rebalancer', icon: Scale },
-  simulator: { label: 'FIRE Simulator', icon: TrendingUp }
+  simulator: { label: 'FIRE Simulator', icon: TrendingUp },
+  fin_overview: { label: 'Finances Overview', icon: LayoutDashboard },
+  fin_transactions: { label: 'Income & Expenses', icon: Receipt },
+  fin_household: { label: 'Household & Bills', icon: Home },
+  fin_savings: { label: 'Savings & Net Worth', icon: PiggyBank },
+  fin_debt: { label: 'Debt & Mortgage', icon: CreditCard },
+  crypto_overview: { label: 'Crypto Overview', icon: LayoutDashboard },
+  crypto_holdings: { label: 'Wallets & Holdings', icon: Coins },
+  crypto_staking: { label: 'Staking & Yield', icon: Activity },
+  re_overview: { label: 'Property Map', icon: MapPin },
+  re_properties: { label: 'Owned Properties', icon: Building2 },
+  re_cashflow: { label: 'Rental Cash Flow', icon: TrendingUp }
 };
+
+const INVESTING_TABS = new Set<Exclude<NavTab, 'settings'>>([
+  'overview', 'analytics', 'pies', 'watchlist', 'dividends', 'cashflow', 'orders', 'tax', 'calendar', 'news', 'macro', 'goals', 'rebalancer', 'simulator'
+]);
 
 function loadSavedGroups(): SidebarFolderGroup[] {
   try {
@@ -146,7 +225,7 @@ function loadSavedGroups(): SidebarFolderGroup[] {
       const parsed = JSON.parse(raw) as SidebarFolderGroup[];
       if (Array.isArray(parsed) && parsed.length > 0) {
         const present = new Set(parsed.flatMap((g) => g.items));
-        const expected = Object.keys(TAB_META) as Array<Exclude<NavTab, 'settings'>>;
+        const expected = Array.from(INVESTING_TABS);
         if (expected.every((k) => present.has(k))) {
           return parsed;
         }
@@ -159,6 +238,8 @@ function loadSavedGroups(): SidebarFolderGroup[] {
 }
 
 interface SidebarProps {
+  workspace: TerminalWorkspace;
+  onSwitchWorkspace: (ws: TerminalWorkspace) => void;
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   summary: PortfolioSummary | null;
@@ -170,7 +251,28 @@ type DragPayload =
   | { type: 'group'; groupId: string }
   | { type: 'tab'; tabId: NavTab; fromGroupId: string };
 
-export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summary, onExit, onGoHome }) => {
+export const Sidebar: React.FC<SidebarProps> = ({
+  workspace,
+  onSwitchWorkspace,
+  activeTab,
+  onSelectTab,
+  summary,
+  onExit,
+  onGoHome
+}) => {
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const workspaceMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!workspaceMenuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (workspaceMenuRef.current && !workspaceMenuRef.current.contains(e.target as Node)) {
+        setWorkspaceMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [workspaceMenuOpen]);
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     return localStorage.getItem('p212_sidebar_collapsed') === 'true';
   });
@@ -427,43 +529,278 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summar
       className={`relative sticky top-0 h-screen shrink-0 hidden md:flex flex-col border-r border-slate-200 dark:border-[#1e222d] bg-white dark:bg-[#0b0c10] ${isResizing ? '' : 'transition-[width] duration-200'
         }`}
     >
-      {/* Top Logo Header */}
+      {/* Top Logo / Workspace Switcher Header */}
       <div
-        className={`h-14 flex items-center border-b border-slate-200 dark:border-[#1e222d] ${collapsed ? 'justify-center px-2' : 'justify-between px-4'
+        ref={workspaceMenuRef}
+        className={`relative h-14 flex items-center border-b border-slate-200 dark:border-[#1e222d] ${collapsed ? 'justify-center px-2' : 'justify-between px-3'
           }`}
       >
         {!collapsed && (
           <button
             type="button"
-            onClick={onGoHome}
-            title="Back to Landing Page"
-            className="flex items-center space-x-2.5 min-w-0 text-left hover:opacity-80 active:scale-[0.98] transition cursor-pointer"
+            onClick={() => setWorkspaceMenuOpen((p) => !p)}
+            title="Switch between Terminal Investing and Terminal Finances"
+            className="flex-1 flex items-center justify-between space-x-2 min-w-0 px-1.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-[#141720] active:scale-[0.99] transition cursor-pointer text-left"
           >
-            <div className="w-8 h-8 rounded-lg bg-sky-500 flex items-center justify-center text-white shadow-xs shrink-0">
-              <Activity className="w-4 h-4" />
-            </div>
-            <div className="truncate">
-              <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-none">
-                Terminal
+            <div className="flex items-center space-x-2.5 min-w-0">
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-white shadow-xs shrink-0 ${
+                workspace === 'finances'
+                  ? 'bg-emerald-500'
+                  : workspace === 'crypto'
+                    ? 'bg-amber-500'
+                    : workspace === 'realestate'
+                      ? 'bg-indigo-500'
+                      : 'bg-sky-500'
+              }`}>
+                {workspace === 'finances' ? <Wallet className="w-4 h-4" /> : workspace === 'crypto' ? <Coins className="w-4 h-4" /> : workspace === 'realestate' ? <Building2 className="w-4 h-4" /> : <Activity className="w-4 h-4" />}
               </div>
-              <div className="text-[10px] font-mono uppercase tracking-wider text-sky-600 dark:text-sky-400 mt-0.5">
-                Investing
+              <div className="truncate">
+                <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-none">
+                  Terminal
+                </div>
+                <div className={`text-[10px] font-mono uppercase tracking-wider mt-0.5 ${
+                  workspace === 'finances'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : workspace === 'crypto'
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : workspace === 'realestate'
+                        ? 'text-indigo-600 dark:text-indigo-400'
+                        : 'text-sky-600 dark:text-sky-400'
+                }`}>
+                  {workspace === 'finances' ? 'Finances' : workspace === 'crypto' ? 'Crypto' : workspace === 'realestate' ? 'Real Estate' : 'Investing'}
+                </div>
               </div>
             </div>
+            <ChevronsUpDown className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 shrink-0" />
           </button>
         )}
 
-        <button
-          onClick={() => setCollapsed((prev) => !prev)}
-          title={collapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
-          className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-[#141720] hover:text-slate-900 dark:hover:text-white transition active:scale-[0.98] cursor-pointer"
-        >
-          {collapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
-        </button>
+        {collapsed && (
+          <button
+            type="button"
+            onClick={() => setWorkspaceMenuOpen((p) => !p)}
+            title={`Workspace: Terminal ${workspace === 'finances' ? 'Finances' : workspace === 'crypto' ? 'Crypto' : workspace === 'realestate' ? 'Real Estate' : 'Investing'} (click to switch)`}
+            className={`w-8 h-8 rounded-lg flex items-center justify-center text-white shadow-xs shrink-0 cursor-pointer transition hover:opacity-90 ${
+              workspace === 'finances' ? 'bg-emerald-500' : workspace === 'crypto' ? 'bg-amber-500' : workspace === 'realestate' ? 'bg-indigo-500' : 'bg-sky-500'
+            }`}
+          >
+            {workspace === 'finances' ? <Wallet className="w-4 h-4" /> : workspace === 'crypto' ? <Coins className="w-4 h-4" /> : workspace === 'realestate' ? <Building2 className="w-4 h-4" /> : <Activity className="w-4 h-4" />}
+          </button>
+        )}
+
+        {!collapsed && (
+          <button
+            onClick={() => setCollapsed((prev) => !prev)}
+            title="Collapse sidebar (Ctrl+B)"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-[#141720] hover:text-slate-900 dark:hover:text-white transition active:scale-[0.98] cursor-pointer ml-1"
+          >
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
+        )}
+
+        {workspaceMenuOpen && (
+          <div className="absolute left-2 top-14 w-60 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200 dark:border-[#242838] shadow-2xl p-1.5 z-50 space-y-1">
+            <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+              Switch Workspace
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                onSwitchWorkspace('investing');
+                setWorkspaceMenuOpen(false);
+              }}
+              className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition cursor-pointer ${
+                workspace === 'investing'
+                  ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-700 dark:text-sky-400'
+                  : 'hover:bg-slate-50 dark:hover:bg-[#1a1f2b] text-slate-700 dark:text-zinc-200'
+              }`}
+            >
+              <div className="flex items-center space-x-2.5 min-w-0">
+                <div className="w-7 h-7 rounded-md bg-sky-500 text-white flex items-center justify-center shrink-0">
+                  <Activity className="w-3.5 h-3.5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold leading-tight">Terminal Investing</div>
+                  <div className="text-[10px] text-slate-400 dark:text-zinc-400 truncate">Stocks, ETFs, Pies &amp; Risk</div>
+                </div>
+              </div>
+              {workspace === 'investing' && <Check className="w-3.5 h-3.5 shrink-0" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onSwitchWorkspace('finances');
+                setWorkspaceMenuOpen(false);
+              }}
+              className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition cursor-pointer ${
+                workspace === 'finances'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400'
+                  : 'hover:bg-slate-50 dark:hover:bg-[#1a1f2b] text-slate-700 dark:text-zinc-200'
+              }`}
+            >
+              <div className="flex items-center space-x-2.5 min-w-0">
+                <div className="w-7 h-7 rounded-md bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                  <Wallet className="w-3.5 h-3.5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold leading-tight">Terminal Finances</div>
+                  <div className="text-[10px] text-slate-400 dark:text-zinc-400 truncate">Household, Expenses &amp; Debt</div>
+                </div>
+              </div>
+              {workspace === 'finances' && <Check className="w-3.5 h-3.5 shrink-0" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onSwitchWorkspace('crypto');
+                setWorkspaceMenuOpen(false);
+              }}
+              className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition cursor-pointer ${
+                workspace === 'crypto'
+                  ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400'
+                  : 'hover:bg-slate-50 dark:hover:bg-[#1a1f2b] text-slate-700 dark:text-zinc-200'
+              }`}
+            >
+              <div className="flex items-center space-x-2.5 min-w-0">
+                <div className="w-7 h-7 rounded-md bg-amber-500 text-white flex items-center justify-center shrink-0">
+                  <Coins className="w-3.5 h-3.5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold leading-tight">Terminal Crypto</div>
+                  <div className="text-[10px] text-slate-400 dark:text-zinc-400 truncate">Spot Coins, Wallets &amp; Staking</div>
+                </div>
+              </div>
+              {workspace === 'crypto' && <Check className="w-3.5 h-3.5 shrink-0" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onSwitchWorkspace('realestate');
+                setWorkspaceMenuOpen(false);
+              }}
+              className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition cursor-pointer ${
+                workspace === 'realestate'
+                  ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-400'
+                  : 'hover:bg-slate-50 dark:hover:bg-[#1a1f2b] text-slate-700 dark:text-zinc-200'
+              }`}
+            >
+              <div className="flex items-center space-x-2.5 min-w-0">
+                <div className="w-7 h-7 rounded-md bg-indigo-500 text-white flex items-center justify-center shrink-0">
+                  <Building2 className="w-3.5 h-3.5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold leading-tight">Terminal Real Estate</div>
+                  <div className="text-[10px] text-slate-400 dark:text-zinc-400 truncate">Property Map, Equity &amp; Rent</div>
+                </div>
+              </div>
+              {workspace === 'realestate' && <Check className="w-3.5 h-3.5 shrink-0" />}
+            </button>
+
+            {onGoHome && (
+              <>
+                <div className="my-1 border-t border-slate-100 dark:border-[#1e222d]" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWorkspaceMenuOpen(false);
+                    onGoHome();
+                  }}
+                  className="w-full flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-[11px] font-mono text-slate-500 dark:text-zinc-400 hover:bg-slate-50 dark:hover:bg-[#1a1f2b] hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Back to Landing Page</span>
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Persistent Portfolio Value & Return Card */}
-      {!collapsed && summary && (
+      {collapsed && (
+        <div className="flex justify-center py-1.5 border-b border-slate-200/70 dark:border-[#1e222d]">
+          <button
+            onClick={() => setCollapsed(false)}
+            title="Expand sidebar (Ctrl+B)"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-[#141720] hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+          >
+            <PanelLeftOpen className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Persistent Summary Card (Portfolio in Investing, Monthly Cash Flow in Finances) */}
+      {!collapsed && workspace === 'finances' && (() => {
+        const fin = loadFinanceSummaryStats();
+        const isNetPos = fin.monthlyNet >= 0;
+        return (
+          <div className="px-3 pt-3">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] space-y-2">
+              <div>
+                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  Monthly Net Cash Flow
+                </div>
+                <div className={`text-base font-bold font-mono tabular-nums tracking-tight mt-0.5 privacy-mask ${isNetPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                  {isNetPos ? '+' : ''}{fmt(fin.monthlyNet)}
+                </div>
+              </div>
+              <div className="pt-1.5 border-t border-slate-200/70 dark:border-[#1a1e28] flex items-center justify-between text-[11px] font-mono">
+                <span className="text-emerald-600 dark:text-emerald-400 privacy-mask">+{fmt(fin.monthlyIncome)}</span>
+                <span className="text-rose-600 dark:text-rose-400 privacy-mask">-{fmt(fin.monthlyExpenses)}</span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {!collapsed && workspace === 'crypto' && (() => {
+        const cry = loadCryptoSummaryStats();
+        return (
+          <div className="px-3 pt-3">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] space-y-2">
+              <div>
+                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  Crypto Cost Basis
+                </div>
+                <div className="text-base font-bold font-mono tabular-nums tracking-tight text-amber-600 dark:text-amber-400 mt-0.5 privacy-mask">
+                  {fmt(cry.totalCost)}
+                </div>
+              </div>
+              <div className="pt-1.5 border-t border-slate-200/70 dark:border-[#1a1e28] flex items-center justify-between text-[11px] font-mono">
+                <span className="text-slate-500 dark:text-zinc-400">Tracked Coins</span>
+                <span className="font-semibold text-slate-900 dark:text-white">{cry.count}</span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {!collapsed && workspace === 'realestate' && (() => {
+        const re = loadRealEstateSummaryStats();
+        return (
+          <div className="px-3 pt-3">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] space-y-2">
+              <div>
+                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  Property Value
+                </div>
+                <div className="text-base font-bold font-mono tabular-nums tracking-tight text-indigo-600 dark:text-indigo-400 mt-0.5 privacy-mask">
+                  {fmt(re.totalValue)}
+                </div>
+              </div>
+              <div className="pt-1.5 border-t border-slate-200/70 dark:border-[#1a1e28] flex items-center justify-between text-[11px] font-mono">
+                <span className="text-slate-500 dark:text-zinc-400">{re.count} properties</span>
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400 privacy-mask">Eq {fmt(re.totalEquity)}</span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {!collapsed && workspace === 'investing' && summary && (
         <div className="px-3 pt-3">
           <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] space-y-2">
             <div>
@@ -487,7 +824,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summar
       {/* Draggable & Collapsible Folder Groups */}
       <nav className={`flex-1 overflow-y-auto ${collapsed ? 'p-2 space-y-1' : 'p-3 space-y-2.5'}`}>
         {collapsed ? (
-          groups
+          (workspace === 'finances' ? FINANCE_GROUPS : workspace === 'crypto' ? CRYPTO_GROUPS : workspace === 'realestate' ? REAL_ESTATE_GROUPS : groups)
             .filter((g) => !g.hidden)
             .flatMap((g) => g.items)
             .filter((tabId) => !hiddenTabs.includes(tabId))
@@ -502,7 +839,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summar
                 onClick={() => onSelectTab(tabId)}
                 title={meta.label}
                 className={`w-full flex items-center justify-center px-2 py-2.5 rounded-lg text-xs font-medium transition cursor-pointer active:scale-[0.98] ${active
-                  ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-700 dark:text-sky-400 font-semibold border border-sky-200/70 dark:border-sky-800/40'
+                  ? workspace === 'finances'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 font-semibold border border-emerald-200/70 dark:border-emerald-800/40'
+                    : workspace === 'crypto'
+                      ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 font-semibold border border-amber-200/70 dark:border-amber-800/40'
+                      : workspace === 'realestate'
+                        ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-400 font-semibold border border-indigo-200/70 dark:border-indigo-800/40'
+                        : 'bg-sky-50 dark:bg-[#161c2c] text-sky-700 dark:text-sky-400 font-semibold border border-sky-200/70 dark:border-sky-800/40'
                   : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-50 dark:hover:bg-[#141720] hover:text-slate-900 dark:hover:text-white border border-transparent'
                   }`}
               >
@@ -511,7 +854,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summar
             );
           })
         ) : (
-          groups
+          (workspace === 'finances' ? FINANCE_GROUPS : workspace === 'crypto' ? CRYPTO_GROUPS : workspace === 'realestate' ? REAL_ESTATE_GROUPS : groups)
             .filter((g) => !g.hidden)
             .map((group) => {
             const isDraggingGroup = dragging?.type === 'group' && dragging.groupId === group.id;
@@ -561,7 +904,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summar
                   <div className="flex items-center space-x-1.5 min-w-0 flex-1">
                     <GripVertical className="w-3 h-3 text-slate-300 dark:text-zinc-600 opacity-0 group-hover:opacity-100 transition-opacity cursor-grab shrink-0" />
                     {group.open ? (
-                      <FolderOpen className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                      <FolderOpen className={`w-3.5 h-3.5 shrink-0 ${workspace === 'finances' ? 'text-emerald-500' : workspace === 'crypto' ? 'text-amber-500' : workspace === 'realestate' ? 'text-indigo-500' : 'text-sky-500'}`} />
                     ) : (
                       <Folder className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 shrink-0" />
                     )}
@@ -631,7 +974,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summar
                           }
                           className={`group/item w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 cursor-pointer active:scale-[0.98] ${isDraggingTab ? 'opacity-45 scale-[0.97] ring-1 ring-sky-500/60' : ''
                             } ${active
-                              ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-700 dark:text-sky-400 font-semibold border border-sky-200/70 dark:border-sky-800/40'
+                              ? workspace === 'finances'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 font-semibold border border-emerald-200/70 dark:border-emerald-800/40'
+                                : workspace === 'crypto'
+                                  ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 font-semibold border border-amber-200/70 dark:border-amber-800/40'
+                                  : workspace === 'realestate'
+                                    ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-400 font-semibold border border-indigo-200/70 dark:border-indigo-800/40'
+                                    : 'bg-sky-50 dark:bg-[#161c2c] text-sky-700 dark:text-sky-400 font-semibold border border-sky-200/70 dark:border-sky-800/40'
                               : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-50 dark:hover:bg-[#141720] hover:text-slate-900 dark:hover:text-white border border-transparent'
                             }`}
                         >
@@ -667,7 +1016,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summar
               className="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-[#242838] shrink-0"
             />
           ) : (
-            <div className="w-8 h-8 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xs font-bold font-mono shrink-0">
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold font-mono shrink-0 border ${
+              workspace === 'finances'
+                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                : 'bg-sky-500/15 border-sky-500/30 text-sky-600 dark:text-sky-400'
+            }`}>
               {initials}
             </div>
           )}
@@ -686,7 +1039,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summar
             title="Settings"
             className={`w-8 h-8 flex items-center justify-center rounded-lg transition active:scale-[0.98] cursor-pointer border ${
               activeTab === 'settings'
-                ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-700 dark:text-sky-400 border-sky-200/70 dark:border-sky-800/40'
+                ? workspace === 'finances'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200/70 dark:border-emerald-800/40'
+                  : 'bg-sky-50 dark:bg-[#161c2c] text-sky-700 dark:text-sky-400 border-sky-200/70 dark:border-sky-800/40'
                 : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300'
             }`}
           >
@@ -709,7 +1064,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, onSelectTab, summar
           onMouseDown={() => setIsResizing(true)}
           onDoubleClick={() => setSidebarWidth(240)}
           title="Drag to resize sidebar (double-click to reset)"
-          className={`absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize transition-colors z-20 ${isResizing ? 'bg-sky-500/60' : 'hover:bg-sky-500/35'
+          className={`absolute top-0 right-0 bottom-0 w-1.5 cursor-col-resize transition-colors z-20 ${
+            isResizing
+              ? workspace === 'finances' ? 'bg-emerald-500/60' : 'bg-sky-500/60'
+              : workspace === 'finances' ? 'hover:bg-emerald-500/35' : 'hover:bg-sky-500/35'
             }`}
         />
       )}

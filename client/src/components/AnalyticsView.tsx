@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell } from 'recharts';
-import { ShieldAlert, TrendingUp, Award, Layers, Calendar } from 'lucide-react';
+import { ShieldAlert, TrendingUp, Award, Layers, Calendar, Settings } from 'lucide-react';
 import { PerformancePoint, PortfolioSummary } from '../types';
 import { ApiService } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
@@ -18,8 +18,28 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [perfPoints, setPerfPoints] = useState<PerformancePoint[]>([]);
+  const [pnlMode, setPnlMode] = useState<'AMOUNT' | 'PERCENT'>(() => {
+    return localStorage.getItem('p212_pnl_contrib_mode') === 'PERCENT' ? 'PERCENT' : 'AMOUNT';
+  });
+  const [pnlSettingsOpen, setPnlSettingsOpen] = useState(false);
+  const pnlMenuRef = useRef<HTMLDivElement>(null);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
+
+  useEffect(() => {
+    localStorage.setItem('p212_pnl_contrib_mode', pnlMode);
+  }, [pnlMode]);
+
+  useEffect(() => {
+    if (!pnlSettingsOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (pnlMenuRef.current && !pnlMenuRef.current.contains(e.target as Node)) {
+        setPnlSettingsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [pnlSettingsOpen]);
 
   useEffect(() => {
     ApiService.getPerformance('MAX')
@@ -109,7 +129,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
       losers.length > 0 ? Number((losers.reduce((s, p) => s + p.returnPercent, 0) / losers.length).toFixed(2)) : 0;
 
     const pnlContributors = [...positions]
-      .sort((a, b) => Math.abs(b.ppl) - Math.abs(a.ppl))
+      .sort((a, b) =>
+        pnlMode === 'PERCENT'
+          ? Math.abs(b.returnPercent) - Math.abs(a.returnPercent)
+          : Math.abs(b.ppl) - Math.abs(a.ppl)
+      )
       .slice(0, 12)
       .map((p) => ({
         ticker: p.ticker.replace(/_US_EQ$|_EQ$/, ''),
@@ -144,7 +168,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
       currencyBreakdown,
       sortedByWeight
     };
-  }, [summary]);
+  }, [summary, pnlMode]);
 
   const paginated = useMemo(() => {
     if (pageSize === 0) return metrics.sortedByWeight;
@@ -214,34 +238,95 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
       {/* P&L Contribution Chart + Currency Exposure */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
-          <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
-            Top P&amp;L Contributors
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+              Top P&amp;L Contributors
+            </h2>
+            <div className="relative" ref={pnlMenuRef}>
+              <button
+                type="button"
+                onClick={() => setPnlSettingsOpen((prev) => !prev)}
+                title="Contributor Display Settings"
+                className={`h-7 w-7 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${
+                  pnlSettingsOpen
+                    ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
+                    : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300'
+                }`}
+              >
+                <Settings className="w-3.5 h-3.5" />
+              </button>
+
+              {pnlSettingsOpen && (
+                <div className="absolute right-0 mt-1.5 w-48 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200 dark:border-[#242838] shadow-2xl p-3 z-30 space-y-2">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                    Metric Display
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-[#141720] p-0.5 rounded-lg">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPnlMode('AMOUNT');
+                        setPnlSettingsOpen(false);
+                      }}
+                      className={`py-1 rounded-md text-[11px] font-mono transition cursor-pointer ${
+                        pnlMode === 'AMOUNT'
+                          ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
+                          : 'text-slate-600 dark:text-zinc-400'
+                      }`}
+                    >
+                      Amount ({curr.trim()})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPnlMode('PERCENT');
+                        setPnlSettingsOpen(false);
+                      }}
+                      className={`py-1 rounded-md text-[11px] font-mono transition cursor-pointer ${
+                        pnlMode === 'PERCENT'
+                          ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
+                          : 'text-slate-600 dark:text-zinc-400'
+                      }`}
+                    >
+                      Return %
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={metrics.pnlContributors} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
                 <XAxis dataKey="ticker" tick={{ fontSize: 10, fill: '#94a3b8' }} />
-                <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v}`} />
+                <YAxis
+                  tick={{ fontSize: 10, fill: '#94a3b8' }}
+                  tickFormatter={(v) =>
+                    pnlMode === 'PERCENT' ? `${v > 0 ? '+' : ''}${v}%` : `${curr}${v}`
+                  }
+                />
                 <Tooltip
                   cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.04)' }}
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
                     const pt = payload[0].payload;
+                    const val = pnlMode === 'PERCENT' ? pt.returnPercent : pt.ppl;
                     return (
                       <div className="p-2.5 rounded-lg border text-xs font-mono shadow-lg bg-white/95 dark:bg-[#12141a]/95 border-slate-200 dark:border-[#242838]">
                         <div className="font-semibold text-slate-900 dark:text-white">{pt.name} ({pt.ticker})</div>
-                        <div className={`mt-0.5 font-semibold privacy-mask ${pt.ppl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                        <div className={`mt-0.5 font-semibold privacy-mask ${val >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
                           {pt.ppl >= 0 ? '+' : ''}{fmt(pt.ppl)} ({pt.returnPercent >= 0 ? '+' : ''}{pt.returnPercent}%)
                         </div>
                       </div>
                     );
                   }}
                 />
-                <Bar dataKey="ppl" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-                  {metrics.pnlContributors.map((entry, idx) => (
-                    <Cell key={idx} fill={entry.ppl >= 0 ? '#10b981' : '#f43f5e'} />
-                  ))}
+                <Bar dataKey={pnlMode === 'PERCENT' ? 'returnPercent' : 'ppl'} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                  {metrics.pnlContributors.map((entry, idx) => {
+                    const val = pnlMode === 'PERCENT' ? entry.returnPercent : entry.ppl;
+                    return <Cell key={idx} fill={val >= 0 ? '#10b981' : '#f43f5e'} />;
+                  })}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>

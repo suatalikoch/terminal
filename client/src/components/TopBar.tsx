@@ -32,6 +32,17 @@ const TAB_TITLES: Record<NavTab, string> = {
   goals: 'Goals & Milestones',
   rebalancer: 'Smart Target Rebalancer',
   simulator: 'Compound Growth & FIRE',
+  fin_overview: 'Personal Finances Overview',
+  fin_transactions: 'Income & Expenses Ledger',
+  fin_household: 'Household & Monthly Budgets',
+  fin_savings: 'Savings & Net Worth',
+  fin_debt: 'Debt, Mortgage & Loan Payoff',
+  crypto_overview: 'Crypto Portfolio Overview',
+  crypto_holdings: 'Crypto Wallets & Holdings',
+  crypto_staking: 'Crypto Staking & Yield',
+  re_overview: 'Real Estate Map & Portfolio',
+  re_properties: 'Owned Properties & Assets',
+  re_cashflow: 'Rental Cash Flow & Cap Rate',
   settings: 'Terminal Settings'
 };
 

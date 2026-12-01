@@ -3,7 +3,10 @@ import { RefreshCw, AlertCircle, Lock, Search, Eye, Sun, FileText, Download } fr
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { PrivacyProvider, usePrivacy } from './context/PrivacyContext';
 import { ContextMenuProvider, useContextMenu } from './context/ContextMenuContext';
-import { Sidebar, MobileBottomNav, NavTab } from './components/Sidebar';
+import { Sidebar, MobileBottomNav, NavTab, TerminalWorkspace } from './components/Sidebar';
+import type { FinanceTab } from './components/FinancesView';
+import type { CryptoTab } from './components/CryptoView';
+import type { RealEstateTab } from './components/RealEstateView';
 import { TopBar } from './components/TopBar';
 import { CommandPalette } from './components/CommandPalette';
 import { LandingPage } from './components/LandingPage';
@@ -35,10 +38,18 @@ const TaxView = lazy(() => import('./components/TaxView').then((m) => ({ default
 const WatchlistView = lazy(() => import('./components/WatchlistView').then((m) => ({ default: m.WatchlistView })));
 const CalendarView = lazy(() => import('./components/CalendarView').then((m) => ({ default: m.CalendarView })));
 const GoalsView = lazy(() => import('./components/GoalsView').then((m) => ({ default: m.GoalsView })));
+const FinancesView = lazy(() => import('./components/FinancesView').then((m) => ({ default: m.FinancesView })));
+const CryptoView = lazy(() => import('./components/CryptoView').then((m) => ({ default: m.CryptoView })));
+const RealEstateView = lazy(() => import('./components/RealEstateView').then((m) => ({ default: m.RealEstateView })));
 
-const VALID_TABS: NavTab[] = ['overview', 'analytics', 'pies', 'watchlist', 'dividends', 'cashflow', 'orders', 'tax', 'calendar', 'goals', 'news', 'macro', 'rebalancer', 'simulator', 'settings'];
+const VALID_TABS: NavTab[] = ['overview', 'analytics', 'pies', 'watchlist', 'dividends', 'cashflow', 'orders', 'tax', 'calendar', 'goals', 'news', 'macro', 'rebalancer', 'simulator', 'fin_overview', 'fin_transactions', 'fin_household', 'fin_savings', 'fin_debt', 'crypto_overview', 'crypto_holdings', 'crypto_staking', 're_overview', 're_properties', 're_cashflow', 'settings'];
 
 function TerminalApp() {
+  const [workspace, setWorkspace] = useState<TerminalWorkspace>(() => {
+    const saved = localStorage.getItem('p212_workspace');
+    return saved === 'finances' || saved === 'crypto' || saved === 'realestate' ? saved : 'investing';
+  });
+  const [financeTick, setFinanceTick] = useState(0);
   const [activeTab, setActiveTab] = useState<NavTab>(() => {
     const saved = localStorage.getItem('p212_active_tab') as NavTab | null;
     return saved && VALID_TABS.includes(saved) ? saved : 'overview';
@@ -116,6 +127,29 @@ function TerminalApp() {
   useEffect(() => {
     localStorage.setItem('p212_active_tab', activeTab);
   }, [activeTab]);
+
+  useEffect(() => {
+    localStorage.setItem('p212_workspace', workspace);
+  }, [workspace]);
+
+  const handleFinancesChanged = useCallback(() => {
+    setFinanceTick((t) => t + 1);
+  }, []);
+
+  const handleSwitchWorkspace = (ws: TerminalWorkspace) => {
+    setSelectedStockStack([]);
+    setSelectedPieId(null);
+    setWorkspace(ws);
+    if (ws === 'finances' && !activeTab.startsWith('fin_') && activeTab !== 'settings') {
+      setActiveTab('fin_overview');
+    } else if (ws === 'crypto' && !activeTab.startsWith('crypto_') && activeTab !== 'settings') {
+      setActiveTab('crypto_overview');
+    } else if (ws === 'realestate' && !activeTab.startsWith('re_') && activeTab !== 'settings') {
+      setActiveTab('re_overview');
+    } else if (ws === 'investing' && (activeTab.startsWith('fin_') || activeTab.startsWith('crypto_') || activeTab.startsWith('re_'))) {
+      setActiveTab('overview');
+    }
+  };
 
   useEffect(() => {
     localStorage.setItem('terminal_website_page', websitePage === null ? 'app' : websitePage);
@@ -202,6 +236,8 @@ function TerminalApp() {
       className="min-h-screen flex bg-[#f8fafc] dark:bg-[#08090c] text-slate-900 dark:text-zinc-100"
     >
       <Sidebar
+        workspace={workspace}
+        onSwitchWorkspace={handleSwitchWorkspace}
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         summary={summary}
@@ -356,6 +392,28 @@ function TerminalApp() {
                   {activeTab === 'goals' && <GoalsView summary={summary} />}
                   {activeTab === 'rebalancer' && <RebalancerView summary={summary} />}
                   {activeTab === 'simulator' && <SimulatorView summary={summary} />}
+                  {(activeTab === 'fin_overview' || activeTab === 'fin_transactions' || activeTab === 'fin_household' || activeTab === 'fin_savings' || activeTab === 'fin_debt') && (
+                    <FinancesView
+                      activeTab={activeTab as FinanceTab}
+                      currency={summary.currency}
+                      investingTotalValue={summary.totalValue}
+                      onFinancesChanged={handleFinancesChanged}
+                    />
+                  )}
+                  {(activeTab === 'crypto_overview' || activeTab === 'crypto_holdings' || activeTab === 'crypto_staking') && (
+                    <CryptoView
+                      activeTab={activeTab as CryptoTab}
+                      currency={summary.currency}
+                      onCryptoChanged={handleFinancesChanged}
+                    />
+                  )}
+                  {(activeTab === 're_overview' || activeTab === 're_properties' || activeTab === 're_cashflow') && (
+                    <RealEstateView
+                      activeTab={activeTab as RealEstateTab}
+                      currency={summary.currency}
+                      onRealEstateChanged={handleFinancesChanged}
+                    />
+                  )}
                   {activeTab === 'settings' && (
                     <SettingsView onCacheCleared={() => loadPortfolio(true)} />
                   )}
