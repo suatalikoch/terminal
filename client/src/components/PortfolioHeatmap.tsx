@@ -337,7 +337,7 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = ({ positions, c
 
       {/* Treemap Canvas */}
       <div
-        className="relative w-full h-[380px] sm:h-[430px] rounded-xl bg-slate-50 dark:bg-[#08090c] border border-slate-200/80 dark:border-[#1a1e28] overflow-hidden p-1.5"
+        className="relative w-full h-[280px] sm:h-[430px] rounded-xl bg-slate-50 dark:bg-[#08090c] border border-slate-200/80 dark:border-[#1a1e28] overflow-hidden p-1 sm:p-1.5"
         onMouseLeave={() => setHovered(null)}
         onMouseMove={(e) => {
           const bounds = e.currentTarget.getBoundingClientRect();
@@ -359,10 +359,10 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = ({ positions, c
                 width: `${rect.w}%`,
                 height: `${rect.h}%`
               }}
-              className="absolute p-1"
+              className="absolute p-0.5 sm:p-1"
             >
-              <div className="w-full h-full rounded-lg bg-white/70 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1e222d] flex flex-col overflow-hidden p-1">
-                <div className="px-1.5 pb-1 text-[9px] font-mono font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate shrink-0">
+              <div className="w-full h-full rounded-lg bg-white/70 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1e222d] flex flex-col overflow-hidden p-0.5 sm:p-1">
+                <div className="px-1 sm:px-1.5 pb-0.5 sm:pb-1 text-[8px] sm:text-[9px] font-mono font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate shrink-0">
                   {sector}
                 </div>
 

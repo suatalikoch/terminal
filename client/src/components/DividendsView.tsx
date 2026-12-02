@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import { HoldingLogo } from './HoldingLogo';
 import { TablePagination } from './TablePagination';
 import { useContextMenu } from '../context/ContextMenuContext';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 interface DividendsViewProps {
   currency: string;
@@ -16,6 +17,7 @@ interface DividendsViewProps {
 type DivSortKey = 'paidOn' | 'name' | 'quantity' | 'grossAmountPerShare' | 'amount';
 
 export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelectStock }) => {
+  const isMobile = useIsMobile();
   const [divData, setDivData] = useState<DividendsResponse | null>(null);
   const [calData, setCalData] = useState<DividendCalendarResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -161,29 +163,29 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
   return (
     <div className="space-y-4">
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Total Received</div>
-          <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 privacy-mask">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Total Received</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 truncate privacy-mask">
             {fmt(divData?.totalDividendsReceived ?? 0)}
           </div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">{divData?.count ?? 0} payouts</div>
+          <div className="text-[10px] sm:text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{divData?.count ?? 0} payouts</div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Projected Annual Income</div>
-          <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 privacy-mask">
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Projected Annual Income</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 truncate privacy-mask">
             {fmt(calData?.projectedAnnual ?? 0)}
           </div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">
+          <div className="text-[10px] sm:text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">
             Avg {fmt(calData?.monthlyAverage ?? 0)} / mo
           </div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Effective Portfolio Yield</div>
-          <div className="text-xl font-bold font-mono text-amber-500 dark:text-amber-400 mt-1">
+        <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Effective Portfolio Yield</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-amber-500 dark:text-amber-400 mt-1 truncate">
             {calData?.portfolioYield ?? 0}%
           </div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">Weighted by market value</div>
+          <div className="text-[10px] sm:text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">Weighted by market value</div>
         </div>
       </div>
 
@@ -280,13 +282,15 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
             )}
           </div>
         </div>
-        <div className="h-60">
+        <div className="h-48 sm:h-60 touch-pan-y">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={calData?.monthlyForecast || []}>
               {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
               <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} />
               <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v}`} />
               <Tooltip
+                position={isMobile ? { y: 4 } : undefined}
+                wrapperStyle={{ pointerEvents: 'none', zIndex: 30 }}
                 cursor={{ fill: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.04)' }}
                 content={({ active, payload, label }) => {
                   if (!active || !payload || !payload.length) return null;
@@ -353,7 +357,32 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
             {totalItems}
           </span>
         </div>
-        <div className="overflow-x-auto">
+        {/* Mobile Card List */}
+        <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+          {paginatedRecords.map((d) => (
+            <div
+              key={d.id}
+              onClick={() => onSelectStock?.(d.ticker)}
+              className="p-3 flex items-center justify-between gap-2.5 active:bg-slate-50 dark:active:bg-[#141720] transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <HoldingLogo ticker={d.ticker} logoUrl={d.logoUrl} name={d.name} />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{d.name || d.ticker}</div>
+                  <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate">
+                    {new Date(d.paidOn).toLocaleDateString()} &bull; <span className="privacy-mask">{d.quantity}</span> sh
+                  </div>
+                </div>
+              </div>
+              <div className="text-right font-mono shrink-0">
+                <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400 privacy-mask">+{fmt(d.amount)}</div>
+                <div className="text-[10px] text-slate-500 dark:text-zinc-400">{fmt(d.grossAmountPerShare)}/sh</div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] font-mono uppercase tracking-wider border-b border-slate-200 dark:border-[#1e222d]">

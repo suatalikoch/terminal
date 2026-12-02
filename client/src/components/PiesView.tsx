@@ -23,6 +23,8 @@ import {
   BarChart2
 } from 'lucide-react';
 import { PieRecord } from '../types';
+import { useIsMobile } from '../hooks/useIsMobile';
+import { hapticTap } from '../utils/haptics';
 import { useTheme } from '../context/ThemeContext';
 import { usePrivacy } from '../context/PrivacyContext';
 import { useContextMenu } from '../context/ContextMenuContext';
@@ -48,11 +50,17 @@ interface PiesViewProps {
   pies: PieRecord[];
   currency: string;
   initialPieId?: string | number | null;
+  onSelectPie?: (pieId: string | number | null) => void;
   onSelectStock?: (ticker: string, pieName: string) => void;
 }
 
-export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId = null, onSelectStock }) => {
+export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId = null, onSelectPie, onSelectStock }) => {
   const [selectedPieId, setSelectedPieId] = useState<string | number | null>(initialPieId);
+
+  const selectPie = (id: string | number | null) => {
+    setSelectedPieId(id);
+    onSelectPie?.(id);
+  };
 
   useEffect(() => {
     setSelectedPieId(initialPieId);
@@ -63,6 +71,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
   const [showBars, setShowBars] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pieSettingsOpen, setPieSettingsOpen] = useState(false);
+  const isMobile = useIsMobile();
   const menuRef = useRef<HTMLDivElement | null>(null);
   const pieMenuRef = useRef<HTMLDivElement | null>(null);
   const { resolvedTheme } = useTheme();
@@ -150,13 +159,16 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
 
     return (
       <div className="space-y-4">
-        {/* Back & Breadcrumb Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Back & Breadcrumb Bar (sticky on mobile) */}
+        <div className="sticky top-14 z-20 sm:static -mx-3 px-3 py-2 sm:mx-0 sm:p-0 bg-[#f8fafc]/90 dark:bg-[#08090c]/90 backdrop-blur-md sm:bg-transparent sm:dark:bg-transparent sm:backdrop-blur-none border-b border-slate-200/70 dark:border-[#1e222d]/70 sm:border-0 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center space-x-2 text-xs font-mono">
             <button
               type="button"
-              onClick={() => setSelectedPieId(null)}
-              className="h-8 px-2.5 rounded-lg bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200 inline-flex items-center space-x-1.5 transition active:scale-[0.98] cursor-pointer"
+              onClick={() => {
+                hapticTap();
+                selectPie(null);
+              }}
+              className="h-8 px-2.5 rounded-lg bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200 inline-flex items-center space-x-1.5 transition active:scale-[0.95] active:opacity-80 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back</span>
@@ -252,7 +264,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
               </div>
             </div>
 
-            <div className="h-56">
+            <div className="h-44 sm:h-56 touch-pan-y">
               <ResponsiveContainer width="100%" height="100%">
                 {chartMetric === 'COMBINED' ? (
                   <LineChart data={chartData}>
@@ -270,6 +282,8 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                       tickFormatter={(v) => `${v}%`}
                     />
                     <Tooltip
+                      position={isMobile ? { y: 4 } : undefined}
+                      wrapperStyle={{ pointerEvents: 'none', zIndex: 30 }}
                       content={({ active, payload }) => {
                         if (!active || !payload || !payload.length) return null;
                         const d = payload[0].payload;
@@ -322,6 +336,8 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                       tickFormatter={(v) => (chartMetric === 'ALLOCATION' ? `${v}%` : `${curr}${v}`)}
                     />
                     <Tooltip
+                      position={isMobile ? { y: 4 } : undefined}
+                      wrapperStyle={{ pointerEvents: 'none', zIndex: 30 }}
                       cursor={{ fill: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.04)' }}
                       content={({ active, payload }) => {
                         if (!active || !payload || !payload.length) return null;
@@ -562,7 +578,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-4">
       {sortedPies.map((pie) => {
         const isPos = pie.result >= 0;
         const slices = getPieSlices(pie);
@@ -571,7 +587,10 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
             key={pie.id}
             role="button"
             tabIndex={0}
-            onClick={() => setSelectedPieId(pie.id)}
+            onClick={() => {
+              hapticTap();
+              selectPie(pie.id);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
@@ -588,18 +607,18 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                 { id: 'privacy', label: isPrivacyMode ? 'Disable Privacy Mask' : 'Enable Privacy Mask', icon: <Eye className="w-3.5 h-3.5" />, checked: isPrivacyMode, onClick: togglePrivacyMode }
               ])
             }
-            className="text-left p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] hover:border-sky-300 dark:hover:border-sky-800/60 shadow-xs transition active:scale-[0.99] cursor-pointer flex items-center gap-4"
+            className="text-left p-3 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] hover:border-sky-300 dark:hover:border-sky-800/60 shadow-xs transition active:scale-[0.98] active:opacity-90 cursor-pointer flex items-center gap-3 sm:gap-4"
           >
             {/* Left-most Pie Chart */}
-            <div className="w-20 h-20 sm:w-24 sm:h-24 shrink-0" onClick={(e) => e.stopPropagation()}>
+            <div className="w-14 h-14 sm:w-24 sm:h-24 shrink-0" onClick={(e) => e.stopPropagation()}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={slices}
                     dataKey="pct"
                     nameKey="name"
-                    innerRadius={20}
-                    outerRadius={36}
+                    innerRadius={isMobile ? 14 : 20}
+                    outerRadius={isMobile ? 26 : 36}
                     paddingAngle={slices.length > 1 ? 2 : 0}
                     isAnimationActive={false}
                   >
@@ -627,23 +646,30 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
             </div>
 
             {/* Right Card Details */}
-            <div className="flex-1 min-w-0 space-y-3">
-              <div className="flex items-start justify-between gap-2">
+            <div className="flex-1 min-w-0 sm:space-y-3">
+              <div className="flex items-center sm:items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">{pie.name}</h3>
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800/80">
+                    <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">{pie.name}</h3>
+                    <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800/80">
                       {pie.status}
                     </span>
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-1">
-                    {pie.instruments.length} {pie.instruments.length === 1 ? 'holding' : 'holdings'} &bull; {pie.dividendCashAction}
+                  <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 sm:mt-1">
+                    {pie.instruments.length} {pie.instruments.length === 1 ? 'holding' : 'holdings'}
+                    <span className="hidden sm:inline"> &bull; {pie.dividendCashAction}</span>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-500 shrink-0 mt-0.5" />
+                <div className="sm:hidden text-right font-mono shrink-0">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white privacy-mask">{fmt(pie.value)}</div>
+                  <div className={`text-[11px] font-bold privacy-mask mt-0.5 ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                    {isPos ? '+' : ''}{fmt(pie.result)} ({isPos ? '+' : ''}{pie.yield}%)
+                  </div>
+                </div>
+                <ChevronRight className="hidden sm:block w-4 h-4 text-slate-400 dark:text-zinc-500 shrink-0 mt-0.5" />
               </div>
 
-              <div className="pt-2.5 border-t border-slate-100 dark:border-[#1a1e28] flex items-center justify-between gap-4 font-mono">
+              <div className="hidden sm:flex pt-2.5 border-t border-slate-100 dark:border-[#1a1e28] items-center justify-between gap-4 font-mono">
                 <div>
                   <div className="text-[10px] uppercase text-slate-500 dark:text-zinc-400">Value</div>
                   <div className="text-sm font-bold text-slate-900 dark:text-white privacy-mask">{fmt(pie.value)}</div>

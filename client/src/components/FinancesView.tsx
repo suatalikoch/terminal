@@ -586,53 +586,53 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
     return (
       <div className="space-y-4">
         {/* KPI Row */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
-              <span>Monthly Income</span>
-              <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+          <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+            <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+              <span className="truncate">Monthly Income</span>
+              <TrendingUp className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
             </div>
-            <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1.5 privacy-mask">
+            <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 sm:mt-1.5 truncate privacy-mask">
               {fmt(stats.monthIncome)}
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5">{currentYm}</div>
+            <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">{currentYm}</div>
           </div>
 
-          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
-              <span>Monthly Expenses</span>
-              <TrendingDown className="w-3.5 h-3.5 text-rose-500" />
+          <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+            <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+              <span className="truncate">Monthly Expenses</span>
+              <TrendingDown className="w-3.5 h-3.5 text-rose-500 shrink-0" />
             </div>
-            <div className="text-xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-1.5 privacy-mask">
+            <div className="text-base sm:text-xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 sm:mt-1.5 truncate privacy-mask">
               {fmt(stats.monthExpense)}
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5 privacy-mask">
+            <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate privacy-mask">
               Household: {fmt(stats.householdExpense)}
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
-              <span>Net Cash Flow</span>
-              <Wallet className="w-3.5 h-3.5 text-emerald-500" />
+          <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+            <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+              <span className="truncate">Net Cash Flow</span>
+              <Wallet className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
             </div>
-            <div className={`text-xl font-bold font-mono mt-1.5 privacy-mask ${stats.netCashFlow >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+            <div className={`text-base sm:text-xl font-bold font-mono mt-1 sm:mt-1.5 truncate privacy-mask ${stats.netCashFlow >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
               {stats.netCashFlow >= 0 ? '+' : ''}{fmt(stats.netCashFlow)}
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+            <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">
               Savings Rate: <span className="text-emerald-500 font-semibold">{stats.savingsRate}%</span>
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
-              <span>Total Net Worth</span>
-              <PiggyBank className="w-3.5 h-3.5 text-amber-500" />
+          <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+            <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+              <span className="truncate">Total Net Worth</span>
+              <PiggyBank className="w-3.5 h-3.5 text-amber-500 shrink-0" />
             </div>
-            <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1.5 privacy-mask">
+            <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 sm:mt-1.5 truncate privacy-mask">
               {fmt(stats.netWorth)}
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5 privacy-mask">
+            <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate privacy-mask">
               Cash + Investing − Debt
             </div>
           </div>
@@ -772,7 +772,42 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Card List */}
+          <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+            {filteredTx.map((t) => (
+              <div key={t.id} className="p-3 flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="shrink-0 text-slate-600 dark:text-zinc-300">{getCategoryIcon(t.category)}</div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-xs font-medium text-slate-900 dark:text-white truncate">{t.description}</span>
+                      {t.recurring && (
+                        <Repeat className="w-3 h-3 text-emerald-500 shrink-0" />
+                      )}
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                      {t.date} &bull; {t.category} &bull; {t.scope}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className={`text-xs font-mono font-bold privacy-mask ${t.type === 'INCOME' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                    {t.type === 'INCOME' ? '+' : '-'}{fmt(t.amount)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteTx(t.id)}
+                    className="p-1.5 text-slate-400 hover:text-rose-500 transition cursor-pointer"
+                    title="Delete entry"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] font-mono uppercase border-b border-slate-200 dark:border-[#1e222d]">
@@ -1228,20 +1263,20 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
   // ─── SAVINGS & NET WORTH TAB ───────────────────────────────────────────────
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Cash &amp; Savings Accounts</div>
-          <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1.5 privacy-mask">{fmt(stats.cashAssets)}</div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Cash &amp; Savings Accounts</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 sm:mt-1.5 truncate privacy-mask">{fmt(stats.cashAssets)}</div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Investing Portfolio (Live)</div>
-          <div className="text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1.5 privacy-mask">{fmt(investingTotalValue)}</div>
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Investing Portfolio (Live)</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 sm:mt-1.5 truncate privacy-mask">{fmt(investingTotalValue)}</div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Combined Net Worth</div>
-          <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1.5 privacy-mask">{fmt(stats.netWorth)}</div>
+        <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Combined Net Worth</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 sm:mt-1.5 truncate privacy-mask">{fmt(stats.netWorth)}</div>
           {stats.totalDebt > 0 && (
-            <div className="text-[10px] font-mono text-rose-500 mt-0.5 privacy-mask">Debt: -{fmt(stats.totalDebt)}</div>
+            <div className="text-[10px] font-mono text-rose-500 mt-0.5 truncate privacy-mask">Debt: -{fmt(stats.totalDebt)}</div>
           )}
         </div>
       </div>

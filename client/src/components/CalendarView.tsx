@@ -315,7 +315,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                   <div
                     key={cell.iso}
                     onClick={() => setSelectedDay(isSelected ? null : cell.iso)}
-                    className={`min-h-[96px] p-1.5 transition-colors cursor-pointer flex flex-col gap-1 ${
+                    className={`min-h-[60px] sm:min-h-[96px] p-1 sm:p-1.5 transition-colors cursor-pointer flex flex-col gap-1 ${
                       isSelected
                         ? 'bg-sky-50/70 dark:bg-[#161c2c]'
                         : 'hover:bg-slate-50/80 dark:hover:bg-[#141720]'
@@ -323,7 +323,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                   >
                     <div className="flex items-center justify-between">
                       <span
-                        className={`text-[11px] font-mono w-5 h-5 flex items-center justify-center rounded-full ${
+                        className={`text-[10px] sm:text-[11px] font-mono w-5 h-5 flex items-center justify-center rounded-full ${
                           isToday
                             ? 'bg-sky-500 text-white font-bold'
                             : 'text-slate-600 dark:text-zinc-300'
@@ -332,13 +332,32 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                         {cell.day}
                       </span>
                       {dayEvents.length > 0 && (
-                        <span className="text-[9px] font-mono text-slate-400 dark:text-zinc-500">
+                        <span className="hidden sm:inline text-[9px] font-mono text-slate-400 dark:text-zinc-500">
                           {dayEvents.length}
                         </span>
                       )}
                     </div>
 
-                    <div className="space-y-1 overflow-hidden">
+                    {/* Compact dots on mobile */}
+                    {dayEvents.length > 0 && (
+                      <div className="sm:hidden flex flex-wrap gap-0.5 px-0.5">
+                        {dayEvents.slice(0, 4).map((ev) => (
+                          <span
+                            key={ev.id}
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              ev.type === 'DIVIDEND'
+                                ? 'bg-amber-500'
+                                : ev.type === 'EARNINGS'
+                                  ? 'bg-sky-500'
+                                  : 'bg-emerald-500'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Full event pills on sm+ */}
+                    <div className="hidden sm:block space-y-1 overflow-hidden">
                       {dayEvents.slice(0, 3).map((ev) => {
                         const pillCls =
                           ev.type === 'DIVIDEND'

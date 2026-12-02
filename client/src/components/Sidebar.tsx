@@ -37,13 +37,16 @@ import {
   Building2,
   MapPin,
   ChevronsUpDown,
-  Check
+  Check,
+  Menu,
+  X
 } from 'lucide-react';
 import { PortfolioSummary } from '../types';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { loadFinanceSummaryStats } from './FinancesView';
 import { loadCryptoSummaryStats } from './CryptoView';
 import { loadRealEstateSummaryStats } from './RealEstateView';
+import { hapticSelection, hapticTap, hapticImpact } from '../utils/haptics';
 
 export type TerminalWorkspace = 'investing' | 'finances' | 'crypto' | 'realestate';
 
@@ -132,57 +135,247 @@ const REAL_ESTATE_GROUPS: SidebarFolderGroup[] = [
   { id: 're-grp-main', name: 'Real Estate & Map', open: true, items: ['re_overview', 're_properties', 're_cashflow'] }
 ];
 
-const MOBILE_NAV_ITEMS: Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'analytics', label: 'Risk', icon: BarChart3 },
-  { id: 'pies', label: 'Pies', icon: PieChart },
-  { id: 'watchlist', label: 'Watch', icon: Bell },
-  { id: 'dividends', label: 'Divs', icon: Coins },
-  { id: 'cashflow', label: 'Cash', icon: Wallet },
-  { id: 'orders', label: 'Orders', icon: History },
-  { id: 'tax', label: 'Tax', icon: Receipt },
-  { id: 'calendar', label: 'Cal', icon: CalendarDays },
-  { id: 'news', label: 'News', icon: Newspaper },
-  { id: 'macro', label: 'Macro', icon: Landmark },
-  { id: 'goals', label: 'Goals', icon: Target },
-  { id: 'rebalancer', label: 'Rebal', icon: Scale },
-  { id: 'simulator', label: 'FIRE', icon: TrendingUp },
-  { id: 'settings', label: 'Settings', icon: Settings }
-];
+const MOBILE_WORKSPACE_TABS: Record<
+  TerminalWorkspace,
+  Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }>
+> = {
+  investing: [
+    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'analytics', label: 'Risk', icon: BarChart3 },
+    { id: 'pies', label: 'Pies', icon: PieChart },
+    { id: 'macro', label: 'Macro', icon: Landmark }
+  ],
+  finances: [
+    { id: 'fin_overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'fin_transactions', label: 'Ledger', icon: Receipt },
+    { id: 'fin_household', label: 'Bills', icon: Home },
+    { id: 'fin_debt', label: 'Debt', icon: CreditCard }
+  ],
+  crypto: [
+    { id: 'crypto_overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'crypto_holdings', label: 'Holdings', icon: Coins },
+    { id: 'crypto_staking', label: 'Staking', icon: Activity },
+    { id: 'settings', label: 'Settings', icon: Settings }
+  ],
+  realestate: [
+    { id: 're_overview', label: 'Map', icon: MapPin },
+    { id: 're_properties', label: 'Assets', icon: Building2 },
+    { id: 're_cashflow', label: 'Cashflow', icon: TrendingUp },
+    { id: 'settings', label: 'Settings', icon: Settings }
+  ]
+};
 
-export const MobileBottomNav: React.FC<{ activeTab: NavTab; onSelectTab: (tab: NavTab) => void }> = ({
+interface MobileBottomNavProps {
+  workspace: TerminalWorkspace;
+  onSwitchWorkspace: (ws: TerminalWorkspace) => void;
+  activeTab: NavTab;
+  onSelectTab: (tab: NavTab) => void;
+  drawerOpen: boolean;
+  onSetDrawerOpen: (open: boolean) => void;
+  onExit: () => void;
+  onGoHome?: () => void;
+}
+
+export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
+  workspace,
+  onSwitchWorkspace,
   activeTab,
-  onSelectTab
+  onSelectTab,
+  drawerOpen,
+  onSetDrawerOpen,
+  onExit,
+  onGoHome
 }) => {
-  const isFinances = activeTab.startsWith('fin_');
-  const isCrypto = activeTab.startsWith('crypto_');
-  const isRealEstate = activeTab.startsWith('re_');
+  const primaryTabs = MOBILE_WORKSPACE_TABS[workspace];
+  const activePillBg =
+    workspace === 'finances'
+      ? 'bg-emerald-500/12 dark:bg-emerald-400/15 text-emerald-600 dark:text-emerald-400'
+      : workspace === 'crypto'
+        ? 'bg-amber-500/12 dark:bg-amber-400/15 text-amber-600 dark:text-amber-400'
+        : workspace === 'realestate'
+          ? 'bg-indigo-500/12 dark:bg-indigo-400/15 text-indigo-600 dark:text-indigo-400'
+          : 'bg-sky-500/12 dark:bg-sky-400/15 text-sky-600 dark:text-sky-400';
+
+  const allWorkspaceTabs: NavTab[] =
+    workspace === 'finances'
+      ? FINANCE_GROUPS.flatMap((g) => g.items)
+      : workspace === 'crypto'
+        ? CRYPTO_GROUPS.flatMap((g) => g.items)
+        : workspace === 'realestate'
+          ? REAL_ESTATE_GROUPS.flatMap((g) => g.items)
+          : DEFAULT_GROUPS.flatMap((g) => g.items);
+
   return (
-    <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#0b0c10]/95 backdrop-blur-md border-t border-slate-200 dark:border-[#1e222d] px-1 py-1.5 flex items-center justify-around">
-      {MOBILE_NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-        const active = activeTab === id;
-        return (
-          <button
-            key={id}
-            onClick={() => onSelectTab(id)}
-            className={`flex flex-col items-center justify-center px-1.5 py-1 rounded-lg min-w-0 flex-1 transition cursor-pointer ${
-              active
-                ? isFinances
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : isCrypto
-                    ? 'text-amber-600 dark:text-amber-400'
-                    : isRealEstate
-                      ? 'text-indigo-600 dark:text-indigo-400'
-                      : 'text-sky-600 dark:text-sky-400'
-                : 'text-slate-500 dark:text-zinc-400'
-            }`}
-          >
-            <Icon className="w-4 h-4 shrink-0" />
-            <span className={`text-[10px] mt-0.5 truncate ${active ? 'font-semibold' : 'font-medium'}`}>{label}</span>
-          </button>
-        );
-      })}
-    </nav>
+    <>
+      {/* Slide-up Mobile Workspace & All Tabs Drawer */}
+      {drawerOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
+            onClick={() => onSetDrawerOpen(false)}
+          />
+          <div className="relative z-10 max-h-[82vh] overflow-y-auto rounded-t-2xl bg-white dark:bg-[#0e1015] border-t border-slate-200 dark:border-[#1e222d] p-4 pb-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                Workspaces &amp; Navigation
+              </span>
+              <button
+                type="button"
+                onClick={() => onSetDrawerOpen(false)}
+                className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#161a24] text-slate-600 dark:text-zinc-300 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* 4 Workspace Switcher Pills */}
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                { id: 'investing', label: 'Investing', sub: 'Stocks & ETFs', icon: Activity, activeCls: 'bg-sky-50 border-sky-300 text-sky-700 dark:bg-[#161c2c] dark:border-sky-700/60 dark:text-sky-400', badgeCls: 'bg-sky-500' },
+                { id: 'finances', label: 'Finances', sub: 'Household & Debt', icon: Wallet, activeCls: 'bg-emerald-50 border-emerald-300 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-700/60 dark:text-emerald-400', badgeCls: 'bg-emerald-500' },
+                { id: 'crypto', label: 'Crypto', sub: 'Coins & Staking', icon: Coins, activeCls: 'bg-amber-50 border-amber-300 text-amber-700 dark:bg-amber-950/50 dark:border-amber-700/60 dark:text-amber-400', badgeCls: 'bg-amber-500' },
+                { id: 'realestate', label: 'Real Estate', sub: 'Map & Equity', icon: Building2, activeCls: 'bg-indigo-50 border-indigo-300 text-indigo-700 dark:bg-indigo-950/50 dark:border-indigo-700/60 dark:text-indigo-400', badgeCls: 'bg-indigo-500' }
+              ] as const).map((ws) => {
+                const Icon = ws.icon;
+                const isCur = workspace === ws.id;
+                return (
+                  <button
+                    key={ws.id}
+                    type="button"
+                    onClick={() => {
+                      hapticImpact();
+                      onSwitchWorkspace(ws.id);
+                      onSetDrawerOpen(false);
+                    }}
+                    className={`flex items-center space-x-2.5 p-2.5 rounded-xl border text-left transition active:scale-[0.97] active:opacity-80 cursor-pointer ${
+                      isCur
+                        ? ws.activeCls
+                        : 'bg-slate-50 dark:bg-[#141720] border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200'
+                    }`}
+                  >
+                    <div className={`w-7 h-7 rounded-lg ${ws.badgeCls} text-white flex items-center justify-center shrink-0`}>
+                      <Icon className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold truncate">{ws.label}</div>
+                      <div className="text-[10px] opacity-70 truncate">{ws.sub}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* All Tabs in Current Workspace */}
+            <div className="space-y-2 pt-2 border-t border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                All {workspace === 'realestate' ? 'Real Estate' : workspace} Tabs
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {allWorkspaceTabs.map((tabId) => {
+                  const meta = TAB_META[tabId as Exclude<NavTab, 'settings'>];
+                  if (!meta) return null;
+                  const Icon = meta.icon;
+                  const active = activeTab === tabId;
+                  return (
+                    <button
+                      key={tabId}
+                      type="button"
+                      onClick={() => {
+                        hapticSelection();
+                        onSelectTab(tabId);
+                        onSetDrawerOpen(false);
+                      }}
+                      className={`flex items-center space-x-2 px-3 py-2.5 rounded-xl text-xs font-medium border transition active:scale-[0.97] active:opacity-80 cursor-pointer ${
+                        active
+                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-[#202738] dark:text-white dark:border-[#2c3650]'
+                          : 'bg-slate-50 dark:bg-[#141720] border-slate-200/80 dark:border-[#1e222d] text-slate-700 dark:text-zinc-300'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{meta.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Footer actions */}
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/80 dark:border-[#1e222d]">
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectTab('settings');
+                  onSetDrawerOpen(false);
+                }}
+                className="py-2 rounded-xl bg-slate-100 dark:bg-[#141824] text-xs font-medium text-slate-700 dark:text-zinc-200 flex items-center justify-center space-x-1.5 cursor-pointer"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>Settings</span>
+              </button>
+              {onGoHome && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSetDrawerOpen(false);
+                    onGoHome();
+                  }}
+                  className="py-2 rounded-xl bg-slate-100 dark:bg-[#141824] text-xs font-medium text-slate-700 dark:text-zinc-200 flex items-center justify-center space-x-1.5 cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Home</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  onSetDrawerOpen(false);
+                  onExit();
+                }}
+                className="py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center justify-center space-x-1.5 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Lock</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* iPhone-style Floating Glass Pill Bottom Navigation */}
+      <nav className="md:hidden fixed bottom-3 left-3 right-3 max-w-[calc(100vw-24px)] sm:max-w-md mx-auto z-40 rounded-full bg-white/85 dark:bg-[#11141c]/85 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.28)] px-1.5 py-1.5 flex items-center justify-around gap-0.5 overflow-hidden">
+        {primaryTabs.map(({ id, label, icon: Icon }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              onClick={() => {
+                hapticSelection();
+                onSelectTab(id);
+              }}
+              className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-150 active:scale-95 active:opacity-80 select-none cursor-pointer ${
+                active ? activePillBg : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className={`text-[10px] mt-0.5 leading-none truncate max-w-full ${active ? 'font-semibold' : 'font-medium'}`}>{label}</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            onSetDrawerOpen(!drawerOpen);
+          }}
+          className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-150 active:scale-95 active:opacity-80 select-none cursor-pointer ${
+            drawerOpen ? activePillBg : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
+          }`}
+        >
+          <Menu className="w-4 h-4 shrink-0" />
+          <span className="text-[10px] mt-0.5 leading-none font-medium truncate max-w-full">More</span>
+        </button>
+      </nav>
+    </>
   );
 };
 

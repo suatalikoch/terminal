@@ -5,12 +5,14 @@ import { PortfolioSummary } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { usePrivacy } from '../context/PrivacyContext';
 import { useContextMenu } from '../context/ContextMenuContext';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 interface AllocationChartsProps {
   summary: PortfolioSummary;
 }
 
 export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) => {
+  const isMobile = useIsMobile();
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const { isPrivacyMode, togglePrivacyMode } = usePrivacy();
@@ -34,19 +36,19 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) =
         }
         className="lg:col-span-2 p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs"
       >
-        <h2 className="text-xs sm:text-sm font-semibold tracking-tight uppercase text-slate-900 dark:text-white mb-4">
+        <h2 className="text-xs sm:text-sm font-semibold tracking-tight uppercase text-slate-900 dark:text-white mb-2.5 sm:mb-4">
           Sector Allocation
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-          <div className="h-52 relative">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 items-center">
+          <div className="h-44 sm:h-52 relative">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={summary.sectors}
                   dataKey="value"
                   nameKey="name"
-                  innerRadius={54}
-                  outerRadius={82}
+                  innerRadius={isMobile ? 44 : 54}
+                  outerRadius={isMobile ? 68 : 82}
                   paddingAngle={2}
                   isAnimationActive={false}
                   onMouseEnter={(_, idx) => setActiveIndex(idx)}
@@ -90,7 +92,7 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) =
             )}
           </div>
 
-          <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+          <div className="space-y-1.5 sm:space-y-2 max-h-40 sm:max-h-52 overflow-y-auto pr-1">
             {summary.sectors.map((s) => (
               <div key={s.name} className="flex items-center justify-between text-xs">
                 <div className="flex items-center space-x-2 min-w-0">

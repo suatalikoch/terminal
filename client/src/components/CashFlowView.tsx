@@ -5,6 +5,7 @@ import { ApiService } from '../services/api';
 import { CashTransactionRecord } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { TablePagination } from './TablePagination';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 interface CashFlowViewProps {
   currency: string;
@@ -13,6 +14,7 @@ interface CashFlowViewProps {
 type TxFilter = 'ALL' | 'DEPOSIT' | 'WITHDRAW' | 'OTHER';
 
 export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
+  const isMobile = useIsMobile();
   const [transactions, setTransactions] = useState<CashTransactionRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<TxFilter>('ALL');
@@ -113,28 +115,28 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
   return (
     <div className="space-y-4">
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">Total Deposits</div>
-          <div className="text-lg sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 privacy-mask">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Total Deposits</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 truncate privacy-mask">
             +{fmt(totalDeposits)}
           </div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">Total Withdrawals</div>
-          <div className="text-lg sm:text-xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 privacy-mask">
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Total Withdrawals</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 truncate privacy-mask">
             -{fmt(totalWithdrawals)}
           </div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">Net Cash Contributed</div>
-          <div className={`text-lg sm:text-xl font-bold font-mono mt-1 privacy-mask ${netFlow >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-rose-500'}`}>
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Net Cash Contributed</div>
+          <div className={`text-base sm:text-xl font-bold font-mono mt-1 truncate privacy-mask ${netFlow >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-rose-500'}`}>
             {netFlow >= 0 ? '+' : ''}{fmt(netFlow)}
           </div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">Transactions</div>
-          <div className="text-lg sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Transactions</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 truncate">
             {transactions.length}
           </div>
         </div>
@@ -149,13 +151,15 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
               Monthly Net Cash Flow
             </h2>
           </div>
-          <div className="h-56">
+          <div className="h-44 sm:h-56 touch-pan-y">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={monthlyData} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
                 <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} />
                 <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v}`} />
                 <Tooltip
+                  position={isMobile ? { y: 4 } : undefined}
+                  wrapperStyle={{ pointerEvents: 'none', zIndex: 30 }}
                   cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.04)' }}
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
@@ -184,13 +188,13 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
       {/* Transactions Table */}
       <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
         <div className="p-4 border-b border-slate-200 dark:border-[#1e222d] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar items-center gap-1.5">
             {(['ALL', 'DEPOSIT', 'WITHDRAW', 'OTHER'] as TxFilter[]).map((f) => (
               <button
                 key={f}
                 type="button"
                 onClick={() => setFilter(f)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-[11px] font-mono shrink-0 whitespace-nowrap transition cursor-pointer ${
                   filter === f
                     ? 'bg-sky-500 text-white font-semibold'
                     : 'bg-slate-100 dark:bg-[#141720] text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
@@ -213,7 +217,44 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Card List */}
+        <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+          {paginated.length > 0 ? (
+            paginated.map((tx) => {
+              const isWithdraw = tx.type.toUpperCase().includes('WITHDRAW') || tx.amount < 0;
+              return (
+                <div key={tx.id} className="p-3 flex items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <span
+                      className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${
+                        isWithdraw
+                          ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                          : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                      }`}
+                    >
+                      {isWithdraw ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownLeft className="w-3 h-3" />}
+                      <span>{tx.type}</span>
+                    </span>
+                    <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-1">
+                      {new Date(tx.dateTime).toLocaleDateString()} &bull; {String(tx.id)}
+                    </div>
+                  </div>
+                  <div
+                    className={`text-xs font-mono font-semibold shrink-0 privacy-mask ${
+                      isWithdraw ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  >
+                    {isWithdraw ? '-' : '+'}{fmt(Math.abs(tx.amount))}
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="py-8 text-center text-xs font-mono text-slate-400">No cash transactions found.</div>
+          )}
+        </div>
+
+        <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">

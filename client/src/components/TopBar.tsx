@@ -1,11 +1,14 @@
 import React from 'react';
-import { Eye, EyeOff, Sun, Moon, Search, FileText, Download } from 'lucide-react';
+import { Eye, EyeOff, Sun, Moon, Search, FileText, Download, Bell, Settings, Activity, Wallet, Coins, Building2 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { usePrivacy } from '../context/PrivacyContext';
 import { useContextMenu } from '../context/ContextMenuContext';
-import { NavTab } from './Sidebar';
+import { NavTab, TerminalWorkspace } from './Sidebar';
+import { hapticTap } from '../utils/haptics';
 
 interface TopBarProps {
+  workspace?: TerminalWorkspace;
+  onOpenMobileMenu?: () => void;
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   freeCash?: number;
@@ -47,6 +50,8 @@ const TAB_TITLES: Record<NavTab, string> = {
 };
 
 export const TopBar: React.FC<TopBarProps> = ({
+  workspace = 'investing',
+  onOpenMobileMenu,
   activeTab,
   onSelectTab,
   freeCash,
@@ -77,15 +82,40 @@ export const TopBar: React.FC<TopBarProps> = ({
       }
       className="sticky top-0 z-30 h-14 px-3 sm:px-6 flex items-center justify-between gap-2 bg-white/80 dark:bg-[#0b0c10]/80 backdrop-blur-md border-b border-slate-200/80 dark:border-[#1e222d]"
     >
-      <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white truncate min-w-0">
-        {TAB_TITLES[activeTab]}
-      </h1>
+      <div className="flex items-center space-x-2 min-w-0">
+        {onOpenMobileMenu && (
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              onOpenMobileMenu();
+            }}
+            className="md:hidden h-7 px-2 rounded-lg bg-slate-100 dark:bg-[#141824] border border-slate-200 dark:border-[#242838] inline-flex items-center space-x-1.5 text-[10px] font-mono uppercase tracking-wider shrink-0 transition active:scale-[0.96] active:opacity-80 select-none cursor-pointer"
+          >
+            {workspace === 'finances' ? (
+              <Wallet className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            ) : workspace === 'crypto' ? (
+              <Coins className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            ) : workspace === 'realestate' ? (
+              <Building2 className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+            ) : (
+              <Activity className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+            )}
+            <span className="text-slate-700 dark:text-zinc-200 font-semibold">
+              {workspace === 'realestate' ? 'Real Estate' : workspace}
+            </span>
+          </button>
+        )}
+        <h1 className="hidden md:block text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white truncate min-w-0">
+          {TAB_TITLES[activeTab]}
+        </h1>
+      </div>
 
       <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
         <button
           onClick={onOpenCommand}
           title="Command Search (Ctrl+K / ⌘K)"
-          className="h-8 px-2 sm:px-2.5 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white text-xs inline-flex items-center space-x-2 transition active:scale-[0.98] cursor-pointer"
+          className="hidden md:inline-flex h-8 px-2.5 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white text-xs items-center space-x-2 transition active:scale-[0.98] cursor-pointer"
         >
           <Search className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Search...</span>
@@ -112,7 +142,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           onClick={togglePrivacyMode}
           title={isPrivacyMode ? 'Disable Privacy Mask (Ctrl+H)' : 'Enable Privacy Mask (Ctrl+H)'}
-          className="h-8 w-8 flex items-center justify-center rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 transition active:scale-[0.98] cursor-pointer"
+          className="hidden md:flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 transition active:scale-[0.98] cursor-pointer"
         >
           {isPrivacyMode ? <EyeOff className="w-4 h-4 text-sky-400" /> : <Eye className="w-4 h-4" />}
         </button>
@@ -120,9 +150,43 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           onClick={toggleTheme}
           title="Toggle Theme"
-          className="h-8 w-8 flex items-center justify-center rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 transition active:scale-[0.98] cursor-pointer"
+          className="hidden md:flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 transition active:scale-[0.98] cursor-pointer"
         >
           {resolvedTheme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            onSelectTab('watchlist');
+          }}
+          title="Watchlist & Alerts"
+          aria-label="Notifications"
+          className={`flex md:hidden h-8 w-8 items-center justify-center rounded-lg border transition active:scale-[0.94] active:opacity-80 cursor-pointer ${
+            activeTab === 'watchlist'
+              ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
+              : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300'
+          }`}
+        >
+          <Bell className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            onSelectTab('settings');
+          }}
+          title="Settings"
+          aria-label="Settings"
+          className={`flex md:hidden h-8 w-8 items-center justify-center rounded-lg border transition active:scale-[0.94] active:opacity-80 cursor-pointer ${
+            activeTab === 'settings'
+              ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
+              : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300'
+          }`}
+        >
+          <Settings className="w-4 h-4" />
         </button>
 
         <button

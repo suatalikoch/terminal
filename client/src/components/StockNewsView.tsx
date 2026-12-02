@@ -77,7 +77,7 @@ export const StockNewsView: React.FC<StockNewsViewProps> = ({ onSelectStock }) =
             />
           </div>
 
-          <div className="flex flex-wrap gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
+          <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
             {([
               { id: 'ALL', label: `All (${counts.ALL})` },
               { id: 'BULLISH', label: `Bullish (${counts.BULLISH})` },
@@ -88,7 +88,7 @@ export const StockNewsView: React.FC<StockNewsViewProps> = ({ onSelectStock }) =
                 key={tab.id}
                 type="button"
                 onClick={() => setSentimentFilter(tab.id)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-[11px] font-mono shrink-0 whitespace-nowrap transition cursor-pointer ${
                   sentimentFilter === tab.id
                     ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
                     : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'

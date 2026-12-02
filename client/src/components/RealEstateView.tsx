@@ -449,7 +449,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
                 <span className="flex items-center space-x-1"><span className="w-2 h-2 rounded-full bg-amber-500" /><span>Commercial</span></span>
               </div>
             </div>
-            <div ref={mapContainerRef} className="w-full h-[380px] z-10" />
+            <div ref={mapContainerRef} className="w-full h-[260px] sm:h-[380px] z-10" />
           </div>
 
           <div className="lg:col-span-4 space-y-3 max-h-[430px] overflow-y-auto pr-1">
@@ -646,7 +646,37 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
             </button>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Card List */}
+          <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+            {metrics.enriched.map((p) => (
+              <div key={p.id} className="p-3 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{p.name}</div>
+                  <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                    {p.location} &bull; {p.areaSqm} m² &bull; Eq <span className="text-indigo-500 privacy-mask">{fmt(p.equity)}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="text-right font-mono">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white privacy-mask">{fmt(p.currentValue)}</div>
+                    <div className={`text-[10px] font-semibold privacy-mask ${p.netMonthly >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                      {p.netMonthly >= 0 ? '+' : ''}{fmt(p.netMonthly)}/mo
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setProperties((prev) => prev.filter((item) => item.id !== p.id))}
+                    className="p-1.5 text-slate-400 hover:text-rose-500 transition cursor-pointer"
+                    title="Delete property"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] font-mono uppercase border-b border-slate-200 dark:border-[#1e222d]">

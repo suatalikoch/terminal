@@ -15,6 +15,8 @@ import { PortfolioSummary, PerformanceSummaryData, PerformancePoint } from '../t
 import { ApiService } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
 import { useContextMenu } from '../context/ContextMenuContext';
+import { useIsMobile } from '../hooks/useIsMobile';
+import { hapticSelection, hapticTap } from '../utils/haptics';
 
 interface PerformanceChartProps {
   summary: PortfolioSummary;
@@ -27,6 +29,7 @@ type DisplayMode = 'PERCENT' | 'VALUE';
 const RANGES: TimeRange[] = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', 'MAX'];
 
 export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) => {
+  const isMobile = useIsMobile();
   const [range, setRange] = useState<TimeRange>(() => {
     const saved = localStorage.getItem('p212_chart_range') as TimeRange | null;
     return saved && RANGES.includes(saved) ? saved : 'MAX';
@@ -324,13 +327,16 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
           </h2>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end space-x-2">
-          <div className="flex flex-wrap gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
+        <div className="flex items-center justify-between sm:justify-end space-x-2 min-w-0">
+          <div className="flex items-center gap-1 overflow-x-auto max-w-full bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
             {RANGES.map((r) => (
               <button
                 key={r}
-                onClick={() => setRange(r)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition cursor-pointer ${
+                onClick={() => {
+                  hapticSelection();
+                  setRange(r);
+                }}
+                className={`px-2 sm:px-2.5 py-1 rounded-md text-[11px] font-mono transition active:scale-95 cursor-pointer shrink-0 ${
                   range === r
                     ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
                     : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
@@ -343,7 +349,10 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
 
           <div className="relative" ref={menuRef}>
             <button
-              onClick={() => setSettingsOpen((prev) => !prev)}
+              onClick={() => {
+                hapticTap();
+                setSettingsOpen((prev) => !prev);
+              }}
               title="Chart Settings"
               className={`h-8 w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${
                 settingsOpen
@@ -567,7 +576,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
       </div>
 
       {/* Chart Canvas */}
-      <div className="h-72 w-full">
+      <div className="h-52 sm:h-72 w-full touch-pan-y">
         {loading ? (
           <div className="h-full flex items-center justify-center space-x-2 text-slate-500 dark:text-zinc-400 text-xs font-mono">
             <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
@@ -580,8 +589,9 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
             <span className="text-[10px] text-slate-400 dark:text-zinc-500">Chart will populate as trades and market series load.</span>
           </div>
         ) : (
-          <div className="space-y-2">
-            <ResponsiveContainer width="100%" height={272}>
+          <div className="space-y-2 h-full">
+            <div className="h-52 sm:h-[272px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={data?.points || []}
                 margin={{ top: 10, right: 10, left: 4, bottom: 0 }}
@@ -630,6 +640,8 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
 
                 <Tooltip
                   content={<CustomTooltip />}
+                  position={isMobile ? { y: 4 } : undefined}
+                  wrapperStyle={{ pointerEvents: 'none', zIndex: 30 }}
                   cursor={{ stroke: axisColor, strokeWidth: 1, strokeDasharray: '3 3' }}
                 />
 
@@ -712,6 +724,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
                 )}
               </ComposedChart>
             </ResponsiveContainer>
+            </div>
 
             {/* Chart Legend */}
             <div className="flex items-center flex-wrap gap-x-4 gap-y-1 px-1 text-[10px] font-mono text-slate-500 dark:text-zinc-400">

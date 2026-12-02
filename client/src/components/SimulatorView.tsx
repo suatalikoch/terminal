@@ -3,6 +3,7 @@ import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianG
 import { TrendingUp, Settings, BarChart2, Table as TableIcon, User, Target } from 'lucide-react';
 import { PortfolioSummary } from '../types';
 import { useTheme } from '../context/ThemeContext';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 interface SimulatorViewProps {
   summary: PortfolioSummary;
@@ -83,6 +84,7 @@ const DraftNumberInput: React.FC<{
 };
 
 export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
+  const isMobile = useIsMobile();
   const [saved] = useState<FireSavedSettings>(() => loadFireSettings());
   const [currentAge, setCurrentAge] = useState<number>(() => {
     const age = saved.currentAge ?? Number(localStorage.getItem('p212_fire_age'));
@@ -627,13 +629,15 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
 
           {viewMode === 'CHART' ? (
             <div className="space-y-2">
-              <div className="h-72">
+              <div className="h-52 sm:h-72 touch-pan-y">
                 <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={projection} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                   {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
                   <XAxis dataKey="ageLabel" tick={{ fontSize: 10, fill: '#94a3b8' }} />
                   <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
                   <Tooltip
+                    position={isMobile ? { y: 4 } : undefined}
+                    wrapperStyle={{ pointerEvents: 'none', zIndex: 30 }}
                     cursor={{ stroke: isDark ? '#334155' : '#cbd5e1', strokeWidth: 1, strokeDasharray: '3 3' }}
                     content={({ active, payload }) => {
                       if (!active || !payload || !payload.length) return null;
@@ -712,7 +716,31 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
             </div>
           ) : (
             <div className="h-72 overflow-auto rounded-lg border border-slate-200 dark:border-[#1e222d]">
-              <table className="w-full text-left border-collapse text-xs font-mono">
+              {/* Mobile Card List */}
+              <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26] font-mono">
+                {projection.map((pt) => (
+                  <div key={pt.year} className="p-3 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        Age {pt.age} <span className="text-slate-400 font-normal">({pt.year})</span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-zinc-400 truncate mt-0.5 privacy-mask">
+                        Contrib: {fmt(pt.principal)} &bull; Growth: +{fmt(pt.growth)}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-bold text-emerald-600 dark:text-emerald-400 privacy-mask">
+                        {fmt(pt.totalValue)}
+                      </div>
+                      <div className="text-[10px] text-slate-400 privacy-mask">
+                        Eq {fmt(pt.equitiesVal)}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <table className="hidden sm:table w-full text-left border-collapse text-xs font-mono">
                 <thead className="sticky top-0 bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
                   <tr>
                     <th className="py-2 px-3">Year</th>

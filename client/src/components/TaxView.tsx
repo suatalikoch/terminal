@@ -5,6 +5,7 @@ import { ApiService } from '../services/api';
 import { DividendRecord, OrderRecord } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { TablePagination } from './TablePagination';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 interface TaxViewProps {
   currency: string;
@@ -40,6 +41,7 @@ function loadTaxRates(): { capGainsRate: number; divTaxRate: number } {
 }
 
 export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => {
+  const isMobile = useIsMobile();
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [dividends, setDividends] = useState<DividendRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -200,11 +202,11 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
     <div className="space-y-4">
       {/* Controls & Tax Rate Config */}
       <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar items-center gap-1.5">
           <button
             type="button"
             onClick={() => setSelectedYear('ALL')}
-            className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition cursor-pointer ${
+            className={`px-2.5 py-1 rounded-md text-[11px] font-mono shrink-0 whitespace-nowrap transition cursor-pointer ${
               selectedYear === 'ALL'
                 ? 'bg-sky-500 text-white font-semibold'
                 : 'bg-slate-100 dark:bg-[#141720] text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
@@ -217,7 +219,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
               key={yr}
               type="button"
               onClick={() => setSelectedYear(String(yr))}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-[11px] font-mono shrink-0 whitespace-nowrap transition cursor-pointer ${
                 selectedYear === String(yr)
                   ? 'bg-sky-500 text-white font-semibold'
                   : 'bg-slate-100 dark:bg-[#141720] text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
@@ -257,28 +259,28 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">Realized Gains (FIFO)</div>
-          <div className={`text-lg sm:text-xl font-bold font-mono mt-1 privacy-mask ${totalRealizedGain >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Realized Gains (FIFO)</div>
+          <div className={`text-base sm:text-xl font-bold font-mono mt-1 truncate privacy-mask ${totalRealizedGain >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
             {totalRealizedGain >= 0 ? '+' : ''}{fmt(totalRealizedGain)}
           </div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">Taxable Dividends</div>
-          <div className="text-lg sm:text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 privacy-mask">
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Taxable Dividends</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 truncate privacy-mask">
             +{fmt(totalDividends)}
           </div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">Est. Tax Liability</div>
-          <div className="text-lg sm:text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 privacy-mask">
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Est. Tax Liability</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 truncate privacy-mask">
             {fmt(estTax)}
           </div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">Net After-Tax Income</div>
-          <div className="text-lg sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 privacy-mask">
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Net After-Tax Income</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 truncate privacy-mask">
             {fmt(netAfterTax)}
           </div>
         </div>
@@ -293,13 +295,15 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
               Annual Realized Gains &amp; Dividends
             </h2>
           </div>
-          <div className="h-56">
+          <div className="h-44 sm:h-56 touch-pan-y">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={annualChart} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
                 <XAxis dataKey="year" tick={{ fontSize: 10, fill: '#94a3b8' }} />
                 <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v}`} />
                 <Tooltip
+                  position={isMobile ? { y: 4 } : undefined}
+                  wrapperStyle={{ pointerEvents: 'none', zIndex: 30 }}
                   cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.04)' }}
                   formatter={(value: any) => fmt(Number(value) || 0)}
                   contentStyle={{
@@ -326,7 +330,39 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
             Realized Disposals (FIFO)
           </h2>
         </div>
-        <div className="overflow-x-auto">
+        {/* Mobile Card List */}
+        <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+          {paginated.length > 0 ? (
+            paginated.map((e) => (
+              <div
+                key={e.id}
+                onClick={() => onSelectStock(e.ticker)}
+                className="p-3 flex items-center justify-between gap-2.5 active:bg-slate-50 dark:active:bg-[#141720] cursor-pointer transition"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{e.name}</div>
+                  <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                    {e.ticker} &bull; {new Date(e.date).toLocaleDateString()} &bull; <span className="privacy-mask">{e.qty.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span> sh
+                  </div>
+                </div>
+                <div className="text-right font-mono shrink-0">
+                  <div className={`text-xs font-semibold privacy-mask ${e.gain >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                    {e.gain >= 0 ? '+' : ''}{fmt(e.gain)}
+                  </div>
+                  <div className="text-[10px] text-slate-400 privacy-mask">
+                    {fmt(e.proceeds)} / {fmt(e.costBasis)}
+                  </div>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="py-8 px-4 text-center text-xs font-mono text-slate-400">
+              No realized sell disposals found for the selected period.
+            </div>
+          )}
+        </div>
+
+        <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">

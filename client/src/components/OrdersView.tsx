@@ -16,6 +16,7 @@ import {
 import { OrderRecord } from '../types';
 import { ApiService } from '../services/api';
 import { HoldingLogo } from './HoldingLogo';
+import { hapticSelection, hapticTap } from '../utils/haptics';
 import { TablePagination } from './TablePagination';
 import { useContextMenu } from '../context/ContextMenuContext';
 
@@ -161,12 +162,15 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
             />
           </div>
 
-          <div className="flex flex-wrap gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
+          <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
             {(['ALL', 'BUY', 'SELL', 'PENDING', 'CANCELLED'] as const).map((s) => (
               <button
                 key={s}
-                onClick={() => setOrderFilter(s)}
-                className={`px-2.5 py-1 rounded-md text-[11px] transition cursor-pointer ${
+                onClick={() => {
+                  hapticSelection();
+                  setOrderFilter(s);
+                }}
+                className={`px-2.5 py-1 rounded-md text-[11px] shrink-0 whitespace-nowrap transition active:scale-95 cursor-pointer ${
                   orderFilter === s
                     ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
                     : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
@@ -179,7 +183,56 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* Mobile Card List */}
+      <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+        {paginated.map((o) => {
+          const isSell = o.side === 'SELL';
+          const statusUpper = String(o.status || 'FILLED').toUpperCase();
+          const isFilled = statusUpper === 'FILLED';
+          const isCancelled = statusUpper.includes('CANCEL') || statusUpper.includes('REJECT');
+
+          return (
+            <div
+              key={o.id}
+              onClick={() => onSelectStock?.(o.ticker)}
+              className="p-3 flex items-center justify-between gap-2.5 active:bg-slate-50 dark:active:bg-[#141720] transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <HoldingLogo ticker={o.ticker} logoUrl={o.logoUrl} name={o.name} />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">{o.name}</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-semibold shrink-0 border ${
+                        isSell
+                          ? 'text-rose-600 bg-rose-50 border-rose-200 dark:text-rose-400 dark:bg-rose-950/80 dark:border-rose-800/80'
+                          : 'text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/80 dark:border-emerald-800/80'
+                      }`}
+                    >
+                      {o.side || 'BUY'}
+                    </span>
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                    {new Date(o.dateExecuted || o.dateCreated).toLocaleDateString()} &bull; <span className="privacy-mask">{o.filledQuantity}</span> @ {fmt(o.price)}
+                  </div>
+                </div>
+              </div>
+              <div className="text-right font-mono shrink-0">
+                <div className="text-xs font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(o.filledValue)}</div>
+                <div
+                  className={`text-[9px] font-semibold mt-0.5 ${
+                    isFilled ? 'text-emerald-600 dark:text-emerald-400' : isCancelled ? 'text-rose-500' : 'text-amber-500'
+                  }`}
+                >
+                  {statusUpper}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="hidden sm:block overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] font-mono uppercase tracking-wider border-b border-slate-200 dark:border-[#1e222d]">

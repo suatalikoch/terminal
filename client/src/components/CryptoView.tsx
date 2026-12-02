@@ -246,51 +246,51 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
     return (
       <div className="space-y-4">
         {/* KPI Row */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
-              <span>Crypto Portfolio</span>
-              <Coins className="w-3.5 h-3.5 text-amber-500" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+          <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+            <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+              <span className="truncate">Crypto Portfolio</span>
+              <Coins className="w-3.5 h-3.5 text-amber-500 shrink-0" />
             </div>
-            <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1.5 privacy-mask">
+            <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 sm:mt-1.5 truncate privacy-mask">
               {fmt(enriched.totalValue)}
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5">{enriched.rows.length} positions</div>
+            <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">{enriched.rows.length} positions</div>
           </div>
 
-          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
-              <span>Unrealized P&amp;L</span>
-              {isGain ? <TrendingUp className="w-3.5 h-3.5 text-emerald-500" /> : <TrendingDown className="w-3.5 h-3.5 text-rose-500" />}
+          <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+            <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+              <span className="truncate">Unrealized P&amp;L</span>
+              {isGain ? <TrendingUp className="w-3.5 h-3.5 text-emerald-500 shrink-0" /> : <TrendingDown className="w-3.5 h-3.5 text-rose-500 shrink-0" />}
             </div>
-            <div className={`text-xl font-bold font-mono mt-1.5 privacy-mask ${isGain ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+            <div className={`text-base sm:text-xl font-bold font-mono mt-1 sm:mt-1.5 truncate privacy-mask ${isGain ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
               {isGain ? '+' : ''}{fmt(enriched.totalPpl)}
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+            <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">
               {isGain ? '+' : ''}{enriched.totalReturnPct.toFixed(2)}% on cost
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
-              <span>24h Market Move</span>
-              <Activity className="w-3.5 h-3.5 text-amber-500" />
+          <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+            <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+              <span className="truncate">24h Market Move</span>
+              <Activity className="w-3.5 h-3.5 text-amber-500 shrink-0" />
             </div>
-            <div className={`text-xl font-bold font-mono mt-1.5 ${is24hPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+            <div className={`text-base sm:text-xl font-bold font-mono mt-1 sm:mt-1.5 truncate ${is24hPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
               {is24hPos ? '+' : ''}{enriched.change24hPct.toFixed(2)}%
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5">Weighted 24h change</div>
+            <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">Weighted 24h change</div>
           </div>
 
-          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
-              <span>Crypto Fear &amp; Greed</span>
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+          <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+            <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+              <span className="truncate">Crypto Fear &amp; Greed</span>
+              <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
             </div>
-            <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1.5">
+            <div className="text-base sm:text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 sm:mt-1.5 truncate">
               {fearGreed ? fearGreed.score : '—'}
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+            <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">
               {fearGreed ? fearGreed.rating : 'Sentiment'}
             </div>
           </div>
@@ -441,7 +441,43 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
             </button>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Card List */}
+          <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+            {enriched.rows.map((r) => (
+              <div key={r.id} className="p-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: r.color }} />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-xs font-semibold text-slate-900 dark:text-white">{r.symbol}</span>
+                      <span className="text-[10px] text-slate-400 truncate">{r.name}</span>
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                      {r.wallet} &bull; {r.quantity} @ {fmt(r.livePrice)}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="text-right font-mono">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white privacy-mask">{fmt(r.value)}</div>
+                    <div className={`text-[10px] font-semibold privacy-mask ${r.ppl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                      {r.ppl >= 0 ? '+' : ''}{fmt(r.ppl)} ({r.returnPct >= 0 ? '+' : ''}{r.returnPct.toFixed(1)}%)
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setHoldings((prev) => prev.filter((item) => item.id !== r.id))}
+                    className="p-1.5 text-slate-400 hover:text-rose-500 transition cursor-pointer"
+                    title="Delete holding"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] font-mono uppercase border-b border-slate-200 dark:border-[#1e222d]">
@@ -496,18 +532,18 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
   // ─── STAKING & YIELD TAB ───────────────────────────────────────────────────
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Projected Annual Yield</div>
-          <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1.5 privacy-mask">{fmt(enriched.totalAnnualYield)}</div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Projected Annual Yield</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 sm:mt-1.5 truncate privacy-mask">{fmt(enriched.totalAnnualYield)}</div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Monthly Passive Rewards</div>
-          <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1.5 privacy-mask">{fmt(enriched.totalAnnualYield / 12)}</div>
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Monthly Passive Rewards</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 sm:mt-1.5 truncate privacy-mask">{fmt(enriched.totalAnnualYield / 12)}</div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Weighted Portfolio APY</div>
-          <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1.5">{enriched.weightedApy.toFixed(2)}%</div>
+        <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Weighted Portfolio APY</div>
+          <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 sm:mt-1.5 truncate">{enriched.weightedApy.toFixed(2)}%</div>
         </div>
       </div>
 

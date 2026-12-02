@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, Suspense, lazy } from 'react';
+import React, { useEffect, useState, useCallback, useRef, Suspense, lazy } from 'react';
 import { RefreshCw, AlertCircle, Lock, Search, Eye, Sun, FileText, Download } from 'lucide-react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { PrivacyProvider, usePrivacy } from './context/PrivacyContext';
@@ -58,6 +58,7 @@ function TerminalApp() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [commandOpen, setCommandOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [websitePage, setWebsitePage] = useState<WebsitePage | null>(() => {
     const saved = localStorage.getItem('terminal_website_page');
     if (saved === 'app') return null;
@@ -69,6 +70,9 @@ function TerminalApp() {
   const [exited, setExited] = useState(false);
   const [selectedStockStack, setSelectedStockStack] = useState<Array<{ ticker: string; fromLabel: string; pieName?: string }>>([]);
   const [selectedPieId, setSelectedPieId] = useState<string | number | null>(null);
+  const historyInitRef = useRef(false);
+  const isPoppingRef = useRef(false);
+  const lastNavKeyRef = useRef('');
   const { toggleTheme, resolvedTheme } = useTheme();
   const { togglePrivacyMode, isPrivacyMode } = usePrivacy();
   const { openContextMenu } = useContextMenu();
@@ -131,6 +135,57 @@ function TerminalApp() {
   useEffect(() => {
     localStorage.setItem('p212_workspace', workspace);
   }, [workspace]);
+
+  // Sync in-app navigation with browser history so mobile swipe-back navigates inside the app
+  useEffect(() => {
+    if (websitePage !== null || exited) return;
+
+    const snapshot = {
+      __terminalNav: true as const,
+      workspace,
+      activeTab,
+      selectedStockStack,
+      selectedPieId,
+      mobileMenuOpen,
+      commandOpen
+    };
+    const key = JSON.stringify(snapshot);
+
+    if (!historyInitRef.current) {
+      historyInitRef.current = true;
+      lastNavKeyRef.current = key;
+      window.history.replaceState(snapshot, '');
+      return;
+    }
+
+    if (isPoppingRef.current) {
+      isPoppingRef.current = false;
+      lastNavKeyRef.current = key;
+      return;
+    }
+
+    if (key !== lastNavKeyRef.current) {
+      lastNavKeyRef.current = key;
+      window.history.pushState(snapshot, '');
+    }
+  }, [websitePage, exited, workspace, activeTab, selectedStockStack, selectedPieId, mobileMenuOpen, commandOpen]);
+
+  useEffect(() => {
+    const onPopState = (e: PopStateEvent) => {
+      const state = e.state;
+      if (!state || !state.__terminalNav) return;
+      isPoppingRef.current = true;
+      setWorkspace(state.workspace ?? 'investing');
+      setActiveTab(state.activeTab ?? 'overview');
+      setSelectedStockStack(Array.isArray(state.selectedStockStack) ? state.selectedStockStack : []);
+      setSelectedPieId(state.selectedPieId ?? null);
+      setMobileMenuOpen(Boolean(state.mobileMenuOpen));
+      setCommandOpen(Boolean(state.commandOpen));
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const handleFinancesChanged = useCallback(() => {
     setFinanceTick((t) => t + 1);
@@ -233,7 +288,7 @@ function TerminalApp() {
           { id: 'export', label: 'Export Portfolio CSV', icon: <Download className="w-3.5 h-3.5" />, disabled: !summary, onClick: () => summary && exportPositionsCsv(summary.positions, summary.currency) }
         ])
       }
-      className="min-h-screen flex bg-[#f8fafc] dark:bg-[#08090c] text-slate-900 dark:text-zinc-100"
+      className="min-h-screen flex overflow-x-hidden bg-[#f8fafc] dark:bg-[#08090c] text-slate-900 dark:text-zinc-100"
     >
       <Sidebar
         workspace={workspace}
@@ -247,6 +302,8 @@ function TerminalApp() {
 
       <div className="flex-1 flex flex-col min-w-0">
         <TopBar
+          workspace={workspace}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
           activeTab={activeTab}
           onSelectTab={handleSelectTab}
           freeCash={summary?.freeCash}
@@ -258,7 +315,7 @@ function TerminalApp() {
           onExportCsv={() => summary && exportPositionsCsv(summary.positions, summary.currency)}
         />
 
-        <main className="flex-1 p-3 sm:p-6 pb-20 md:pb-6 w-full space-y-4 sm:space-y-5">
+        <main className="flex-1 p-3 sm:p-6 pb-24 md:pb-6 w-full space-y-4 sm:space-y-5">
           {error && (
             <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 text-xs flex items-center space-x-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -347,6 +404,7 @@ function TerminalApp() {
                       pies={summary.pies}
                       currency={summary.currency}
                       initialPieId={selectedPieId}
+                      onSelectPie={setSelectedPieId}
                       onSelectStock={(ticker, pieName) =>
                         setSelectedStockStack([{ ticker, fromLabel: 'AutoInvest Pies', pieName }])
                       }
@@ -436,7 +494,16 @@ function TerminalApp() {
         onExportCsv={() => summary && exportPositionsCsv(summary.positions, summary.currency)}
       />
 
-      <MobileBottomNav activeTab={activeTab} onSelectTab={handleSelectTab} />
+      <MobileBottomNav
+        workspace={workspace}
+        onSwitchWorkspace={handleSwitchWorkspace}
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        drawerOpen={mobileMenuOpen}
+        onSetDrawerOpen={setMobileMenuOpen}
+        onExit={() => setExited(true)}
+        onGoHome={() => setWebsitePage('home')}
+      />
     </div>
   );
 }

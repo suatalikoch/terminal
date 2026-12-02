@@ -6,6 +6,7 @@ import { ApiService } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
 import { HoldingLogo } from './HoldingLogo';
 import { TablePagination } from './TablePagination';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -15,6 +16,7 @@ interface AnalyticsViewProps {
 }
 
 export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectStock }) => {
+  const isMobile = useIsMobile();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [perfPoints, setPerfPoints] = useState<PerformancePoint[]>([]);
@@ -179,57 +181,57 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
   return (
     <div className="space-y-4">
       {/* Top Risk & Performance Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-            <span>Diversification Score</span>
-            <ShieldAlert className="w-3.5 h-3.5 text-sky-500" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+            <span className="truncate">Diversification Score</span>
+            <ShieldAlert className="w-3.5 h-3.5 text-sky-500 shrink-0" />
           </div>
-          <div className="text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1">
+          <div className="text-base sm:text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 truncate">
             {metrics.divScore} / 100
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+          <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">
             {summary.positions.length} active holdings
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-            <span>Top 5 Concentration</span>
-            <Layers className="w-3.5 h-3.5 text-amber-500" />
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+            <span className="truncate">Top 5 Concentration</span>
+            <Layers className="w-3.5 h-3.5 text-amber-500 shrink-0" />
           </div>
-          <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1">
+          <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 truncate">
             {summary.topHoldingsConcentration.top5.toFixed(1)}%
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+          <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">
             Top 3: {summary.topHoldingsConcentration.top3.toFixed(1)}% &bull; Top 10: {summary.topHoldingsConcentration.top10.toFixed(1)}%
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-            <span>Position Win Rate</span>
-            <Award className="w-3.5 h-3.5 text-emerald-500" />
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+            <span className="truncate">Position Win Rate</span>
+            <Award className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
           </div>
-          <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
+          <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 truncate">
             {metrics.winRate}%
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+          <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">
             {metrics.winnersCount} winners / {metrics.losersCount} losers
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-            <span>Avg Winner vs Loser</span>
-            <TrendingUp className="w-3.5 h-3.5 text-indigo-500" />
+        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
+          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+            <span className="truncate">Avg Winner vs Loser</span>
+            <TrendingUp className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
           </div>
-          <div className="text-base sm:text-lg font-bold font-mono mt-1 flex items-center space-x-2">
+          <div className="text-sm sm:text-lg font-bold font-mono mt-1 flex items-center space-x-1.5 sm:space-x-2 truncate">
             <span className="text-emerald-600 dark:text-emerald-400">+{metrics.avgWinnerPct}%</span>
             <span className="text-slate-400 text-xs">/</span>
             <span className="text-rose-500">{metrics.avgLoserPct}%</span>
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+          <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">
             Total Return: {summary.totalReturnPercent >= 0 ? '+' : ''}{summary.totalReturnPercent}%
           </div>
         </div>
@@ -295,7 +297,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
               )}
             </div>
           </div>
-          <div className="h-64">
+          <div className="h-48 sm:h-64 touch-pan-y">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={metrics.pnlContributors} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
@@ -307,6 +309,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                   }
                 />
                 <Tooltip
+                  position={isMobile ? { y: 4 } : undefined}
+                  wrapperStyle={{ pointerEvents: 'none', zIndex: 30 }}
                   cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.04)' }}
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
@@ -419,7 +423,34 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
             Holdings Concentration &amp; Return
           </h2>
         </div>
-        <div className="overflow-x-auto">
+        {/* Mobile Card List */}
+        <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+          {paginated.map((p) => (
+            <div
+              key={p.ticker}
+              onClick={() => onSelectStock(p.ticker)}
+              className="p-3 flex items-center justify-between gap-2.5 active:bg-slate-50 dark:active:bg-[#141720] cursor-pointer transition"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <HoldingLogo ticker={p.ticker} name={p.name} logoUrl={p.logoUrl} />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{p.name}</div>
+                  <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate">
+                    {p.ticker} &bull; {p.sector || 'Other'} &bull; <span className="text-sky-600 dark:text-sky-400 font-semibold">{p.weight}%</span>
+                  </div>
+                </div>
+              </div>
+              <div className="text-right font-mono shrink-0">
+                <div className="text-xs font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(p.value)}</div>
+                <div className={`text-[10px] font-semibold privacy-mask ${p.ppl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                  {p.ppl >= 0 ? '+' : ''}{fmt(p.ppl)} ({p.returnPercent >= 0 ? '+' : ''}{p.returnPercent}%)
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">

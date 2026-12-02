@@ -140,7 +140,86 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelect
 
       {/* Watchlist Table */}
       <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-        <div className="overflow-x-auto">
+        {/* Mobile Card List */}
+        <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+          {items.length > 0 ? (
+            items.map((item) => {
+              const q = quotes[item.ticker];
+              const sym = currSymbol(q?.quoteCurrency);
+              const hit = typeof q?.price === 'number' && typeof item.targetPrice === 'number' && q.price <= item.targetPrice;
+              const distPct =
+                typeof q?.price === 'number' && typeof item.targetPrice === 'number' && q.price > 0
+                  ? Number((((item.targetPrice - q.price) / q.price) * 100).toFixed(1))
+                  : null;
+
+              return (
+                <div
+                  key={item.ticker}
+                  onClick={() => onSelectStock(item.ticker)}
+                  className="p-3 flex items-center justify-between gap-2 active:bg-slate-50 dark:active:bg-[#141720] cursor-pointer transition"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <HoldingLogo ticker={item.ticker} name={q?.name || item.ticker} />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-semibold font-mono text-slate-900 dark:text-white">{item.ticker}</span>
+                        {hit && (
+                          <span className="px-1.5 py-0.2 rounded-full text-[9px] font-mono font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                            HIT
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10px] text-slate-400 truncate">
+                        {q?.name || (q?.loading ? 'Loading...' : item.ticker)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="text-right font-mono">
+                      <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                        {q?.loading
+                          ? '...'
+                          : typeof q?.price === 'number'
+                            ? `${sym}${q.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                            : 'N/A'}
+                      </div>
+                      <div className="text-[10px] flex items-center justify-end gap-1.5">
+                        {typeof q?.changePct === 'number' && (
+                          <span className={q.changePct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}>
+                            {q.changePct >= 0 ? '+' : ''}{q.changePct}%
+                          </span>
+                        )}
+                        {typeof item.targetPrice === 'number' && (
+                          <span className="text-slate-400">
+                            {distPct !== null ? `(${distPct > 0 ? `+${distPct}%` : `${distPct}%`})` : `T:${sym}${item.targetPrice}`}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemove(item.ticker);
+                      }}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition cursor-pointer"
+                      title="Remove from watchlist"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="py-8 px-4 text-center text-xs font-mono text-slate-400">
+              Your watchlist is empty. Add a ticker above to track live prices.
+            </div>
+          )}
+        </div>
+
+        <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">

@@ -4,6 +4,7 @@ import { EnrichedPosition } from '../types';
 import { HoldingLogo } from './HoldingLogo';
 import { TablePagination } from './TablePagination';
 import { useContextMenu } from '../context/ContextMenuContext';
+import { hapticTap } from '../utils/haptics';
 
 interface PositionsTableProps {
   positions: EnrichedPosition[];
@@ -143,7 +144,43 @@ export const PositionsTable: React.FC<PositionsTableProps> = ({ positions, curre
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* Mobile Card List */}
+      <div className="md:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+        {paginated.map((pos) => {
+          const gain = pos.ppl >= 0;
+          return (
+            <div
+              key={pos.ticker}
+              onClick={() => {
+                hapticTap();
+                onSelectStock?.(pos.ticker);
+              }}
+              className="p-3.5 flex items-center justify-between gap-3 transition active:scale-[0.99] active:bg-slate-100/80 dark:active:bg-[#141720] cursor-pointer"
+            >
+              <div className="flex items-center space-x-2.5 min-w-0">
+                <HoldingLogo ticker={pos.ticker} logoUrl={pos.logoUrl} name={pos.name} />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{pos.name}</div>
+                  <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 flex items-center space-x-1.5 mt-0.5">
+                    <span>{pos.ticker}</span>
+                    <span>&bull;</span>
+                    <span>{pos.weight}%</span>
+                  </div>
+                </div>
+              </div>
+              <div className="text-right font-mono shrink-0">
+                <div className="text-xs font-bold text-slate-900 dark:text-white privacy-mask">{fmt(pos.value)}</div>
+                <div className={`text-[11px] font-semibold privacy-mask ${gain ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                  {gain ? '+' : ''}{fmt(pos.ppl)} ({gain ? '+' : ''}{pos.returnPercent}%)
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] font-mono uppercase tracking-wider border-b border-slate-200 dark:border-[#1e222d]">
