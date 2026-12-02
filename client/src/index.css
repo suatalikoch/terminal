@@ -94,8 +94,16 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   animation: marquee 120s linear infinite;
 }
 
-.group:hover .animate-marquee {
-  animation-play-state: paused;
+@media (max-width: 639px) {
+  .animate-marquee {
+    animation-duration: 190s;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .animate-marquee {
+    animation-play-state: paused;
+  }
 }
 
 .no-scrollbar {
