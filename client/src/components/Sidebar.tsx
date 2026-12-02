@@ -187,14 +187,173 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   onGoHome
 }) => {
   const primaryTabs = MOBILE_WORKSPACE_TABS[workspace];
+  const navRef = useRef<HTMLElement | null>(null);
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [pillRect, setPillRect] = useState<{ left: number; width: number } | null>(null);
+  const [dragState, setDragState] = useState<{ leftPx: number; pillWidth: number; hoverIdx: number } | null>(null);
+  const [tapAnimating, setTapAnimating] = useState(false);
+  const prevSlotIdxRef = useRef<number>(drawerOpen ? 4 : primaryTabs.findIndex((t) => t.id === activeTab));
+  const tapTimerRef = useRef<number | null>(null);
+  const dragMetaRef = useRef<{
+    startX: number;
+    moved: boolean;
+    rectLeft: number;
+    rectWidth: number;
+    lastIdx: number;
+    holdTimer: number | null;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+
   const activePillBg =
     workspace === 'finances'
-      ? 'bg-emerald-500/12 dark:bg-emerald-400/15 text-emerald-600 dark:text-emerald-400'
+      ? 'bg-emerald-500/12 dark:bg-emerald-400/15'
       : workspace === 'crypto'
-        ? 'bg-amber-500/12 dark:bg-amber-400/15 text-amber-600 dark:text-amber-400'
+        ? 'bg-amber-500/12 dark:bg-amber-400/15'
         : workspace === 'realestate'
-          ? 'bg-indigo-500/12 dark:bg-indigo-400/15 text-indigo-600 dark:text-indigo-400'
-          : 'bg-sky-500/12 dark:bg-sky-400/15 text-sky-600 dark:text-sky-400';
+          ? 'bg-indigo-500/12 dark:bg-indigo-400/15'
+          : 'bg-sky-500/12 dark:bg-sky-400/15';
+
+  const activeTextCls =
+    workspace === 'finances'
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : workspace === 'crypto'
+        ? 'text-amber-600 dark:text-amber-400'
+        : workspace === 'realestate'
+          ? 'text-indigo-600 dark:text-indigo-400'
+          : 'text-sky-600 dark:text-sky-400';
+
+  const activeSlotIdx = drawerOpen ? 4 : primaryTabs.findIndex((t) => t.id === activeTab);
+  const highlightedIdx = dragState ? dragState.hoverIdx : activeSlotIdx;
+
+  useEffect(() => {
+    const measure = () => {
+      const btn = activeSlotIdx >= 0 ? buttonRefs.current[activeSlotIdx] : null;
+      if (btn) {
+        setPillRect({ left: btn.offsetLeft, width: btn.offsetWidth });
+      } else {
+        setPillRect(null);
+      }
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [activeSlotIdx, workspace]);
+
+  useEffect(() => {
+    const prev = prevSlotIdxRef.current;
+    prevSlotIdxRef.current = activeSlotIdx;
+    if (prev === activeSlotIdx || activeSlotIdx < 0 || dragState) return;
+
+    if (tapTimerRef.current) window.clearTimeout(tapTimerRef.current);
+    setTapAnimating(true);
+    tapTimerRef.current = window.setTimeout(() => {
+      setTapAnimating(false);
+      tapTimerRef.current = null;
+    }, 190);
+
+    return () => {
+      if (tapTimerRef.current) {
+        window.clearTimeout(tapTimerRef.current);
+        tapTimerRef.current = null;
+      }
+    };
+  }, [activeSlotIdx]);
+
+  const computeDragPos = (clientX: number, rectLeft: number, rectWidth: number) => {
+    const slotCount = 5;
+    const pillWidth = buttonRefs.current[0]?.offsetWidth || Math.max(44, (rectWidth - 20) / slotCount);
+    const relX = Math.min(rectWidth - 6, Math.max(6, clientX - rectLeft));
+    const hoverIdx = Math.min(slotCount - 1, Math.max(0, Math.floor((relX / rectWidth) * slotCount)));
+    const leftPx = Math.min(rectWidth - pillWidth - 6, Math.max(6, relX - pillWidth / 2));
+    return { leftPx, pillWidth, hoverIdx };
+  };
+
+  const clearHoldTimer = () => {
+    if (dragMetaRef.current?.holdTimer) {
+      window.clearTimeout(dragMetaRef.current.holdTimer);
+      dragMetaRef.current.holdTimer = null;
+    }
+  };
+
+  const handleNavPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    const el = navRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const initial = computeDragPos(e.clientX, rect.left, rect.width);
+    const clientX = e.clientX;
+    const holdTimer = window.setTimeout(() => {
+      if (!dragMetaRef.current) return;
+      dragMetaRef.current.moved = true;
+      suppressClickRef.current = true;
+      hapticTap();
+      setDragState(computeDragPos(clientX, rect.left, rect.width));
+    }, 150);
+
+    dragMetaRef.current = {
+      startX: e.clientX,
+      moved: false,
+      rectLeft: rect.left,
+      rectWidth: rect.width,
+      lastIdx: initial.hoverIdx,
+      holdTimer
+    };
+  };
+
+  const handleNavPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const meta = dragMetaRef.current;
+    if (!meta) return;
+    const dist = Math.abs(e.clientX - meta.startX);
+    if (!meta.moved && dist < 6) return;
+
+    if (!meta.moved) {
+      clearHoldTimer();
+      meta.moved = true;
+      suppressClickRef.current = true;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    }
+
+    const pos = computeDragPos(e.clientX, meta.rectLeft, meta.rectWidth);
+    if (pos.hoverIdx !== meta.lastIdx) {
+      meta.lastIdx = pos.hoverIdx;
+      hapticSelection();
+    }
+    setDragState(pos);
+  };
+
+  const finishDrag = (commit: boolean) => {
+    clearHoldTimer();
+    const meta = dragMetaRef.current;
+    const currentDrag = dragState;
+    dragMetaRef.current = null;
+    setDragState(null);
+
+    if (commit && meta?.moved) {
+      const targetIdx = currentDrag ? currentDrag.hoverIdx : meta.lastIdx;
+      if (targetIdx === 4) {
+        hapticTap();
+        onSetDrawerOpen(!drawerOpen);
+      } else if (primaryTabs[targetIdx]) {
+        const targetId = primaryTabs[targetIdx].id;
+        onSetDrawerOpen(false);
+        if (targetId === activeTab) {
+          hapticTap();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          hapticSelection();
+          onSelectTab(targetId);
+        }
+      }
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 60);
+    } else {
+      suppressClickRef.current = false;
+    }
+  };
 
   const allWorkspaceTabs: NavTab[] =
     workspace === 'finances'
@@ -207,28 +366,36 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
   return (
     <>
-      {/* Slide-up Mobile Workspace & All Tabs Drawer */}
+      {/* Pure-SVG Optical Refraction Filter (no feImage/feBlend so Chromium GPU backdrop-filter applies it cleanly) */}
+      <svg aria-hidden="true" className="fixed w-0 h-0 pointer-events-none overflow-hidden">
+        <defs>
+          <filter id="liquid-glass-refract" x="-15%" y="-15%" width="130%" height="130%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.012 0.028"
+              numOctaves="1"
+              seed="7"
+              result="wave"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="wave"
+              scale="24"
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+          </filter>
+        </defs>
+      </svg>
+      {/* Full-Page Mobile Workspaces & All Tabs View */}
       {drawerOpen && (
-        <div className="md:hidden fixed inset-0 z-50 flex flex-col justify-end">
-          <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
-            onClick={() => onSetDrawerOpen(false)}
-          />
-          <div className="relative z-10 max-h-[82vh] overflow-y-auto rounded-t-2xl bg-white dark:bg-[#0e1015] border-t border-slate-200 dark:border-[#1e222d] p-4 pb-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                Workspaces &amp; Navigation
-              </span>
-              <button
-                type="button"
-                onClick={() => onSetDrawerOpen(false)}
-                className="p-1.5 rounded-lg bg-slate-100 dark:bg-[#161a24] text-slate-600 dark:text-zinc-300 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+        <div className="md:hidden fixed inset-x-0 top-14 ios-sticky-subbar bottom-0 z-30 overflow-y-auto bg-[#f8fafc] dark:bg-[#08090c] p-3 pb-[calc(6rem+env(safe-area-inset-bottom))] space-y-4 animate-sheet-up">
+          <div className="p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-3">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+              Workspaces
             </div>
 
-            {/* 4 Workspace Switcher Pills */}
+            {/* 4 Workspace Switcher Cards */}
             <div className="grid grid-cols-2 gap-2">
               {([
                 { id: 'investing', label: 'Investing', sub: 'Stocks & ETFs', icon: Activity, activeCls: 'bg-sky-50 border-sky-300 text-sky-700 dark:bg-[#161c2c] dark:border-sky-700/60 dark:text-sky-400', badgeCls: 'bg-sky-500' },
@@ -264,50 +431,53 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 );
               })}
             </div>
+          </div>
 
-            {/* All Tabs in Current Workspace */}
-            <div className="space-y-2 pt-2 border-t border-slate-200/80 dark:border-[#1e222d]">
-              <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                All {workspace === 'realestate' ? 'Real Estate' : workspace} Tabs
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {allWorkspaceTabs.map((tabId) => {
-                  const meta = TAB_META[tabId as Exclude<NavTab, 'settings'>];
-                  if (!meta) return null;
-                  const Icon = meta.icon;
-                  const active = activeTab === tabId;
-                  return (
-                    <button
-                      key={tabId}
-                      type="button"
-                      onClick={() => {
-                        hapticSelection();
-                        onSelectTab(tabId);
-                        onSetDrawerOpen(false);
-                      }}
-                      className={`flex items-center space-x-2 px-3 py-2.5 rounded-xl text-xs font-medium border transition active:scale-[0.97] active:opacity-80 cursor-pointer ${
-                        active
-                          ? 'bg-slate-900 text-white border-slate-900 dark:bg-[#202738] dark:text-white dark:border-[#2c3650]'
-                          : 'bg-slate-50 dark:bg-[#141720] border-slate-200/80 dark:border-[#1e222d] text-slate-700 dark:text-zinc-300'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">{meta.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+          {/* All Tabs in Current Workspace */}
+          <div className="p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-2.5">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+              All {workspace === 'realestate' ? 'Real Estate' : workspace} Tabs
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              {allWorkspaceTabs.map((tabId) => {
+                const meta = TAB_META[tabId as Exclude<NavTab, 'settings'>];
+                if (!meta) return null;
+                const Icon = meta.icon;
+                const active = activeTab === tabId;
+                return (
+                  <button
+                    key={tabId}
+                    type="button"
+                    onClick={() => {
+                      hapticSelection();
+                      onSelectTab(tabId);
+                      onSetDrawerOpen(false);
+                    }}
+                    className={`flex items-center space-x-2 px-3 py-2.5 rounded-xl text-xs font-medium border transition active:scale-[0.97] active:opacity-80 cursor-pointer ${
+                      active
+                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-[#202738] dark:text-white dark:border-[#2c3650]'
+                        : 'bg-slate-50 dark:bg-[#141720] border-slate-200/80 dark:border-[#1e222d] text-slate-700 dark:text-zinc-300'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{meta.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-            {/* Footer actions */}
-            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/80 dark:border-[#1e222d]">
+          {/* Quick Actions */}
+          <div className="p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => {
+                  hapticTap();
                   onSelectTab('settings');
                   onSetDrawerOpen(false);
                 }}
-                className="py-2 rounded-xl bg-slate-100 dark:bg-[#141824] text-xs font-medium text-slate-700 dark:text-zinc-200 flex items-center justify-center space-x-1.5 cursor-pointer"
+                className="py-2.5 rounded-xl bg-slate-100 dark:bg-[#141824] text-xs font-medium text-slate-700 dark:text-zinc-200 flex items-center justify-center space-x-1.5 active:scale-95 transition cursor-pointer"
               >
                 <Settings className="w-3.5 h-3.5" />
                 <span>Settings</span>
@@ -316,10 +486,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    hapticTap();
                     onSetDrawerOpen(false);
                     onGoHome();
                   }}
-                  className="py-2 rounded-xl bg-slate-100 dark:bg-[#141824] text-xs font-medium text-slate-700 dark:text-zinc-200 flex items-center justify-center space-x-1.5 cursor-pointer"
+                  className="py-2.5 rounded-xl bg-slate-100 dark:bg-[#141824] text-xs font-medium text-slate-700 dark:text-zinc-200 flex items-center justify-center space-x-1.5 active:scale-95 transition cursor-pointer"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span>Home</span>
@@ -328,10 +499,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  hapticTap();
                   onSetDrawerOpen(false);
                   onExit();
                 }}
-                className="py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center justify-center space-x-1.5 cursor-pointer"
+                className="py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center justify-center space-x-1.5 active:scale-95 transition cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Lock</span>
@@ -342,37 +514,115 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       )}
 
       {/* iPhone-style Floating Glass Pill Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-3 left-3 right-3 max-w-[calc(100vw-24px)] sm:max-w-md mx-auto z-40 rounded-full bg-white/85 dark:bg-[#11141c]/85 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.28)] px-1.5 py-1.5 flex items-center justify-around gap-0.5 overflow-hidden">
-        {primaryTabs.map(({ id, label, icon: Icon }) => {
+      <nav
+        ref={navRef}
+        onContextMenu={(e) => e.preventDefault()}
+        onPointerDown={handleNavPointerDown}
+        onPointerMove={handleNavPointerMove}
+        onPointerUp={() => finishDrag(true)}
+        onPointerCancel={() => finishDrag(false)}
+        className="md:hidden fixed bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-14px))] left-3 right-3 max-w-[calc(100vw-24px)] sm:max-w-md mx-auto z-50 rounded-full bg-white/38 dark:bg-[#0e121b]/42 backdrop-blur-[6px] backdrop-saturate-150 border border-slate-200/70 dark:border-white/15 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] px-1.5 py-1.5 flex items-center justify-around gap-0.5 overflow-visible touch-none select-none"
+      >
+        {/* Sliding Liquid-Glass Lens Indicator */}
+        {(dragState || (activeSlotIdx >= 0 && pillRect)) && (
+          <div
+            aria-hidden="true"
+            style={{
+              ...(dragState
+                ? {
+                    left: `${dragState.leftPx}px`,
+                    width: `${dragState.pillWidth}px`,
+                    transform: 'translate3d(0,0,0) scale(1.36, 1.62)',
+                    transition: 'transform 180ms cubic-bezier(0.32, 0.72, 0, 1)'
+                  }
+                : {
+                    left: `${pillRect!.left}px`,
+                    width: `${pillRect!.width}px`,
+                    transform: tapAnimating ? 'translate3d(0,0,0) scale(1.32, 1.56)' : 'translate3d(0,0,0) scale(1, 1)',
+                    transition:
+                      'left 360ms cubic-bezier(0.32, 0.72, 0, 1), width 360ms cubic-bezier(0.32, 0.72, 0, 1), transform 220ms cubic-bezier(0.32, 0.72, 0, 1)'
+                  }),
+              backdropFilter:
+                typeof CSS !== 'undefined' && CSS.supports('backdrop-filter', 'url(#liquid-glass-refract)')
+                  ? 'url(#liquid-glass-refract) blur(2px) saturate(1.9) contrast(1.06) brightness(1.07)'
+                  : 'blur(8px) saturate(1.9) contrast(1.06) brightness(1.07)',
+              WebkitBackdropFilter: 'blur(8px) saturate(1.9) contrast(1.06) brightness(1.07)'
+            }}
+            className={`pointer-events-none absolute top-1.5 bottom-1.5 rounded-full z-0 overflow-hidden will-change-transform shadow-[0_10px_28px_-6px_rgba(0,0,0,0.42),inset_0_1.5px_2px_rgba(255,255,255,0.85),inset_0_-2px_5px_rgba(0,0,0,0.16)] ${activePillBg}`}
+          >
+            {/* Fresnel rainbow dispersion rim (subtle prismatic catchlight on curved edges) */}
+            <div
+              className="absolute inset-0 rounded-full opacity-70 dark:opacity-55"
+              style={{
+                padding: '1px',
+                background:
+                  'conic-gradient(from 210deg at 50% 50%, rgba(255,255,255,0.92) 0deg, rgba(125,211,252,0.65) 45deg, rgba(196,181,253,0.5) 95deg, rgba(255,255,255,0.12) 165deg, rgba(251,191,36,0.4) 225deg, rgba(110,231,183,0.5) 285deg, rgba(255,255,255,0.92) 360deg)',
+                WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+                WebkitMaskComposite: 'xor',
+                maskComposite: 'exclude'
+              }}
+            />
+            {/* Curved lens top specular arc */}
+            <div
+              className="absolute inset-0 rounded-full"
+              style={{
+                background:
+                  'radial-gradient(120% 55% at 50% 0%, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.12) 45%, transparent 70%)'
+              }}
+            />
+          </div>
+        )}
+
+        {primaryTabs.map(({ id, label, icon: Icon }, idx) => {
           const active = activeTab === id;
+          const highlighted = highlightedIdx === idx;
           return (
             <button
               key={id}
-              onClick={() => {
-                hapticSelection();
-                onSelectTab(id);
+              ref={(el) => {
+                buttonRefs.current[idx] = el;
               }}
-              className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-150 active:scale-95 active:opacity-80 select-none cursor-pointer ${
-                active ? activePillBg : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
+              onClick={() => {
+                if (suppressClickRef.current) return;
+                if (active) {
+                  hapticTap();
+                  onSetDrawerOpen(false);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                } else {
+                  hapticSelection();
+                  onSetDrawerOpen(false);
+                  onSelectTab(id);
+                }
+              }}
+              className={`relative z-10 flex flex-col items-center justify-center py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-200 active:scale-95 select-none cursor-pointer ${
+                highlighted
+                  ? `${activeTextCls} scale-[1.03]`
+                  : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
-              <span className={`text-[10px] mt-0.5 leading-none truncate max-w-full ${active ? 'font-semibold' : 'font-medium'}`}>{label}</span>
+              <span className={`text-[10px] mt-0.5 leading-none truncate max-w-full ${highlighted ? 'font-semibold' : 'font-medium'}`}>{label}</span>
             </button>
           );
         })}
         <button
           type="button"
+          ref={(el) => {
+            buttonRefs.current[4] = el;
+          }}
           onClick={() => {
+            if (suppressClickRef.current) return;
             hapticTap();
             onSetDrawerOpen(!drawerOpen);
           }}
-          className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-150 active:scale-95 active:opacity-80 select-none cursor-pointer ${
-            drawerOpen ? activePillBg : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
+          className={`relative z-10 flex flex-col items-center justify-center py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-200 active:scale-95 select-none cursor-pointer ${
+            highlightedIdx === 4
+              ? `${activeTextCls} scale-[1.03]`
+              : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
           }`}
         >
           <Menu className="w-4 h-4 shrink-0" />
-          <span className="text-[10px] mt-0.5 leading-none font-medium truncate max-w-full">More</span>
+          <span className={`text-[10px] mt-0.5 leading-none truncate max-w-full ${highlightedIdx === 4 ? 'font-semibold' : 'font-medium'}`}>More</span>
         </button>
       </nav>
     </>

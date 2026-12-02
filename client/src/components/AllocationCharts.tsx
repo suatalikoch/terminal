@@ -65,6 +65,7 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) =
                 </Pie>
                 <Tooltip
                   formatter={(value: number) => fmt(value)}
+                  wrapperStyle={{ zIndex: 20, pointerEvents: 'none' }}
                   contentStyle={{
                     backgroundColor: isDark ? '#12141a' : '#ffffff',
                     borderColor: isDark ? '#242838' : '#e2e8f0',
@@ -81,7 +82,7 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) =
               </PieChart>
             </ResponsiveContainer>
             {activeSector && (
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-2">
+              <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center text-center px-2">
                 <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 max-w-[92px] truncate">
                   {activeSector.name}
                 </span>

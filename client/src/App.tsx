@@ -73,6 +73,12 @@ function TerminalApp() {
   const historyInitRef = useRef(false);
   const isPoppingRef = useRef(false);
   const lastNavKeyRef = useRef('');
+  const lastScrollYRef = useRef(0);
+  const pendingScrollRestoreRef = useRef<number | null>(null);
+  const [pullDistance, setPullDistance] = useState(0);
+  const [pullRefreshing, setPullRefreshing] = useState(false);
+  const pullStartRef = useRef<{ x: number; y: number } | null>(null);
+  const pullDistRef = useRef(0);
   const { toggleTheme, resolvedTheme } = useTheme();
   const { togglePrivacyMode, isPrivacyMode } = usePrivacy();
   const { openContextMenu } = useContextMenu();
@@ -136,7 +142,98 @@ function TerminalApp() {
     localStorage.setItem('p212_workspace', workspace);
   }, [workspace]);
 
+  // Custom pull-to-refresh for iOS Safari / iOS PWA (Android Chrome uses native pull-to-refresh)
+  useEffect(() => {
+    if (websitePage !== null || exited || typeof window === 'undefined' || typeof navigator === 'undefined') return;
+    const isIos =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (!isIos) return;
+
+    const PULL_THRESHOLD = 56;
+    const MAX_PULL = 84;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (mobileMenuOpen || commandOpen || pullRefreshing) return;
+      if (window.scrollY > 0 || e.touches.length !== 1) return;
+      pullStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!pullStartRef.current || e.touches.length !== 1) return;
+      if (window.scrollY > 0) {
+        pullStartRef.current = null;
+        if (pullDistRef.current !== 0) {
+          pullDistRef.current = 0;
+          setPullDistance(0);
+        }
+        return;
+      }
+      const dx = e.touches[0].clientX - pullStartRef.current.x;
+      const dy = e.touches[0].clientY - pullStartRef.current.y;
+      if (dy <= 0 || Math.abs(dx) > dy) {
+        if (pullDistRef.current === 0) pullStartRef.current = null;
+        return;
+      }
+      const next = Math.min(MAX_PULL, dy * 0.45);
+      pullDistRef.current = next;
+      setPullDistance(next);
+      if (next > 8 && e.cancelable) {
+        e.preventDefault();
+      }
+    };
+
+    const onTouchEnd = () => {
+      if (!pullStartRef.current) return;
+      pullStartRef.current = null;
+      const dist = pullDistRef.current;
+      if (dist >= PULL_THRESHOLD && !pullRefreshing) {
+        setPullRefreshing(true);
+        pullDistRef.current = 44;
+        setPullDistance(44);
+        loadPortfolio(true, true).finally(() => {
+          setPullRefreshing(false);
+          pullDistRef.current = 0;
+          setPullDistance(0);
+        });
+      } else {
+        pullDistRef.current = 0;
+        setPullDistance(0);
+      }
+    };
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [websitePage, exited, mobileMenuOpen, commandOpen, pullRefreshing, loadPortfolio]);
+
   // Sync in-app navigation with browser history so mobile swipe-back navigates inside the app
+  useEffect(() => {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    let rafId = 0;
+    const onScroll = () => {
+      if (isPoppingRef.current || pendingScrollRestoreRef.current !== null) return;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        lastScrollYRef.current = window.scrollY;
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
+
   useEffect(() => {
     if (websitePage !== null || exited) return;
 
@@ -154,19 +251,44 @@ function TerminalApp() {
     if (!historyInitRef.current) {
       historyInitRef.current = true;
       lastNavKeyRef.current = key;
-      window.history.replaceState(snapshot, '');
+      window.history.replaceState({ ...snapshot, scrollY: window.scrollY }, '');
       return;
     }
 
     if (isPoppingRef.current) {
       isPoppingRef.current = false;
       lastNavKeyRef.current = key;
+      const targetY = pendingScrollRestoreRef.current;
+      pendingScrollRestoreRef.current = null;
+      if (targetY !== null) {
+        const restore = () => {
+          window.scrollTo(0, targetY);
+          lastScrollYRef.current = targetY;
+        };
+        requestAnimationFrame(() => {
+          requestAnimationFrame(restore);
+        });
+        window.setTimeout(() => {
+          if (Math.abs(window.scrollY - targetY) > 8) {
+            restore();
+          }
+        }, 90);
+      }
       return;
     }
 
     if (key !== lastNavKeyRef.current) {
+      // Save the pre-navigation scroll position on the outgoing history entry
+      if (window.history.state?.__terminalNav) {
+        window.history.replaceState({ ...window.history.state, scrollY: lastScrollYRef.current }, '');
+      }
       lastNavKeyRef.current = key;
-      window.history.pushState(snapshot, '');
+      window.history.pushState({ ...snapshot, scrollY: 0 }, '');
+      // Scroll to top when opening a stock/pie detail or switching tabs (unless only drawer/command toggled)
+      if (!mobileMenuOpen && !commandOpen) {
+        lastScrollYRef.current = 0;
+        window.scrollTo(0, 0);
+      }
     }
   }, [websitePage, exited, workspace, activeTab, selectedStockStack, selectedPieId, mobileMenuOpen, commandOpen]);
 
@@ -175,6 +297,7 @@ function TerminalApp() {
       const state = e.state;
       if (!state || !state.__terminalNav) return;
       isPoppingRef.current = true;
+      pendingScrollRestoreRef.current = typeof state.scrollY === 'number' ? state.scrollY : 0;
       setWorkspace(state.workspace ?? 'investing');
       setActiveTab(state.activeTab ?? 'overview');
       setSelectedStockStack(Array.isArray(state.selectedStockStack) ? state.selectedStockStack : []);
@@ -288,7 +411,7 @@ function TerminalApp() {
           { id: 'export', label: 'Export Portfolio CSV', icon: <Download className="w-3.5 h-3.5" />, disabled: !summary, onClick: () => summary && exportPositionsCsv(summary.positions, summary.currency) }
         ])
       }
-      className="min-h-screen flex overflow-x-hidden bg-[#f8fafc] dark:bg-[#08090c] text-slate-900 dark:text-zinc-100"
+      className="min-h-screen flex overflow-x-clip bg-[#f8fafc] dark:bg-[#08090c] text-slate-900 dark:text-zinc-100"
     >
       <Sidebar
         workspace={workspace}
@@ -315,7 +438,27 @@ function TerminalApp() {
           onExportCsv={() => summary && exportPositionsCsv(summary.positions, summary.currency)}
         />
 
-        <main className="flex-1 p-3 sm:p-6 pb-24 md:pb-6 w-full space-y-4 sm:space-y-5">
+        <main className="flex-1 p-3 sm:p-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6 w-full space-y-4 sm:space-y-5">
+          {(pullDistance > 0 || pullRefreshing) && (
+            <div
+              style={{ height: `${pullDistance}px` }}
+              className="flex items-center justify-center overflow-hidden transition-[height] duration-150 ease-out"
+            >
+              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/90 dark:bg-[#141720]/90 border border-slate-200 dark:border-[#242838] shadow-sm text-[11px] font-mono text-slate-600 dark:text-zinc-300">
+                <RefreshCw
+                  className={`w-3.5 h-3.5 text-sky-500 ${pullRefreshing ? 'animate-spin' : ''}`}
+                  style={!pullRefreshing ? { transform: `rotate(${Math.min(180, pullDistance * 3)}deg)` } : undefined}
+                />
+                <span>
+                  {pullRefreshing
+                    ? 'Refreshing...'
+                    : pullDistance >= 56
+                      ? 'Release to refresh'
+                      : 'Pull to refresh'}
+                </span>
+              </div>
+            </div>
+          )}
           {error && (
             <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 text-xs flex items-center space-x-2">
               <AlertCircle className="w-4 h-4 shrink-0" />

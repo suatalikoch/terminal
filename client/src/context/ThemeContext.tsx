@@ -26,6 +26,14 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       root.classList.remove('dark');
     }
     localStorage.setItem('p212_theme', resolvedTheme);
+    const themeColor = resolvedTheme === 'dark' ? '#0e121b' : '#f8fafc';
+    let meta = document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null;
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.appendChild(meta);
+    }
+    meta.content = themeColor;
   }, [resolvedTheme]);
 
   const toggleTheme = () => setResolvedTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));

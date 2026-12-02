@@ -160,7 +160,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
     return (
       <div className="space-y-4">
         {/* Back & Breadcrumb Bar (sticky on mobile) */}
-        <div className="sticky top-14 z-20 sm:static -mx-3 px-3 py-2 sm:mx-0 sm:p-0 bg-[#f8fafc]/90 dark:bg-[#08090c]/90 backdrop-blur-md sm:bg-transparent sm:dark:bg-transparent sm:backdrop-blur-none border-b border-slate-200/70 dark:border-[#1e222d]/70 sm:border-0 flex flex-wrap items-center justify-between gap-2">
+        <div className="sticky top-14 ios-sticky-subbar z-20 sm:static -mx-3 px-3 py-2 sm:mx-0 sm:p-0 bg-[#f8fafc]/95 dark:bg-[#08090c]/95 backdrop-blur-md sm:bg-transparent sm:dark:bg-transparent sm:backdrop-blur-none border-b border-slate-200/70 dark:border-[#1e222d]/70 sm:border-0 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center space-x-2 text-xs font-mono">
             <button
               type="button"
@@ -283,7 +283,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                     />
                     <Tooltip
                       position={isMobile ? { y: 4 } : undefined}
-                      wrapperStyle={{ pointerEvents: 'none', zIndex: 30 }}
+                      wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
                       content={({ active, payload }) => {
                         if (!active || !payload || !payload.length) return null;
                         const d = payload[0].payload;
@@ -337,7 +337,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                     />
                     <Tooltip
                       position={isMobile ? { y: 4 } : undefined}
-                      wrapperStyle={{ pointerEvents: 'none', zIndex: 30 }}
+                      wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
                       cursor={{ fill: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.04)' }}
                       content={({ active, payload }) => {
                         if (!active || !payload || !payload.length) return null;

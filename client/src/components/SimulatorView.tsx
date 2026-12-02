@@ -637,7 +637,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                   <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
                   <Tooltip
                     position={isMobile ? { y: 4 } : undefined}
-                    wrapperStyle={{ pointerEvents: 'none', zIndex: 30 }}
+                    wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
                     cursor={{ stroke: isDark ? '#334155' : '#cbd5e1', strokeWidth: 1, strokeDasharray: '3 3' }}
                     content={({ active, payload }) => {
                       if (!active || !payload || !payload.length) return null;

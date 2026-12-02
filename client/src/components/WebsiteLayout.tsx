@@ -34,7 +34,7 @@ export const WebsiteLayout: React.FC<WebsiteLayoutProps> = ({
   return (
     <div className="min-h-screen flex flex-col bg-[#f8fafc] dark:bg-[#08090c] text-slate-900 dark:text-zinc-100">
       {/* Top Navigation */}
-      <header className="sticky top-0 z-30 h-14 px-4 sm:px-8 flex items-center justify-between relative bg-white/80 dark:bg-[#0b0c10]/80 backdrop-blur-md border-b border-slate-200/80 dark:border-[#1e222d]">
+      <header className="sticky top-0 z-40 h-14 ios-safe-topbar px-4 sm:px-8 flex items-center justify-between bg-gradient-to-b from-[#f8fafc] from-0% via-white/65 via-45% to-white/28 to-100% dark:from-[#0e121b] dark:from-0% dark:via-[#0e121b]/65 dark:via-45% dark:to-[#0e121b]/28 dark:to-100% sm:bg-none sm:bg-white/80 sm:dark:bg-[#0b0c10]/80 backdrop-blur-[6px] backdrop-saturate-150 sm:backdrop-blur-md sm:backdrop-saturate-100 border-b border-slate-200/60 dark:border-white/[0.08] sm:border-slate-200/80 sm:dark:border-[#1e222d]">
         <button
           type="button"
           onClick={() => handleNavClick('home')}
@@ -119,7 +119,7 @@ export const WebsiteLayout: React.FC<WebsiteLayoutProps> = ({
       <main className="flex-1">{children}</main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200/80 dark:border-[#1e222d] py-6 px-4 sm:px-8">
+      <footer className="border-t border-slate-200/80 dark:border-[#1e222d] pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:py-6 px-4 sm:px-8">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-zinc-400">
           <div className="flex items-center space-x-2">
             <TerminalIcon className="w-3.5 h-3.5 text-sky-500" />

@@ -40,7 +40,12 @@ export const ContextMenuProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const closeContextMenu = useCallback(() => setMenu(null), []);
 
   const openContextMenu = useCallback((e: React.MouseEvent, title: string, items: ContextMenuItem[]) => {
+    const isPhoneOrTouch =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(max-width: 767px)').matches ||
+        window.matchMedia?.('(pointer: coarse)').matches);
     e.preventDefault();
+    if (isPhoneOrTouch) return;
     e.stopPropagation();
     setPos({ left: e.clientX, top: e.clientY });
     setMenu({ x: e.clientX, y: e.clientY, title, items });

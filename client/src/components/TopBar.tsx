@@ -80,7 +80,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           { id: 'export', label: 'Export Portfolio CSV', icon: <Download className="w-3.5 h-3.5" />, disabled: !hasData, onClick: onExportCsv }
         ])
       }
-      className="sticky top-0 z-30 h-14 px-3 sm:px-6 flex items-center justify-between gap-2 bg-white/80 dark:bg-[#0b0c10]/80 backdrop-blur-md border-b border-slate-200/80 dark:border-[#1e222d]"
+      className="sticky top-0 z-40 h-14 ios-safe-topbar px-3 sm:px-6 flex items-center justify-between gap-2 bg-gradient-to-b from-[#f8fafc] from-0% via-white/65 via-45% to-white/28 to-100% dark:from-[#0e121b] dark:from-0% dark:via-[#0e121b]/65 dark:via-45% dark:to-[#0e121b]/28 dark:to-100% sm:bg-none sm:bg-white/80 sm:dark:bg-[#0b0c10]/80 backdrop-blur-[6px] backdrop-saturate-150 sm:backdrop-blur-md sm:backdrop-saturate-100 border-b border-slate-200/60 dark:border-white/[0.08] sm:border-slate-200/80 sm:dark:border-[#1e222d]"
     >
       <div className="flex items-center space-x-2 min-w-0">
         {onOpenMobileMenu && (

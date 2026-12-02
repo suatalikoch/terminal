@@ -641,7 +641,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
                 <Tooltip
                   content={<CustomTooltip />}
                   position={isMobile ? { y: 4 } : undefined}
-                  wrapperStyle={{ pointerEvents: 'none', zIndex: 30 }}
+                  wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
                   cursor={{ stroke: axisColor, strokeWidth: 1, strokeDasharray: '3 3' }}
                 />
 

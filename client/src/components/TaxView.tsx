@@ -303,7 +303,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
                 <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v}`} />
                 <Tooltip
                   position={isMobile ? { y: 4 } : undefined}
-                  wrapperStyle={{ pointerEvents: 'none', zIndex: 30 }}
+                  wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
                   cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.04)' }}
                   formatter={(value: any) => fmt(Number(value) || 0)}
                   contentStyle={{
