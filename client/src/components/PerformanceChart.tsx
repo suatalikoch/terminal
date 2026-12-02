@@ -576,20 +576,20 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
       </div>
 
       {/* Chart Canvas */}
-      <div className="h-52 sm:h-72 w-full touch-pan-y">
+      <div className="sm:h-72 w-full touch-pan-y">
         {loading ? (
-          <div className="h-full flex items-center justify-center space-x-2 text-slate-500 dark:text-zinc-400 text-xs font-mono">
+          <div className="h-52 sm:h-full flex items-center justify-center space-x-2 text-slate-500 dark:text-zinc-400 text-xs font-mono">
             <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
             <span>Loading {range} market series...</span>
           </div>
         ) : !data?.points?.length ? (
-          <div className="h-full flex flex-col items-center justify-center text-center space-y-1.5 text-slate-500 dark:text-zinc-400 text-xs font-mono border border-dashed border-slate-200 dark:border-[#1e222d] rounded-lg">
+          <div className="h-52 sm:h-full flex flex-col items-center justify-center text-center space-y-1.5 text-slate-500 dark:text-zinc-400 text-xs font-mono border border-dashed border-slate-200 dark:border-[#1e222d] rounded-lg">
             <BarChart2 className="w-5 h-5 text-slate-400 dark:text-zinc-500" />
             <span>No historical market data available for {range}.</span>
             <span className="text-[10px] text-slate-400 dark:text-zinc-500">Chart will populate as trades and market series load.</span>
           </div>
         ) : (
-          <div className="space-y-2 h-full">
+          <div className="space-y-2">
             <div className="h-52 sm:h-[272px] w-full">
               <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
@@ -665,7 +665,9 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
                   strokeWidth={2.2}
                   fillOpacity={1}
                   fill="url(#portGradient)"
-                  isAnimationActive={false}
+                  isAnimationActive={isMobile}
+                  animationDuration={750}
+                  animationEasing="ease-out"
                   dot={false}
                 />
 
@@ -679,7 +681,9 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
                     strokeWidth={1.8}
                     strokeDasharray="4 3"
                     dot={false}
-                    isAnimationActive={false}
+                    isAnimationActive={isMobile}
+                    animationDuration={750}
+                    animationEasing="ease-out"
                   />
                 )}
 
@@ -699,7 +703,9 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
                     strokeDasharray="5 3"
                     dot={false}
                     connectNulls
-                    isAnimationActive={false}
+                    isAnimationActive={isMobile}
+                    animationDuration={750}
+                    animationEasing="ease-out"
                   />
                 )}
 
@@ -719,7 +725,9 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
                     strokeDasharray="2 3"
                     dot={false}
                     connectNulls
-                    isAnimationActive={false}
+                    isAnimationActive={isMobile}
+                    animationDuration={750}
+                    animationEasing="ease-out"
                   />
                 )}
               </ComposedChart>

@@ -160,7 +160,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
     return (
       <div className="space-y-4">
         {/* Back & Breadcrumb Bar (sticky on mobile) */}
-        <div className="sticky top-14 ios-sticky-subbar z-20 sm:static -mx-3 px-3 py-2 sm:mx-0 sm:p-0 bg-[#f8fafc]/95 dark:bg-[#08090c]/95 backdrop-blur-md sm:bg-transparent sm:dark:bg-transparent sm:backdrop-blur-none border-b border-slate-200/70 dark:border-[#1e222d]/70 sm:border-0 flex flex-wrap items-center justify-between gap-2">
+        <div className="sticky top-14 ios-sticky-subbar z-20 sm:static -mx-3 px-3 py-2 sm:mx-0 sm:p-0 bg-white/38 dark:bg-[#0e121b]/42 sm:bg-transparent sm:dark:bg-transparent backdrop-blur-[6px] backdrop-saturate-150 sm:backdrop-blur-none sm:backdrop-saturate-100 border-b border-slate-200/60 dark:border-white/[0.08] sm:border-0 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center space-x-2 text-xs font-mono">
             <button
               type="button"
@@ -168,7 +168,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                 hapticTap();
                 selectPie(null);
               }}
-              className="h-8 px-2.5 rounded-lg bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200 inline-flex items-center space-x-1.5 transition active:scale-[0.95] active:opacity-80 cursor-pointer"
+              className="hidden sm:inline-flex h-8 px-2.5 rounded-lg bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200 items-center space-x-1.5 transition active:scale-[0.95] active:opacity-80 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back</span>
@@ -314,7 +314,9 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                       stroke="#0ea5e9"
                       strokeWidth={2}
                       dot={{ r: 3, fill: '#0ea5e9' }}
-                      isAnimationActive={false}
+                      isAnimationActive={isMobile}
+                      animationDuration={650}
+                      animationEasing="ease-out"
                     />
                     <Line
                       yAxisId="retAxis"
@@ -324,7 +326,9 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                       stroke="#10b981"
                       strokeWidth={2}
                       dot={{ r: 3, fill: '#10b981' }}
-                      isAnimationActive={false}
+                      isAnimationActive={isMobile}
+                      animationDuration={650}
+                      animationEasing="ease-out"
                     />
                   </LineChart>
                 ) : (
@@ -360,7 +364,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                       }}
                     />
                     {chartMetric === 'PNL' && (
-                      <Bar dataKey="result" name="P&L" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                      <Bar dataKey="result" name="P&L" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out">
                         {chartData.map((entry) => (
                           <Cell key={entry.fullTicker} fill={entry.result >= 0 ? '#10b981' : '#f43f5e'} />
                         ))}
@@ -368,14 +372,14 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                     )}
                     {chartMetric === 'VALUE_VS_INVESTED' && (
                       <>
-                        <Bar dataKey="invested" name="Invested" fill="#64748b" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                        <Bar dataKey="value" name="Value" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                        <Bar dataKey="invested" name="Invested" fill="#64748b" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
+                        <Bar dataKey="value" name="Value" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
                       </>
                     )}
                     {chartMetric === 'ALLOCATION' && (
                       <>
-                        <Bar dataKey="targetPct" name="Target %" fill="#94a3b8" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                        <Bar dataKey="actualPct" name="Actual %" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                        <Bar dataKey="targetPct" name="Target %" fill="#94a3b8" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
+                        <Bar dataKey="actualPct" name="Actual %" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
                       </>
                     )}
                   </BarChart>
@@ -565,7 +569,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                   </div>
                   {showBars && (
                     <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-[#1a1e28] overflow-hidden relative">
-                      <div className="h-full bg-sky-500 rounded-full" style={{ width: `${Math.min(100, currentPct)}%` }} />
+                      <div className="h-full bg-sky-500 rounded-full animate-progress" style={{ width: `${Math.min(100, currentPct)}%` }} />
                     </div>
                   )}
                 </div>

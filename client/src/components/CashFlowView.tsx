@@ -6,6 +6,7 @@ import { CashTransactionRecord } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { TablePagination } from './TablePagination';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { AnimateInView } from './AnimateInView';
 
 interface CashFlowViewProps {
   currency: string;
@@ -151,7 +152,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
               Monthly Net Cash Flow
             </h2>
           </div>
-          <div className="h-44 sm:h-56 touch-pan-y">
+          <AnimateInView minHeightClass="h-44 sm:h-56" className="h-44 sm:h-56 touch-pan-y">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={monthlyData} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
@@ -174,14 +175,14 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
                     );
                   }}
                 />
-                <Bar dataKey="net" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                <Bar dataKey="net" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out">
                   {monthlyData.map((entry, idx) => (
                     <Cell key={idx} fill={entry.net >= 0 ? '#10b981' : '#f43f5e'} />
                   ))}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
-          </div>
+          </AnimateInView>
         </div>
       )}
 

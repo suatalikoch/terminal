@@ -36,6 +36,7 @@ import {
   Flame
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 export type FinanceTab = 'fin_overview' | 'fin_transactions' | 'fin_household' | 'fin_savings' | 'fin_debt';
 
@@ -256,6 +257,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
 }) => {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
+  const isMobile = useIsMobile();
   const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
   const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -660,8 +662,8 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                       fontFamily: 'monospace'
                     }}
                   />
-                  <Bar dataKey="income" name="Income" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                  <Bar dataKey="expense" name="Expenses" fill="#f43f5e" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                  <Bar dataKey="income" name="Income" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
+                  <Bar dataKey="expense" name="Expenses" fill="#f43f5e" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -687,7 +689,9 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                         innerRadius={38}
                         outerRadius={62}
                         paddingAngle={2}
-                        isAnimationActive={false}
+                        isAnimationActive={isMobile}
+                        animationDuration={700}
+                        animationEasing="ease-out"
                       >
                         {stats.categoryBreakdown.map((c) => (
                           <Cell key={c.name} fill={c.color} stroke="transparent" />
@@ -1157,8 +1161,8 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                       fontFamily: 'monospace'
                     }}
                   />
-                  <Area type="monotone" dataKey="baseline" stroke="#94a3b8" strokeDasharray="4 4" fill="none" strokeWidth={1.6} isAnimationActive={false} connectNulls />
-                  <Area type="monotone" dataKey="accelerated" stroke="#10b981" fill="url(#debtAccGrad)" strokeWidth={2.2} isAnimationActive={false} />
+                  <Area type="monotone" dataKey="baseline" stroke="#94a3b8" strokeDasharray="4 4" fill="none" strokeWidth={1.6} isAnimationActive={isMobile} animationDuration={750} animationEasing="ease-out" connectNulls />
+                  <Area type="monotone" dataKey="accelerated" stroke="#10b981" fill="url(#debtAccGrad)" strokeWidth={2.2} isAnimationActive={isMobile} animationDuration={750} animationEasing="ease-out" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>

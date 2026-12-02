@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import { HoldingLogo } from './HoldingLogo';
 import { TablePagination } from './TablePagination';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { AnimateInView } from './AnimateInView';
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -297,7 +298,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
               )}
             </div>
           </div>
-          <div className="h-48 sm:h-64 touch-pan-y">
+          <AnimateInView minHeightClass="h-48 sm:h-64" className="h-48 sm:h-64 touch-pan-y">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={metrics.pnlContributors} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
@@ -326,7 +327,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                     );
                   }}
                 />
-                <Bar dataKey={pnlMode === 'PERCENT' ? 'returnPercent' : 'ppl'} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                <Bar
+                  dataKey={pnlMode === 'PERCENT' ? 'returnPercent' : 'ppl'}
+                  radius={[4, 4, 0, 0]}
+                  isAnimationActive={isMobile}
+                  animationDuration={650}
+                  animationEasing="ease-out"
+                >
                   {metrics.pnlContributors.map((entry, idx) => {
                     const val = pnlMode === 'PERCENT' ? entry.returnPercent : entry.ppl;
                     return <Cell key={idx} fill={val >= 0 ? '#10b981' : '#f43f5e'} />;
@@ -334,7 +341,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
-          </div>
+          </AnimateInView>
         </div>
 
         <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">

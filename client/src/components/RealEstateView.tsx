@@ -21,9 +21,13 @@ import {
   Download,
   LocateFixed,
   Search,
-  Home
+  Home,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { useIsMobile } from '../hooks/useIsMobile';
+import { AnimateInView } from './AnimateInView';
 
 export type RealEstateTab = 're_overview' | 're_properties' | 're_cashflow';
 
@@ -103,6 +107,8 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
 }) => {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
+  const isMobile = useIsMobile();
+  const [mapFullscreen, setMapFullscreen] = useState(false);
   const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
   const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
   const fmtDec = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -203,6 +209,20 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
     };
   }, [properties]);
 
+  useEffect(() => {
+    if (activeTab !== 're_overview' || !mapInstanceRef.current) return;
+    const raf = requestAnimationFrame(() => {
+      mapInstanceRef.current?.invalidateSize({ animate: false });
+    });
+    const t = window.setTimeout(() => {
+      mapInstanceRef.current?.invalidateSize({ animate: false });
+    }, 120);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(t);
+    };
+  }, [mapFullscreen, activeTab]);
+
   // Initialize & sync Leaflet Map when on Overview tab
   useEffect(() => {
     if (activeTab !== 're_overview' || !mapContainerRef.current) return;
@@ -213,8 +233,10 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
       const map = L.map(mapContainerRef.current, {
         center: [centerLat, centerLng],
         zoom: properties.length > 1 ? 6 : 11,
-        zoomControl: true
+        zoomControl: false,
+        attributionControl: false
       });
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
       mapInstanceRef.current = map;
       markersLayerRef.current = L.layerGroup().addTo(map);
     }
@@ -435,21 +457,44 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
 
         {/* Interactive Map + Owned Properties Sidebar */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-8 rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex flex-col">
-            <div className="px-4 py-3 border-b border-slate-200 dark:border-[#1e222d] flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <MapPin className="w-4 h-4 text-indigo-500" />
-                <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+          <div
+            className={
+              mapFullscreen
+                ? 'fixed inset-0 z-[60] bg-white dark:bg-[#101217] flex flex-col'
+                : 'lg:col-span-8 rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex flex-col'
+            }
+          >
+            <div
+              className={`px-4 py-3 border-b border-slate-200 dark:border-[#1e222d] flex items-center justify-between gap-2 ${
+                mapFullscreen ? 'ios-safe-topbar' : ''
+              }`}
+            >
+              <div className="flex items-center space-x-2 min-w-0">
+                <MapPin className="w-4 h-4 text-indigo-500 shrink-0" />
+                <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white truncate">
                   Owned Properties Map
                 </h2>
               </div>
-              <div className="flex items-center space-x-3 text-[10px] font-mono text-slate-500 dark:text-zinc-400">
-                <span className="flex items-center space-x-1"><span className="w-2 h-2 rounded-full bg-indigo-500" /><span>Primary</span></span>
-                <span className="flex items-center space-x-1"><span className="w-2 h-2 rounded-full bg-emerald-500" /><span>Rental</span></span>
-                <span className="flex items-center space-x-1"><span className="w-2 h-2 rounded-full bg-amber-500" /><span>Commercial</span></span>
+              <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
+                <div className="hidden sm:flex items-center space-x-3 text-[10px] font-mono text-slate-500 dark:text-zinc-400">
+                  <span className="flex items-center space-x-1"><span className="w-2 h-2 rounded-full bg-indigo-500" /><span>Primary</span></span>
+                  <span className="flex items-center space-x-1"><span className="w-2 h-2 rounded-full bg-emerald-500" /><span>Rental</span></span>
+                  <span className="flex items-center space-x-1"><span className="w-2 h-2 rounded-full bg-amber-500" /><span>Commercial</span></span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMapFullscreen((prev) => !prev)}
+                  title={mapFullscreen ? 'Exit Fullscreen' : 'Fullscreen Map'}
+                  aria-label={mapFullscreen ? 'Exit Fullscreen' : 'Fullscreen Map'}
+                  className="h-7 w-7 flex items-center justify-center rounded-lg bg-slate-100 dark:bg-[#141824] hover:bg-slate-200 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200 transition active:scale-95 cursor-pointer"
+                >
+                  {mapFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                </button>
               </div>
             </div>
-            <div ref={mapContainerRef} className="w-full h-[260px] sm:h-[380px] z-10" />
+            <div className={mapFullscreen ? 'w-full flex-1 min-h-0 relative z-10' : 'w-full h-[260px] sm:h-[380px] relative z-10'}>
+              <div ref={mapContainerRef} className="w-full h-full" />
+            </div>
           </div>
 
           <div className="lg:col-span-4 space-y-3 max-h-[430px] overflow-y-auto pr-1">
@@ -483,7 +528,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
                 </div>
 
                 <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-[#1a1e28] overflow-hidden">
-                  <div className="h-full rounded-full bg-indigo-500" style={{ width: `${p.equityPct}%` }} />
+                  <div className="h-full rounded-full bg-indigo-500 animate-progress" style={{ width: `${p.equityPct}%` }} />
                 </div>
               </button>
             ))}
@@ -730,7 +775,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
           <TrendingUp className="w-4 h-4 text-indigo-500" />
           <span>Monthly Rent vs Mortgage &amp; Expenses</span>
         </h2>
-        <div className="h-64">
+        <AnimateInView minHeightClass="h-64" className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={metrics.enriched.map((p) => ({
@@ -753,11 +798,11 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
                   fontFamily: 'monospace'
                 }}
               />
-              <Bar dataKey="rent" name="Gross Rent" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-              <Bar dataKey="costs" name="Mortgage + Expenses" fill="#6366f1" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+              <Bar dataKey="rent" name="Gross Rent" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
+              <Bar dataKey="costs" name="Mortgage + Expenses" fill="#6366f1" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
             </BarChart>
           </ResponsiveContainer>
-        </div>
+        </AnimateInView>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">

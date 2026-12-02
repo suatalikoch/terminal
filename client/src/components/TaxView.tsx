@@ -6,6 +6,7 @@ import { DividendRecord, OrderRecord } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { TablePagination } from './TablePagination';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { AnimateInView } from './AnimateInView';
 
 interface TaxViewProps {
   currency: string;
@@ -295,7 +296,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
               Annual Realized Gains &amp; Dividends
             </h2>
           </div>
-          <div className="h-44 sm:h-56 touch-pan-y">
+          <AnimateInView minHeightClass="h-44 sm:h-56" className="h-44 sm:h-56 touch-pan-y">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={annualChart} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
@@ -315,11 +316,11 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: '11px', fontFamily: 'monospace' }} />
-                <Bar dataKey="realizedGain" name="Realized Gains" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                <Bar dataKey="dividends" name="Dividends" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="realizedGain" name="Realized Gains" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
+                <Bar dataKey="dividends" name="Dividends" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
               </BarChart>
             </ResponsiveContainer>
-          </div>
+          </AnimateInView>
         </div>
       )}
 

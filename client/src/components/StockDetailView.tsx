@@ -24,8 +24,7 @@ import {
   Globe,
   Building2,
   Search,
-  Bell,
-  Check
+  Star
 } from 'lucide-react';
 import { InstrumentDetailResponse } from '../types';
 import { ApiService } from '../services/api';
@@ -183,15 +182,15 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Back & Breadcrumb Bar (sticky on mobile) */}
-      <div className="sticky top-14 ios-sticky-subbar z-20 sm:static -mx-3 px-3 py-2 sm:mx-0 sm:p-0 bg-[#f8fafc]/95 dark:bg-[#08090c]/95 backdrop-blur-md sm:bg-transparent sm:dark:bg-transparent sm:backdrop-blur-none border-b border-slate-200/70 dark:border-[#1e222d]/70 sm:border-0 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center space-x-2 text-xs font-mono min-w-0">
+      <div className="sticky top-14 ios-sticky-subbar z-20 sm:static -mx-3 px-3 py-2 sm:mx-0 sm:p-0 bg-white/38 dark:bg-[#0e121b]/42 sm:bg-transparent sm:dark:bg-transparent backdrop-blur-[6px] backdrop-saturate-150 sm:backdrop-blur-none sm:backdrop-saturate-100 border-b border-slate-200/60 dark:border-white/[0.08] sm:border-0 flex flex-nowrap sm:flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-1 items-center space-x-2 text-xs font-mono min-w-0">
           <button
             type="button"
             onClick={() => {
               hapticTap();
               onBack();
             }}
-            className="h-8 px-2.5 rounded-lg bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200 inline-flex items-center space-x-1.5 transition active:scale-[0.95] active:opacity-80 cursor-pointer shrink-0"
+            className="hidden sm:inline-flex h-8 px-2.5 rounded-lg bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200 items-center space-x-1.5 transition active:scale-[0.95] active:opacity-80 cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back</span>
@@ -219,14 +218,19 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
 
         <button
           type="button"
-          onClick={() => setWatched(toggleWatchlistTicker(ticker))}
-          className={`h-8 px-3 rounded-lg border text-xs font-medium inline-flex items-center space-x-1.5 transition active:scale-[0.98] cursor-pointer shrink-0 ${
+          onClick={() => {
+            hapticTap();
+            setWatched(toggleWatchlistTicker(ticker));
+          }}
+          title={watched ? 'In Watchlist' : 'Add to Watchlist'}
+          aria-label={watched ? 'Remove from Watchlist' : 'Add to Watchlist'}
+          className={`h-8 px-2.5 sm:px-3 rounded-lg border text-xs font-medium inline-flex items-center justify-center space-x-1.5 transition active:scale-[0.95] cursor-pointer shrink-0 ${
             watched
-              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400'
+              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-600 dark:text-amber-400'
               : 'bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200'
           }`}
         >
-          {watched ? <Check className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
+          <Star className={`w-3.5 h-3.5 ${watched ? 'fill-current' : ''}`} />
           <span>{watched ? 'In Watchlist' : 'Add to Watchlist'}</span>
         </button>
       </div>
@@ -341,7 +345,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                 <span>{w52High > 0 ? fmt(w52High, mktCurr) : '—'}</span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-[#1a1e28] relative overflow-hidden">
-                <div className="h-full bg-sky-500 rounded-full" style={{ width: `${w52PosPct}%` }} />
+                <div className="h-full bg-sky-500 rounded-full animate-progress" style={{ width: `${w52PosPct}%` }} />
               </div>
             </div>
 
@@ -483,7 +487,9 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                       stroke={strokeColor}
                       strokeWidth={2}
                       fill="url(#stockDetailGrad)"
-                      isAnimationActive={false}
+                      isAnimationActive={isMobile}
+                      animationDuration={750}
+                      animationEasing="ease-out"
                     />
                   </AreaChart>
                 </ResponsiveContainer>

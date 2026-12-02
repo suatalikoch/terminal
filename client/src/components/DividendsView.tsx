@@ -8,6 +8,7 @@ import { HoldingLogo } from './HoldingLogo';
 import { TablePagination } from './TablePagination';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { AnimateInView } from './AnimateInView';
 
 interface DividendsViewProps {
   currency: string;
@@ -282,7 +283,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
             )}
           </div>
         </div>
-        <div className="h-48 sm:h-60 touch-pan-y">
+        <AnimateInView minHeightClass="h-48 sm:h-60" className="h-48 sm:h-60 touch-pan-y">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={calData?.monthlyForecast || []}>
               {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
@@ -321,7 +322,9 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                   fill="#f59e0b"
                   stackId={barLayout === 'STACKED' ? 'div' : undefined}
                   radius={barLayout === 'STACKED' && showReceived ? [0, 0, 0, 0] : [4, 4, 0, 0]}
-                  isAnimationActive={false}
+                  isAnimationActive={isMobile}
+                  animationDuration={650}
+                  animationEasing="ease-out"
                 />
               )}
               {showReceived && (
@@ -331,12 +334,14 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                   fill="#10b981"
                   stackId={barLayout === 'STACKED' ? 'div' : undefined}
                   radius={[4, 4, 0, 0]}
-                  isAnimationActive={false}
+                  isAnimationActive={isMobile}
+                  animationDuration={650}
+                  animationEasing="ease-out"
                 />
               )}
             </BarChart>
           </ResponsiveContainer>
-        </div>
+        </AnimateInView>
       </div>
 
       {/* Payout Ledger */}

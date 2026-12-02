@@ -6,6 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import { usePrivacy } from '../context/PrivacyContext';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { AnimateInView } from './AnimateInView';
 
 interface AllocationChartsProps {
   summary: PortfolioSummary;
@@ -40,7 +41,7 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) =
           Sector Allocation
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 items-center">
-          <div className="h-44 sm:h-52 relative">
+          <AnimateInView minHeightClass="h-44 sm:h-52" className="h-44 sm:h-52 relative">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -50,7 +51,9 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) =
                   innerRadius={isMobile ? 44 : 54}
                   outerRadius={isMobile ? 68 : 82}
                   paddingAngle={2}
-                  isAnimationActive={false}
+                  isAnimationActive={isMobile}
+                  animationDuration={700}
+                  animationEasing="ease-out"
                   onMouseEnter={(_, idx) => setActiveIndex(idx)}
                   onMouseLeave={() => setActiveIndex(null)}
                 >
@@ -91,7 +94,7 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) =
                 </span>
               </div>
             )}
-          </div>
+          </AnimateInView>
 
           <div className="space-y-1.5 sm:space-y-2 max-h-40 sm:max-h-52 overflow-y-auto pr-1">
             {summary.sectors.map((s) => (
@@ -116,7 +119,7 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) =
           <h2 className="text-xs sm:text-sm font-semibold tracking-tight uppercase text-slate-900 dark:text-white mb-3">
             Asset Class & Concentration
           </h2>
-          <div className="space-y-2.5">
+          <AnimateInView minHeightClass="min-h-[60px]" className="space-y-2.5">
             {summary.assetClasses.map((ac) => (
               <div key={ac.name} className="space-y-1">
                 <div className="flex justify-between text-xs">
@@ -124,11 +127,11 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) =
                   <span className="font-mono font-semibold text-slate-900 dark:text-white">{ac.percentage}%</span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-[#1a1e28] overflow-hidden">
-                  <div className="h-full rounded-full" style={{ width: `${ac.percentage}%`, backgroundColor: ac.color }} />
+                  <div className="h-full rounded-full animate-progress" style={{ width: `${ac.percentage}%`, backgroundColor: ac.color }} />
                 </div>
               </div>
             ))}
-          </div>
+          </AnimateInView>
         </div>
 
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] space-y-2">

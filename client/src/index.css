@@ -130,6 +130,20 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   animation: sheetUp 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
 }
 
+@keyframes progressGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-progress {
+  transform-origin: left center;
+  animation: progressGrow 700ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
 /* Extra top safe-area breathing room strictly on iOS mobile (keeps Android & desktop at exact h-14) */
 @media (max-width: 639px) {
   @supports (-webkit-touch-callout: none) {
@@ -141,4 +155,38 @@ html.dark ::-webkit-scrollbar-thumb:hover {
       top: calc(4.125rem + env(safe-area-inset-top));
     }
   }
+}
+
+/* Leaflet zoom controls dark & light styling */
+.leaflet-bar {
+  border: 1px solid rgba(226, 232, 240, 0.9) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12) !important;
+}
+
+.leaflet-bar a {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  color: #0f172a !important;
+  border-bottom-color: rgba(226, 232, 240, 0.9) !important;
+}
+
+html.dark .leaflet-bar {
+  border-color: #242838 !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45) !important;
+}
+
+html.dark .leaflet-bar a {
+  background-color: rgba(16, 18, 23, 0.92) !important;
+  color: #f4f4f5 !important;
+  border-bottom-color: #242838 !important;
+}
+
+html.dark .leaflet-bar a:hover {
+  background-color: #1a1f2b !important;
+}
+
+html.dark .leaflet-bar a.leaflet-disabled {
+  background-color: rgba(16, 18, 23, 0.65) !important;
+  color: #52525b !important;
 }

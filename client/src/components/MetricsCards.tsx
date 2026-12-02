@@ -79,7 +79,7 @@ export const MetricsCards: React.FC<MetricsCardsProps> = ({ summary, onSelectSto
           </div>
           <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-[#1a1e28] mt-2 overflow-hidden">
             <div
-              className="h-full rounded-full bg-sky-500"
+              className="h-full rounded-full bg-sky-500 animate-progress"
               style={{ width: `${summary.diversificationScore}%` }}
             />
           </div>

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { CryptoAssetQuote, FearGreedResponse } from '../types';
 import { ApiService } from '../services/api';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 export type CryptoTab = 'crypto_overview' | 'crypto_holdings' | 'crypto_staking';
 
@@ -69,6 +70,7 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
   currency = 'EUR',
   onCryptoChanged
 }) => {
+  const isMobile = useIsMobile();
   const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
   const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -305,7 +307,7 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
             <div className="h-44">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={enriched.rows} dataKey="value" nameKey="symbol" innerRadius={42} outerRadius={68} paddingAngle={2} isAnimationActive={false}>
+                  <Pie data={enriched.rows} dataKey="value" nameKey="symbol" innerRadius={42} outerRadius={68} paddingAngle={2} isAnimationActive={isMobile} animationDuration={700} animationEasing="ease-out">
                     {enriched.rows.map((r) => (
                       <Cell key={r.id} fill={r.color} stroke="transparent" />
                     ))}

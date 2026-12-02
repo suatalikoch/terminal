@@ -671,12 +671,12 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                       );
                     }}
                   />
-                  <Area type="linear" dataKey="totalValue" name="Total Portfolio" stroke="#10b981" fill="#10b981" fillOpacity={0.25} isAnimationActive={false} />
+                  <Area type="linear" dataKey="totalValue" name="Total Portfolio" stroke="#10b981" fill="#10b981" fillOpacity={0.25} isAnimationActive={isMobile} animationDuration={750} animationEasing="ease-out" />
                   {showPrincipal && (
-                    <Area type="linear" dataKey="principal" name="Contributions" stroke="#22d3ee" fill="#22d3ee" fillOpacity={0.15} isAnimationActive={false} />
+                    <Area type="linear" dataKey="principal" name="Contributions" stroke="#22d3ee" fill="#22d3ee" fillOpacity={0.15} isAnimationActive={isMobile} animationDuration={750} animationEasing="ease-out" />
                   )}
                   {showLumpSum && (
-                    <Area type="linear" dataKey="lumpSum" name="Lump Sum" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.08} strokeDasharray="4 4" isAnimationActive={false} />
+                    <Area type="linear" dataKey="lumpSum" name="Lump Sum" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.08} strokeDasharray="4 4" isAnimationActive={isMobile} animationDuration={750} animationEasing="ease-out" />
                   )}
                   {showFireTarget && annualSpending > 0 && (
                     <ReferenceLine
