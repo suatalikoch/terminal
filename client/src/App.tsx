@@ -1,7 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef, Suspense, lazy } from 'react';
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
-import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { hapticTap } from './utils/haptics';
 import { RefreshCw, AlertCircle, Lock, Search, Eye, Sun, FileText, Download } from 'lucide-react';
@@ -503,6 +502,7 @@ function TerminalApp() {
       return;
     }
     try {
+      const { BiometricAuth } = await import('@aparajita/capacitor-biometric-auth');
       const info = await BiometricAuth.checkBiometry();
       if (!info.isAvailable && !info.deviceIsSecure) {
         setExited(false);
@@ -586,7 +586,7 @@ function TerminalApp() {
       style={
         swipeBackX > 0
           ? { transform: `translateX(${swipeBackX * 0.22}px)`, transition: 'none' }
-          : { transition: 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)' }
+          : undefined
       }
     >
       {swipeBackX > 6 && (
