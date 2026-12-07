@@ -1,4 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef, Suspense, lazy } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
 import { RefreshCw, AlertCircle, Lock, Search, Eye, Sun, FileText, Download } from 'lucide-react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { PrivacyProvider, usePrivacy } from './context/PrivacyContext';
@@ -89,6 +91,17 @@ function TerminalApp() {
   const pullStartRef = useRef<{ x: number; y: number } | null>(null);
   const pullDistRef = useRef(0);
   const { toggleTheme, resolvedTheme } = useTheme();
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    void StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
+    void StatusBar.setStyle({
+      style: resolvedTheme === 'dark' ? Style.Dark : Style.Light,
+    }).catch(() => {});
+    void StatusBar.setBackgroundColor({
+      color: resolvedTheme === 'dark' ? '#08090c' : '#f8fafc',
+    }).catch(() => {});
+  }, [resolvedTheme]);
   const { togglePrivacyMode, isPrivacyMode } = usePrivacy();
   const { openContextMenu } = useContextMenu();
 

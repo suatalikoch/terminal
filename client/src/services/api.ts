@@ -16,8 +16,13 @@ import {
   CryptoPricesResponse
 } from '../types';
 
+const API_BASE = (
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL || ''
+).replace(/\/+$/, '');
+
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(url, {
+  const fullUrl = API_BASE && url.startsWith('/') ? `${API_BASE}${url}` : url;
+  const res = await fetch(fullUrl, {
     ...options,
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
   });
