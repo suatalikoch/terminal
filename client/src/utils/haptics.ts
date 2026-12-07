@@ -1,13 +1,16 @@
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
+
 /**
- * Lightweight Apple-style haptic feedback for touchscreens (coarse pointer).
- * Safely no-ops on desktop or browsers without Vibration API support.
+ * Native Capacitor haptics on iOS/Android, with Vibration API fallback on web.
+ * Safely no-ops on desktop or unsupported browsers.
  */
 function isTouchDevice(): boolean {
   if (typeof window === 'undefined') return false;
   return window.matchMedia?.('(pointer: coarse)').matches ?? 'ontouchstart' in window;
 }
 
-export function hapticTap(durationMs = 8): void {
+function webVibrate(durationMs: number): void {
   if (!isTouchDevice() || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
   try {
     navigator.vibrate(durationMs);
@@ -16,10 +19,26 @@ export function hapticTap(durationMs = 8): void {
   }
 }
 
+export function hapticTap(durationMs = 8): void {
+  if (Capacitor.isNativePlatform()) {
+    void Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+    return;
+  }
+  webVibrate(durationMs);
+}
+
 export function hapticSelection(): void {
-  hapticTap(10);
+  if (Capacitor.isNativePlatform()) {
+    void Haptics.selectionChanged().catch(() => {});
+    return;
+  }
+  webVibrate(10);
 }
 
 export function hapticImpact(): void {
-  hapticTap(16);
+  if (Capacitor.isNativePlatform()) {
+    void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {});
+    return;
+  }
+  webVibrate(16);
 }

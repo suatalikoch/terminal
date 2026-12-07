@@ -1,4 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
+import { Motion } from '@capacitor/motion';
+import { hapticImpact } from '../utils/haptics';
 
 interface PrivacyContextType {
   isPrivacyMode: boolean;
@@ -42,11 +45,8 @@ export const PrivacyProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Mobile gesture: flip phone face-down or upside-down to toggle Privacy Mode
   useEffect(() => {
-    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return;
-
-    const onOrientation = (e: DeviceOrientationEvent) => {
-      const beta = e.beta; // -180..180 (0 = flat face-up, +90 = upright, < -45 = upside-down, ±180 = face-down)
-      if (beta === null) return;
+    const handleOrientation = (beta: number | null | undefined) => {
+      if (beta === null || beta === undefined) return;
 
       const isFlipped = Math.abs(beta) > 135 || beta < -45;
       const isUpright = beta > -20 && beta < 115;
@@ -56,13 +56,7 @@ export const PrivacyProvider: React.FC<{ children: React.ReactNode }> = ({ child
         wasFlippedRef.current = true;
         lastToggleTsRef.current = now;
         setIsPrivacyMode((prev) => !prev);
-        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-          try {
-            navigator.vibrate(35);
-          } catch {
-            // ignore
-          }
-        }
+        hapticImpact();
       } else if (isUpright && wasFlippedRef.current) {
         wasFlippedRef.current = false;
       }
@@ -74,6 +68,38 @@ export const PrivacyProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
+
+    if (Capacitor.isNativePlatform()) {
+      let handle: PluginListenerHandle | null = null;
+      let cancelled = false;
+      Motion.addListener('orientation', (event) => {
+        handleOrientation(event.beta);
+      })
+        .then((listener) => {
+          if (cancelled) {
+            void listener.remove();
+          } else {
+            handle = listener;
+          }
+        })
+        .catch(() => {
+          // ignore if motion sensor unavailable
+        });
+
+      return () => {
+        cancelled = true;
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+        if (handle) void handle.remove();
+      };
+    }
+
+    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) {
+      return () => {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      };
+    }
+
+    const onOrientation = (e: DeviceOrientationEvent) => handleOrientation(e.beta);
 
     const DeviceOrient = window.DeviceOrientationEvent as unknown as {
       requestPermission?: () => Promise<'granted' | 'denied'>;
