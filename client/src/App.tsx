@@ -94,6 +94,7 @@ function TerminalApp() {
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
+    void StatusBar.show().catch(() => {});
     void StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
     void StatusBar.setStyle({
       style: resolvedTheme === 'dark' ? Style.Dark : Style.Light,
