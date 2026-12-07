@@ -126,12 +126,9 @@ function TerminalApp() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     void StatusBar.show().catch(() => {});
-    void StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {});
+    void StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {});
     void StatusBar.setStyle({
       style: resolvedTheme === 'dark' ? Style.Dark : Style.Light,
-    }).catch(() => {});
-    void StatusBar.setBackgroundColor({
-      color: resolvedTheme === 'dark' ? '#08090c' : '#f8fafc',
     }).catch(() => {});
   }, [resolvedTheme]);
   const { togglePrivacyMode, isPrivacyMode } = usePrivacy();
@@ -484,18 +481,6 @@ function TerminalApp() {
     setWebsitePage(null);
   };
 
-  if (websitePage === 'home') {
-    return <LandingPage onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
-  }
-
-  if (websitePage === 'docs') {
-    return <DocsPage onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
-  }
-
-  if (websitePage === 'changelog') {
-    return <ChangelogPage onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
-  }
-
   const handleResumeSession = useCallback(async () => {
     if (!Capacitor.isNativePlatform()) {
       setExited(false);
@@ -524,6 +509,18 @@ function TerminalApp() {
       void handleResumeSession();
     }
   }, [exited, handleResumeSession]);
+
+  if (websitePage === 'home') {
+    return <LandingPage onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
+  }
+
+  if (websitePage === 'docs') {
+    return <DocsPage onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
+  }
+
+  if (websitePage === 'changelog') {
+    return <ChangelogPage onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
+  }
 
   if (exited) {
     return (

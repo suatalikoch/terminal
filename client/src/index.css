@@ -144,7 +144,16 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   animation: progressGrow 700ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
-/* Extra top safe-area breathing room strictly on iOS mobile (keeps Android & desktop at exact h-14) */
+/* Top safe-area inset for edge-to-edge mobile (Android & iOS); evaluates to 0px on desktop */
+.ios-safe-topbar {
+  height: calc(3.5rem + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+}
+.ios-sticky-subbar {
+  top: calc(3.5rem + env(safe-area-inset-top));
+}
+
+/* Extra top safe-area breathing room strictly on iOS mobile */
 @media (max-width: 639px) {
   @supports (-webkit-touch-callout: none) {
     .ios-safe-topbar {
