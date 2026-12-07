@@ -3,6 +3,7 @@ import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { hapticTap } from './utils/haptics';
 import { RefreshCw, AlertCircle, Lock, Search, Eye, Sun, FileText, Download } from 'lucide-react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { PrivacyProvider, usePrivacy } from './context/PrivacyContext';
@@ -92,6 +93,9 @@ function TerminalApp() {
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const pullStartRef = useRef<{ x: number; y: number } | null>(null);
   const pullDistRef = useRef(0);
+  const [swipeBackX, setSwipeBackX] = useState(0);
+  const swipeBackStartRef = useRef<{ x: number; y: number } | null>(null);
+  const swipeBackXRef = useRef(0);
   const { toggleTheme, resolvedTheme } = useTheme();
 
   useEffect(() => {
@@ -294,6 +298,60 @@ function TerminalApp() {
       window.removeEventListener('touchcancel', onTouchEnd);
     };
   }, [websitePage, exited, mobileMenuOpen, commandOpen, pullRefreshing, loadPortfolio]);
+
+  // In-app left-edge swipe-back gesture with visual feedback
+  useEffect(() => {
+    if (websitePage !== null || exited) return;
+    const EDGE_PX = 28;
+    const THRESHOLD_PX = 72;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (mobileMenuOpen || commandOpen || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      if (t.clientX <= EDGE_PX) {
+        swipeBackStartRef.current = { x: t.clientX, y: t.clientY };
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!swipeBackStartRef.current || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - swipeBackStartRef.current.x;
+      const dy = t.clientY - swipeBackStartRef.current.y;
+      if (dx <= 0 || Math.abs(dy) > dx * 0.8) {
+        if (swipeBackXRef.current === 0) swipeBackStartRef.current = null;
+        return;
+      }
+      const next = Math.min(140, dx * 0.65);
+      swipeBackXRef.current = next;
+      setSwipeBackX(next);
+    };
+
+    const finishSwipe = (shouldTrigger: boolean) => {
+      const dist = swipeBackXRef.current;
+      swipeBackStartRef.current = null;
+      swipeBackXRef.current = 0;
+      setSwipeBackX(0);
+      if (shouldTrigger && dist >= THRESHOLD_PX) {
+        hapticTap();
+        window.history.back();
+      }
+    };
+
+    const onTouchEnd = () => finishSwipe(true);
+    const onTouchCancel = () => finishSwipe(false);
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onTouchCancel, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchCancel);
+    };
+  }, [websitePage, exited, mobileMenuOpen, commandOpen]);
 
   // Sync in-app navigation with browser history so mobile swipe-back navigates inside the app
   useEffect(() => {
@@ -525,7 +583,23 @@ function TerminalApp() {
         ])
       }
       className="min-h-screen flex overflow-x-clip bg-[#f8fafc] dark:bg-[#08090c] text-slate-900 dark:text-zinc-100"
+      style={
+        swipeBackX > 0
+          ? { transform: `translateX(${swipeBackX * 0.22}px)`, transition: 'none' }
+          : { transition: 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)' }
+      }
     >
+      {swipeBackX > 6 && (
+        <div
+          className="fixed left-2 top-1/2 -translate-y-1/2 z-50 pointer-events-none flex items-center justify-center w-9 h-9 rounded-full bg-slate-900/80 dark:bg-white/90 text-white dark:text-slate-900 shadow-lg backdrop-blur-md"
+          style={{
+            opacity: Math.min(1, swipeBackX / 72),
+            transform: `translate(${Math.min(16, swipeBackX * 0.18)}px, -50%) scale(${0.75 + Math.min(0.25, (swipeBackX / 72) * 0.25)})`,
+          }}
+        >
+          <span className="text-sm font-bold leading-none">←</span>
+        </div>
+      )}
       <Sidebar
         workspace={workspace}
         onSwitchWorkspace={handleSwitchWorkspace}
