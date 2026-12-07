@@ -789,7 +789,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
               <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#94a3b8' }} />
               <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v}`} />
               <Tooltip
-                formatter={(val: number) => fmtDec(val)}
+                formatter={(val) => fmtDec(Number(val ?? 0))}
                 contentStyle={{
                   backgroundColor: isDark ? '#12141a' : '#ffffff',
                   borderColor: isDark ? '#242838' : '#e2e8f0',

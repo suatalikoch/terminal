@@ -312,7 +312,7 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
                       <Cell key={r.id} fill={r.color} stroke="transparent" />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(val: number) => fmt(val)} />
+                  <Tooltip formatter={(val) => fmt(Number(val ?? 0))} />
                 </PieChart>
               </ResponsiveContainer>
             </div>

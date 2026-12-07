@@ -653,7 +653,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                   <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} />
                   <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v}`} />
                   <Tooltip
-                    formatter={(val: number) => fmt(val)}
+                    formatter={(val) => fmt(Number(val ?? 0))}
                     contentStyle={{
                       backgroundColor: isDark ? '#12141a' : '#ffffff',
                       borderColor: isDark ? '#242838' : '#e2e8f0',
@@ -697,7 +697,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                           <Cell key={c.name} fill={c.color} stroke="transparent" />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(val: number) => fmt(val)} />
+                      <Tooltip formatter={(val) => fmt(Number(val ?? 0))} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
@@ -1151,7 +1151,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                   <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(m) => `${m}m`} />
                   <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
                   <Tooltip
-                    formatter={(val: number, name: string) => [fmt(val), name === 'accelerated' ? `${debtStrategy} (+Extra)` : 'Minimums Only']}
+                    formatter={(val, name) => [fmt(Number(val ?? 0)), name === 'accelerated' ? `${debtStrategy} (+Extra)` : 'Minimums Only']}
                     labelFormatter={(m) => `Month ${m}`}
                     contentStyle={{
                       backgroundColor: isDark ? '#12141a' : '#ffffff',

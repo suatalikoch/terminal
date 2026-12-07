@@ -631,7 +631,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                     ))}
                   </Pie>
                   <Tooltip
-                    formatter={(value: number, _name: string, props: any) => [`${value}%`, props?.payload?.ticker || _name]}
+                    formatter={(value, _name, props: any) => [`${value ?? 0}%`, props?.payload?.ticker || String(_name ?? '')]}
                     contentStyle={{
                       backgroundColor: isDark ? '#12141a' : '#ffffff',
                       borderColor: isDark ? '#242838' : '#e2e8f0',

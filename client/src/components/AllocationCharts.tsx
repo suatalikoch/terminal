@@ -67,7 +67,7 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = React.memo(({ s
                   ))}
                 </Pie>
                 <Tooltip
-                  formatter={(value: number) => fmt(value)}
+                  formatter={(value) => fmt(Number(value ?? 0))}
                   wrapperStyle={{ zIndex: 20, pointerEvents: 'none' }}
                   contentStyle={{
                     backgroundColor: isDark ? '#12141a' : '#ffffff',
