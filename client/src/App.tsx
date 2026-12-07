@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef, Suspense, lazy } from 'react';
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
+import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { RefreshCw, AlertCircle, Lock, Search, Eye, Sun, FileText, Download } from 'lucide-react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
@@ -438,6 +439,34 @@ function TerminalApp() {
     return <ChangelogPage onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
   }
 
+  const handleResumeSession = useCallback(async () => {
+    if (!Capacitor.isNativePlatform()) {
+      setExited(false);
+      return;
+    }
+    try {
+      const info = await BiometricAuth.checkBiometry();
+      if (!info.isAvailable && !info.deviceIsSecure) {
+        setExited(false);
+        return;
+      }
+      await BiometricAuth.authenticate({
+        reason: 'Unlock Terminal',
+        cancelTitle: 'Cancel',
+        allowDeviceCredential: true,
+      });
+      setExited(false);
+    } catch {
+      // User cancelled or authentication failed; stay locked
+    }
+  }, []);
+
+  useEffect(() => {
+    if (exited && Capacitor.isNativePlatform()) {
+      void handleResumeSession();
+    }
+  }, [exited, handleResumeSession]);
+
   if (exited) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] dark:bg-[#08090c] p-4">
@@ -453,10 +482,10 @@ function TerminalApp() {
           </div>
           <div className="space-y-2">
             <button
-              onClick={() => setExited(false)}
+              onClick={() => void handleResumeSession()}
               className="w-full py-2 rounded-lg bg-sky-500 text-white font-semibold text-xs hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
             >
-              Resume Session
+              {Capacitor.isNativePlatform() ? 'Unlock with Biometrics' : 'Resume Session'}
             </button>
             <button
               onClick={() => {
