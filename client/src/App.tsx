@@ -469,11 +469,6 @@ function TerminalApp() {
         ])
       }
       className="min-h-screen flex overflow-x-clip bg-[#f8fafc] dark:bg-[#08090c] text-slate-900 dark:text-zinc-100"
-      style={
-        Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android'
-          ? { paddingTop: 'max(env(safe-area-inset-top), 28px)' }
-          : undefined
-      }
     >
       <Sidebar
         workspace={workspace}
