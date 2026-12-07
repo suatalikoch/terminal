@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef, Suspense, lazy } from 'react';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { RefreshCw, AlertCircle, Lock, Search, Eye, Sun, FileText, Download } from 'lucide-react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
@@ -91,6 +92,32 @@ function TerminalApp() {
   const pullStartRef = useRef<{ x: number; y: number } | null>(null);
   const pullDistRef = useRef(0);
   const { toggleTheme, resolvedTheme } = useTheme();
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let backHandle: PluginListenerHandle | null = null;
+    let cancelled = false;
+    CapApp.addListener('backButton', ({ canGoBack }) => {
+      if (canGoBack) {
+        window.history.back();
+      } else {
+        void CapApp.exitApp();
+      }
+    })
+      .then((handle) => {
+        if (cancelled) {
+          void handle.remove();
+        } else {
+          backHandle = handle;
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+      if (backHandle) void backHandle.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
