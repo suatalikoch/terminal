@@ -15,7 +15,7 @@ interface PositionsTableProps {
 type SortKey = 'name' | 'value' | 'invested' | 'ppl' | 'returnPercent' | 'weight' | 'estimatedDividendYield' | 'projectedAnnualDividend';
 type FilterClass = 'ALL' | 'ETF' | 'Stock';
 
-export const PositionsTable: React.FC<PositionsTableProps> = ({ positions, currency, onSelectStock }) => {
+export const PositionsTable: React.FC<PositionsTableProps> = React.memo(({ positions, currency, onSelectStock }) => {
   const [search, setSearch] = useState('');
   const [filterClass, setFilterClass] = useState<FilterClass>('ALL');
   const [sortKey, setSortKey] = useState<SortKey | null>(null);
@@ -317,4 +317,4 @@ export const PositionsTable: React.FC<PositionsTableProps> = ({ positions, curre
       />
     </div>
   );
-};
+});

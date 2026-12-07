@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "concurrently -n SERVER,CLIENT -c cyan,green \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
     "build": "npm --prefix server run build && npm --prefix client run build",
+    "preview": "concurrently -n SERVER,CLIENT -c cyan,green \"npm --prefix server run start\" \"npm --prefix client run preview\"",
     "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck"
   },
   "devDependencies": {

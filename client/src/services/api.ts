@@ -39,55 +39,127 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
+const PORTFOLIO_STORAGE_KEY = 'p212_cache_portfolio_v1';
 const NEWS_CLIENT_CACHE_TTL_MS = 5 * 60 * 1000;
-const newsClientCache = new Map<string, { data: { articles: NewsArticle[] }; fetchedAt: number }>();
-const newsInFlight = new Map<string, Promise<{ articles: NewsArticle[] }>>();
 
-function cachedNewsRequest(key: string, url: string): Promise<{ articles: NewsArticle[] }> {
-  const cached = newsClientCache.get(key);
-  if (cached && Date.now() - cached.fetchedAt < NEWS_CLIENT_CACHE_TTL_MS) {
-    return Promise.resolve(cached.data);
+const apiCache = new Map<string, { data: unknown; fetchedAt: number }>();
+const inFlightRequests = new Map<string, Promise<unknown>>();
+
+function readStoredPortfolio(): PortfolioSummary | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(PORTFOLIO_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { data?: PortfolioSummary; fetchedAt?: number };
+    if (parsed?.data && Array.isArray(parsed.data.positions)) {
+      return parsed.data;
+    }
+  } catch {
+    // ignore corrupt cache
   }
-  const existing = newsInFlight.get(key);
-  if (existing) return existing;
+  return null;
+}
 
-  const p = request<{ articles: NewsArticle[] }>(url)
+function writeStoredPortfolio(data: PortfolioSummary): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(PORTFOLIO_STORAGE_KEY, JSON.stringify({ data, fetchedAt: Date.now() }));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function cachedGet<T>(
+  key: string,
+  url: string,
+  ttlMs: number,
+  options?: { forceRefresh?: boolean; onSuccess?: (data: T) => void }
+): Promise<T> {
+  if (!options?.forceRefresh) {
+    const cached = apiCache.get(key);
+    if (cached && Date.now() - cached.fetchedAt < ttlMs) {
+      return Promise.resolve(cached.data as T);
+    }
+  }
+
+  const existing = inFlightRequests.get(key);
+  if (existing && !options?.forceRefresh) {
+    return existing as Promise<T>;
+  }
+
+  const p = request<T>(url)
     .then((data) => {
-      newsClientCache.set(key, { data, fetchedAt: Date.now() });
+      apiCache.set(key, { data, fetchedAt: Date.now() });
+      options?.onSuccess?.(data);
       return data;
     })
     .finally(() => {
-      newsInFlight.delete(key);
+      inFlightRequests.delete(key);
     });
-  newsInFlight.set(key, p);
+
+  inFlightRequests.set(key, p);
   return p;
 }
 
 export const ApiService = {
   clearCache: () => {
-    newsClientCache.clear();
-    newsInFlight.clear();
+    apiCache.clear();
+    inFlightRequests.clear();
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(PORTFOLIO_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+    }
     return request<{ success: boolean; message: string }>('/api/cache/clear', { method: 'POST' });
   },
 
-  getPortfolio: (refresh = false) => request<PortfolioSummary>(`/api/portfolio${refresh ? '?refresh=true' : ''}`),
+  getCachedPortfolio: (): PortfolioSummary | null => {
+    const mem = apiCache.get('portfolio');
+    if (mem) return mem.data as PortfolioSummary;
+    return readStoredPortfolio();
+  },
 
-  getPerformance: (range: string) => request<PerformanceSummaryData>(`/api/performance?range=${encodeURIComponent(range)}`),
+  getPortfolio: (refresh = false) =>
+    cachedGet<PortfolioSummary>(
+      'portfolio',
+      `/api/portfolio${refresh ? '?refresh=true' : ''}`,
+      8_000,
+      {
+        forceRefresh: refresh,
+        onSuccess: writeStoredPortfolio
+      }
+    ),
+
+  getPerformance: (range: string) =>
+    cachedGet<PerformanceSummaryData>(
+      `performance:${range}`,
+      `/api/performance?range=${encodeURIComponent(range)}`,
+      45_000
+    ),
 
   getHeatmap: (range: string) =>
-    request<{ range: string; changes: Record<string, number> }>(`/api/heatmap?range=${encodeURIComponent(range)}`),
+    cachedGet<{ range: string; changes: Record<string, number> }>(
+      `heatmap:${range}`,
+      `/api/heatmap?range=${encodeURIComponent(range)}`,
+      45_000
+    ),
 
-  getDividends: () => request<DividendsResponse>('/api/dividends'),
+  getDividends: () => cachedGet<DividendsResponse>('dividends', '/api/dividends', 60_000),
 
-  getDividendCalendar: () => request<DividendCalendarResponse>('/api/dividends/calendar'),
+  getDividendCalendar: () =>
+    cachedGet<DividendCalendarResponse>('dividends:calendar', '/api/dividends/calendar', 60_000),
 
-  getUnifiedCalendar: () => request<{ count: number; events: UnifiedCalendarEvent[] }>('/api/calendar'),
+  getUnifiedCalendar: () =>
+    cachedGet<{ count: number; events: UnifiedCalendarEvent[] }>('calendar', '/api/calendar', 60_000),
 
-  getPies: () => request<{ count: number; pies: PieRecord[] }>('/api/pies'),
+  getPies: () => cachedGet<{ count: number; pies: PieRecord[] }>('pies', '/api/pies', 60_000),
 
-  getOrders: () => request<{ count: number; orders: OrderRecord[] }>('/api/orders'),
+  getOrders: () => cachedGet<{ count: number; orders: OrderRecord[] }>('orders', '/api/orders', 60_000),
 
-  getTransactions: () => request<{ count: number; transactions: CashTransactionRecord[] }>('/api/transactions'),
+  getTransactions: () =>
+    cachedGet<{ count: number; transactions: CashTransactionRecord[] }>('transactions', '/api/transactions', 60_000),
 
   calculateRebalance: (targets: RebalanceTarget[], additionalCash: number) =>
     request<{ actions: RebalanceAction[] }>('/api/rebalance', {
@@ -98,19 +170,30 @@ export const ApiService = {
   getRateLimits: () => request<RateLimitStatusItem[]>('/api/rate-limits'),
 
   getInstrumentDetail: (ticker: string, range: string = '1Y') =>
-    request<InstrumentDetailResponse>(`/api/instrument/${encodeURIComponent(ticker)}?range=${encodeURIComponent(range)}`),
+    cachedGet<InstrumentDetailResponse>(
+      `instrument:${ticker}:${range}`,
+      `/api/instrument/${encodeURIComponent(ticker)}?range=${encodeURIComponent(range)}`,
+      30_000
+    ),
 
   searchTickers: (query: string) =>
     request<{
       results: Array<{ symbol: string; name: string; exchange: string; type: string; sector?: string }>;
     }>(`/api/tickers/search?q=${encodeURIComponent(query)}`),
 
-  getStockNews: () => cachedNewsRequest('stocks', '/api/news/stocks'),
+  getStockNews: () =>
+    cachedGet<{ articles: NewsArticle[] }>('news:stocks', '/api/news/stocks', NEWS_CLIENT_CACHE_TTL_MS),
 
-  getMacroNews: () => cachedNewsRequest('macro', '/api/news/macro'),
+  getMacroNews: () =>
+    cachedGet<{ articles: NewsArticle[] }>('news:macro', '/api/news/macro', NEWS_CLIENT_CACHE_TTL_MS),
 
-  getFearGreed: () => request<FearGreedResponse>('/api/market/fear-greed'),
+  getFearGreed: () =>
+    cachedGet<FearGreedResponse>('market:fear-greed', '/api/market/fear-greed', 5 * 60 * 1000),
 
   getCryptoPrices: (currency: string = 'EUR') =>
-    request<CryptoPricesResponse>(`/api/crypto/prices?currency=${encodeURIComponent(currency)}`)
+    cachedGet<CryptoPricesResponse>(
+      `crypto:prices:${currency}`,
+      `/api/crypto/prices?currency=${encodeURIComponent(currency)}`,
+      30_000
+    )
 };

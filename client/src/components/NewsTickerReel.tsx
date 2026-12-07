@@ -7,7 +7,7 @@ interface NewsTickerReelProps {
   onSelectStock?: (ticker: string) => void;
 }
 
-export const NewsTickerReel: React.FC<NewsTickerReelProps> = ({ onSelectStock }) => {
+export const NewsTickerReel: React.FC<NewsTickerReelProps> = React.memo(({ onSelectStock }) => {
   const [articles, setArticles] = useState<NewsArticle[]>([]);
 
   useEffect(() => {
@@ -100,4 +100,4 @@ export const NewsTickerReel: React.FC<NewsTickerReelProps> = ({ onSelectStock })
       </div>
     </div>
   );
-};
+});

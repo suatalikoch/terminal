@@ -28,7 +28,7 @@ type DisplayMode = 'PERCENT' | 'VALUE';
 
 const RANGES: TimeRange[] = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', 'MAX'];
 
-export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) => {
+export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ summary }) => {
   const isMobile = useIsMobile();
   const [range, setRange] = useState<TimeRange>(() => {
     const saved = localStorage.getItem('p212_chart_range') as TimeRange | null;
@@ -773,4 +773,4 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = ({ summary }) =
       </div>
     </div>
   );
-};
+});

@@ -7,7 +7,7 @@ interface MetricsCardsProps {
   onSelectStock?: (ticker: string) => void;
 }
 
-export const MetricsCards: React.FC<MetricsCardsProps> = ({ summary, onSelectStock }) => {
+export const MetricsCards: React.FC<MetricsCardsProps> = React.memo(({ summary, onSelectStock }) => {
   const curr =
     summary.currency === 'EUR' ? '€' : summary.currency === 'USD' ? '$' : summary.currency === 'GBP' ? '£' : `${summary.currency} `;
   const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -140,4 +140,4 @@ export const MetricsCards: React.FC<MetricsCardsProps> = ({ summary, onSelectSto
       )}
     </div>
   );
-};
+});

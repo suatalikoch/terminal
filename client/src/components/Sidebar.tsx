@@ -523,24 +523,21 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         onPointerCancel={() => finishDrag(false)}
         className="md:hidden fixed bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-14px))] left-3 right-3 max-w-[calc(100vw-24px)] sm:max-w-md mx-auto z-50 rounded-full bg-white/38 dark:bg-[#0e121b]/42 backdrop-blur-[6px] backdrop-saturate-150 border border-slate-200/70 dark:border-white/15 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] px-1.5 py-1.5 flex items-center justify-around gap-0.5 overflow-visible touch-none select-none"
       >
-        {/* Sliding Liquid-Glass Lens Indicator */}
+        {/* Sliding Liquid-Glass Lens Indicator (100% GPU translate3d + scale) */}
         {(dragState || (activeSlotIdx >= 0 && pillRect)) && (
           <div
             aria-hidden="true"
             style={{
+              left: 0,
+              width: `${dragState ? dragState.pillWidth : pillRect!.width}px`,
               ...(dragState
                 ? {
-                    left: `${dragState.leftPx}px`,
-                    width: `${dragState.pillWidth}px`,
-                    transform: 'translate3d(0,0,0) scale(1.36, 1.62)',
-                    transition: 'transform 180ms cubic-bezier(0.32, 0.72, 0, 1)'
+                    transform: `translate3d(${dragState.leftPx}px, 0, 0) scale(1.36, 1.62)`,
+                    transition: 'none'
                   }
                 : {
-                    left: `${pillRect!.left}px`,
-                    width: `${pillRect!.width}px`,
-                    transform: tapAnimating ? 'translate3d(0,0,0) scale(1.32, 1.56)' : 'translate3d(0,0,0) scale(1, 1)',
-                    transition:
-                      'left 360ms cubic-bezier(0.32, 0.72, 0, 1), width 360ms cubic-bezier(0.32, 0.72, 0, 1), transform 220ms cubic-bezier(0.32, 0.72, 0, 1)'
+                    transform: `translate3d(${pillRect!.left}px, 0, 0) scale(${tapAnimating ? '1.32, 1.56' : '1, 1'})`,
+                    transition: 'transform 340ms cubic-bezier(0.32, 0.72, 0, 1)'
                   }),
               backdropFilter:
                 typeof CSS !== 'undefined' && CSS.supports('backdrop-filter', 'url(#liquid-glass-refract)')

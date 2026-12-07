@@ -12,7 +12,7 @@ interface AllocationChartsProps {
   summary: PortfolioSummary;
 }
 
-export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) => {
+export const AllocationCharts: React.FC<AllocationChartsProps> = React.memo(({ summary }) => {
   const isMobile = useIsMobile();
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
@@ -156,4 +156,4 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = ({ summary }) =
       </div>
     </div>
   );
-};
+});

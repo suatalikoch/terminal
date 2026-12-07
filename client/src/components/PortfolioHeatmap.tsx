@@ -130,7 +130,7 @@ function getTileStyle(returnPct: number) {
   return 'bg-slate-200/60 dark:bg-[#1a1f2c] border-slate-300/70 dark:border-[#2a3142] text-slate-900 dark:text-zinc-100';
 }
 
-export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = ({ positions, currency, onSelectStock }) => {
+export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ positions, currency, onSelectStock }) => {
   const [range, setRange] = useState<HeatmapRange>(() => {
     const saved = localStorage.getItem('p212_heatmap_range') as HeatmapRange | null;
     return saved && HEATMAP_RANGES.some((r) => r.id === saved) ? saved : '1D';
@@ -492,4 +492,4 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = ({ positions, c
       </div>
     </div>
   );
-};
+});

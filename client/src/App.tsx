@@ -23,19 +23,28 @@ import { ApiService } from './services/api';
 import { PortfolioSummary } from './types';
 import { exportPositionsCsv, printExecutiveReport } from './utils/exportUtils';
 
-const PiesView = lazy(() => import('./components/PiesView').then((m) => ({ default: m.PiesView })));
-const DividendsView = lazy(() => import('./components/DividendsView').then((m) => ({ default: m.DividendsView })));
-const OrdersView = lazy(() => import('./components/OrdersView').then((m) => ({ default: m.OrdersView })));
+const loadPiesView = () => import('./components/PiesView');
+const loadDividendsView = () => import('./components/DividendsView');
+const loadOrdersView = () => import('./components/OrdersView');
+const loadStockDetailView = () => import('./components/StockDetailView');
+const loadMacroNewsView = () => import('./components/MacroNewsView');
+const loadAnalyticsView = () => import('./components/AnalyticsView');
+const loadWatchlistView = () => import('./components/WatchlistView');
+const loadSettingsView = () => import('./components/SettingsView');
+
+const PiesView = lazy(() => loadPiesView().then((m) => ({ default: m.PiesView })));
+const DividendsView = lazy(() => loadDividendsView().then((m) => ({ default: m.DividendsView })));
+const OrdersView = lazy(() => loadOrdersView().then((m) => ({ default: m.OrdersView })));
 const RebalancerView = lazy(() => import('./components/RebalancerView').then((m) => ({ default: m.RebalancerView })));
 const SimulatorView = lazy(() => import('./components/SimulatorView').then((m) => ({ default: m.SimulatorView })));
-const SettingsView = lazy(() => import('./components/SettingsView').then((m) => ({ default: m.SettingsView })));
-const StockDetailView = lazy(() => import('./components/StockDetailView').then((m) => ({ default: m.StockDetailView })));
+const SettingsView = lazy(() => loadSettingsView().then((m) => ({ default: m.SettingsView })));
+const StockDetailView = lazy(() => loadStockDetailView().then((m) => ({ default: m.StockDetailView })));
 const StockNewsView = lazy(() => import('./components/StockNewsView').then((m) => ({ default: m.StockNewsView })));
-const MacroNewsView = lazy(() => import('./components/MacroNewsView').then((m) => ({ default: m.MacroNewsView })));
+const MacroNewsView = lazy(() => loadMacroNewsView().then((m) => ({ default: m.MacroNewsView })));
 const CashFlowView = lazy(() => import('./components/CashFlowView').then((m) => ({ default: m.CashFlowView })));
-const AnalyticsView = lazy(() => import('./components/AnalyticsView').then((m) => ({ default: m.AnalyticsView })));
+const AnalyticsView = lazy(() => loadAnalyticsView().then((m) => ({ default: m.AnalyticsView })));
 const TaxView = lazy(() => import('./components/TaxView').then((m) => ({ default: m.TaxView })));
-const WatchlistView = lazy(() => import('./components/WatchlistView').then((m) => ({ default: m.WatchlistView })));
+const WatchlistView = lazy(() => loadWatchlistView().then((m) => ({ default: m.WatchlistView })));
 const CalendarView = lazy(() => import('./components/CalendarView').then((m) => ({ default: m.CalendarView })));
 const GoalsView = lazy(() => import('./components/GoalsView').then((m) => ({ default: m.GoalsView })));
 const FinancesView = lazy(() => import('./components/FinancesView').then((m) => ({ default: m.FinancesView })));
@@ -54,8 +63,8 @@ function TerminalApp() {
     const saved = localStorage.getItem('p212_active_tab') as NavTab | null;
     return saved && VALID_TABS.includes(saved) ? saved : 'overview';
   });
-  const [summary, setSummary] = useState<PortfolioSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [summary, setSummary] = useState<PortfolioSummary | null>(() => ApiService.getCachedPortfolio());
+  const [loading, setLoading] = useState<boolean>(() => !ApiService.getCachedPortfolio());
   const [error, setError] = useState('');
   const [commandOpen, setCommandOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -111,8 +120,38 @@ function TerminalApp() {
   }, []);
 
   useEffect(() => {
-    loadPortfolio(false, false);
+    const hasCached = Boolean(ApiService.getCachedPortfolio());
+    loadPortfolio(false, hasCached);
   }, [loadPortfolio]);
+
+  // Preload primary lazy view chunks during browser idle time for instant tab switches
+  useEffect(() => {
+    if (websitePage !== null || exited || loading) return;
+    const preload = () => {
+      void Promise.allSettled([
+        loadAnalyticsView(),
+        loadPiesView(),
+        loadMacroNewsView(),
+        loadStockDetailView(),
+        loadDividendsView(),
+        loadOrdersView(),
+        loadWatchlistView(),
+        loadSettingsView()
+      ]);
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(preload, { timeout: 2500 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(preload, 1200);
+    return () => window.clearTimeout(timer);
+  }, [websitePage, exited, loading]);
 
   useEffect(() => {
     if (websitePage !== null || exited) return;
@@ -312,6 +351,10 @@ function TerminalApp() {
 
   const handleFinancesChanged = useCallback(() => {
     setFinanceTick((t) => t + 1);
+  }, []);
+
+  const handleSelectOverviewStock = useCallback((ticker: string) => {
+    setSelectedStockStack([{ ticker, fromLabel: 'Portfolio Overview' }]);
   }, []);
 
   const handleSwitchWorkspace = (ws: TerminalWorkspace) => {
@@ -514,24 +557,22 @@ function TerminalApp() {
                 <>
                   {activeTab === 'overview' && (
                     <div className="space-y-5">
-                      <NewsTickerReel
-                        onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Portfolio Overview' }])}
-                      />
+                      <NewsTickerReel onSelectStock={handleSelectOverviewStock} />
                       <MetricsCards
                         summary={summary}
-                        onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Portfolio Overview' }])}
+                        onSelectStock={handleSelectOverviewStock}
                       />
                       <PerformanceChart summary={summary} />
                       <PortfolioHeatmap
                         positions={summary.positions}
                         currency={summary.currency}
-                        onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Portfolio Overview' }])}
+                        onSelectStock={handleSelectOverviewStock}
                       />
                       <AllocationCharts summary={summary} />
                       <PositionsTable
                         positions={summary.positions}
                         currency={summary.currency}
-                        onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Portfolio Overview' }])}
+                        onSelectStock={handleSelectOverviewStock}
                       />
                     </div>
                   )}
