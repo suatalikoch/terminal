@@ -287,8 +287,8 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={calData?.monthlyForecast || []}>
               {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
-              <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} />
-              <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v}`} />
+              <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+              <YAxis orientation="right" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
               <Tooltip
                 position={isMobile ? { y: 4 } : undefined}
                 wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
@@ -322,7 +322,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                   fill="#f59e0b"
                   stackId={barLayout === 'STACKED' ? 'div' : undefined}
                   radius={barLayout === 'STACKED' && showReceived ? [0, 0, 0, 0] : [4, 4, 0, 0]}
-                  isAnimationActive={isMobile}
+                  isAnimationActive
                   animationDuration={650}
                   animationEasing="ease-out"
                 />
@@ -334,7 +334,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                   fill="#10b981"
                   stackId={barLayout === 'STACKED' ? 'div' : undefined}
                   radius={[4, 4, 0, 0]}
-                  isAnimationActive={isMobile}
+                  isAnimationActive
                   animationDuration={650}
                   animationEasing="ease-out"
                 />

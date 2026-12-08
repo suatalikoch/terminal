@@ -269,16 +269,20 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                 {chartMetric === 'COMBINED' ? (
                   <LineChart data={chartData}>
                     {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
-                    <XAxis dataKey="ticker" tick={{ fontSize: 10, fill: '#94a3b8' }} />
+                    <XAxis dataKey="ticker" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                     <YAxis
                       yAxisId="valAxis"
                       tick={{ fontSize: 10, fill: '#0ea5e9' }}
+                      axisLine={false}
+                      tickLine={false}
                       tickFormatter={(v) => `${curr}${v}`}
                     />
                     <YAxis
                       yAxisId="retAxis"
                       orientation="right"
                       tick={{ fontSize: 10, fill: '#10b981' }}
+                      axisLine={false}
+                      tickLine={false}
                       tickFormatter={(v) => `${v}%`}
                     />
                     <Tooltip
@@ -314,7 +318,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                       stroke="#0ea5e9"
                       strokeWidth={2}
                       dot={{ r: 3, fill: '#0ea5e9' }}
-                      isAnimationActive={isMobile}
+                      isAnimationActive
                       animationDuration={650}
                       animationEasing="ease-out"
                     />
@@ -326,7 +330,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                       stroke="#10b981"
                       strokeWidth={2}
                       dot={{ r: 3, fill: '#10b981' }}
-                      isAnimationActive={isMobile}
+                      isAnimationActive
                       animationDuration={650}
                       animationEasing="ease-out"
                     />
@@ -334,9 +338,12 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                 ) : (
                   <BarChart data={chartData}>
                     {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
-                    <XAxis dataKey="ticker" tick={{ fontSize: 10, fill: '#94a3b8' }} />
+                    <XAxis dataKey="ticker" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                     <YAxis
+                      orientation="right"
                       tick={{ fontSize: 10, fill: '#94a3b8' }}
+                      axisLine={false}
+                      tickLine={false}
                       tickFormatter={(v) => (chartMetric === 'ALLOCATION' ? `${v}%` : `${curr}${v}`)}
                     />
                     <Tooltip
@@ -364,7 +371,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                       }}
                     />
                     {chartMetric === 'PNL' && (
-                      <Bar dataKey="result" name="P&L" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out">
+                      <Bar dataKey="result" name="P&L" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out">
                         {chartData.map((entry) => (
                           <Cell key={entry.fullTicker} fill={entry.result >= 0 ? '#10b981' : '#f43f5e'} />
                         ))}
@@ -372,14 +379,14 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                     )}
                     {chartMetric === 'VALUE_VS_INVESTED' && (
                       <>
-                        <Bar dataKey="invested" name="Invested" fill="#64748b" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
-                        <Bar dataKey="value" name="Value" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
+                        <Bar dataKey="invested" name="Invested" fill="#64748b" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
+                        <Bar dataKey="value" name="Value" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
                       </>
                     )}
                     {chartMetric === 'ALLOCATION' && (
                       <>
-                        <Bar dataKey="targetPct" name="Target %" fill="#94a3b8" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
-                        <Bar dataKey="actualPct" name="Actual %" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
+                        <Bar dataKey="targetPct" name="Target %" fill="#94a3b8" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
+                        <Bar dataKey="actualPct" name="Actual %" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
                       </>
                     )}
                   </BarChart>

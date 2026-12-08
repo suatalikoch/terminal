@@ -66,10 +66,10 @@ function normalizeDividendAmountToEur(item: any, paidOn: string): number {
   const isPreEuro = !isNaN(paidTime) && paidTime < BULGARIA_EURO_DATE_MS;
   const rawAmount = Number(item.amount ?? 0) || 0;
   const amountInEuro = Number(item.amountInEuro ?? 0) || 0;
+  const itemCurr = String(item.currency || (isPreEuro ? 'BGN' : 'EUR')).toUpperCase();
 
-  if (isPreEuro) {
+  if (itemCurr === 'BGN' || isPreEuro) {
     if (amountInEuro > 0) return amountInEuro;
-    const itemCurr = String(item.currency || 'BGN').toUpperCase();
     if (itemCurr !== 'EUR') {
       return Number((rawAmount / BGN_TO_EUR_RATE).toFixed(6));
     }
@@ -514,7 +514,7 @@ export class Trading212Service {
     let endpoint: string | null = '/equity/history/transactions?limit=50';
     let page = 0;
 
-    while (endpoint && page < 15) {
+    while (endpoint && page < 50) {
       try {
         const res = await this.fetchT212<any>(endpoint, key, secret, environment);
         const items = Array.isArray(res?.items) ? res.items : Array.isArray(res) ? res : [];
@@ -522,15 +522,16 @@ export class Trading212Service {
           const dt = item.dateTime || item.date || item.createdTime || new Date().toISOString();
           const dtMs = new Date(dt).getTime();
           const rawCurr = String(item.currency || 'EUR').toUpperCase();
+          const isBgn = rawCurr === 'BGN' || (!rawCurr && !isNaN(dtMs) && dtMs < BULGARIA_EURO_DATE_MS);
           let amt = Number(item.amount) || 0;
-          if (!isNaN(dtMs) && dtMs < BULGARIA_EURO_DATE_MS && rawCurr === 'BGN') {
-            amt = Number((amt / BGN_TO_EUR_RATE).toFixed(2));
+          if (isBgn) {
+            amt = Number((amt / BGN_TO_EUR_RATE).toFixed(6));
           }
           allTx.push({
             id: item.id || `tx-${page}-${idx}`,
             type: String(item.type || 'DEPOSIT').toUpperCase(),
             amount: amt,
-            currency: rawCurr === 'BGN' && !isNaN(dtMs) && dtMs < BULGARIA_EURO_DATE_MS ? 'EUR' : rawCurr,
+            currency: isBgn ? 'EUR' : rawCurr,
             dateTime: dt
           });
         });
@@ -562,36 +563,71 @@ export class Trading212Service {
     const cached = this.cache.get(cacheKey);
     if (cached && Date.now() - cached.timestamp < 60000) return cached.data as OrderRecord[];
 
-    const allOrders: OrderRecord[] = [];
+    const orderMap = new Map<string | number, OrderRecord>();
     let endpoint: string | null = '/equity/history/orders?limit=50';
     let page = 0;
 
-    while (endpoint && page < 15) {
+    while (endpoint && page < 50) {
       try {
         const res = await this.fetchT212<any>(endpoint, key, secret, environment);
         const items = Array.isArray(res?.items) ? res.items : Array.isArray(res) ? res : [];
         items.forEach((item: any, idx: number) => {
           const orderObj = item.order || item;
           const fillObj = item.fill || {};
+          const id = orderObj.id || item.id || `ord-${page}-${idx}`;
           const ticker = orderObj.ticker || item.ticker || 'ORDER';
           const meta = resolveMetadata(ticker);
-          const qty = Number(fillObj.quantity ?? orderObj.filledQuantity ?? item.filledQuantity ?? 0);
-          const val = Number(orderObj.filledValue ?? fillObj.walletImpact?.netValue ?? item.filledValue ?? 0);
-          const price = Number(fillObj.price ?? orderObj.fillPrice ?? item.fillPrice ?? 0) || (qty > 0 && val > 0 ? val / qty : 0);
+          const dtStr = orderObj.createdAt || item.dateCreated || fillObj.filledAt || new Date().toISOString();
+          const dtMs = new Date(dtStr).getTime();
+          const orderCurr = String(fillObj.walletImpact?.currency || orderObj.currency || item.currency || '').toUpperCase();
+          const isBgn = orderCurr === 'BGN' || (!orderCurr && !isNaN(dtMs) && dtMs < BULGARIA_EURO_DATE_MS);
+          const fxDiv = isBgn ? BGN_TO_EUR_RATE : 1;
 
-          allOrders.push({
-            id: orderObj.id || item.id || `ord-${page}-${idx}`,
+          const hasOrderTotalQty = orderObj.filledQuantity !== undefined && orderObj.filledQuantity !== null;
+          const hasOrderTotalVal = orderObj.filledValue !== undefined && orderObj.filledValue !== null;
+          const fillQty = Number(fillObj.quantity ?? orderObj.filledQuantity ?? item.filledQuantity ?? 0);
+          const fillVal = Number(fillObj.walletImpact?.netValue ?? orderObj.filledValue ?? item.filledValue ?? 0) / fxDiv;
+          const totalQty = hasOrderTotalQty ? Number(orderObj.filledQuantity) : fillQty;
+          const totalVal = (hasOrderTotalVal ? Number(orderObj.filledValue) : Number(fillObj.walletImpact?.netValue ?? item.filledValue ?? 0)) / fxDiv;
+          const rawOrderedVal = Number(orderObj.orderedValue ?? (hasOrderTotalVal ? orderObj.filledValue : fillObj.walletImpact?.netValue ?? item.filledValue ?? 0)) / fxDiv;
+          const rawFillPnl = fillObj.walletImpact?.realisedProfitLoss;
+          const fillPnl = typeof rawFillPnl === 'number' ? rawFillPnl / fxDiv : undefined;
+          const existing = orderMap.get(id);
+
+          if (existing) {
+            if (!hasOrderTotalQty) {
+              existing.filledQuantity = Number((existing.filledQuantity + fillQty).toFixed(8));
+            }
+            if (!hasOrderTotalVal) {
+              existing.filledValue = Number((existing.filledValue + fillVal).toFixed(6));
+            }
+            if (fillPnl !== undefined) {
+              existing.realizedPnl = Number(((existing.realizedPnl ?? 0) + fillPnl).toFixed(6));
+            }
+            if (!existing.dateExecuted && (fillObj.filledAt || item.dateExecuted)) {
+              existing.dateExecuted = fillObj.filledAt || item.dateExecuted;
+            }
+            return;
+          }
+
+          const price =
+            Number(fillObj.price ?? orderObj.fillPrice ?? item.fillPrice ?? 0) ||
+            (Math.abs(totalQty) > 0 && Math.abs(totalVal) > 0 ? Math.abs(totalVal / totalQty) : 0);
+
+          orderMap.set(id, {
+            id,
             ticker,
             name: meta.name,
             side: (orderObj.side || item.side || 'BUY').toUpperCase() as 'BUY' | 'SELL',
             type: orderObj.type || item.type || 'MARKET',
             status: String(orderObj.status || item.status || 'FILLED').toUpperCase(),
-            orderedQuantity: Number(orderObj.orderedQuantity ?? qty),
-            filledQuantity: qty,
-            filledValue: Number(val.toFixed(2)),
-            orderedValue: Number((orderObj.orderedValue ?? val).toFixed(2)),
+            orderedQuantity: Number(orderObj.orderedQuantity ?? totalQty),
+            filledQuantity: totalQty,
+            filledValue: Number(totalVal.toFixed(6)),
+            orderedValue: Number(rawOrderedVal.toFixed(6)),
             price: Number(price.toFixed(2)),
-            dateCreated: orderObj.createdAt || item.dateCreated || fillObj.filledAt || new Date().toISOString(),
+            realizedPnl: fillPnl !== undefined ? Number(fillPnl.toFixed(6)) : undefined,
+            dateCreated: dtStr,
             dateExecuted: fillObj.filledAt || item.dateExecuted,
             executor: orderObj.initiatedFrom || item.executor
           });
@@ -609,6 +645,7 @@ export class Trading212Service {
       }
     }
 
+    const allOrders = Array.from(orderMap.values());
     if (allOrders.length > 0) dbService.upsertOrders(environment, allOrders);
     const persisted = dbService.getOrders(environment);
     const result = (persisted.length > 0 ? persisted : allOrders).map((o) => ({

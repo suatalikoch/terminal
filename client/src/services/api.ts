@@ -11,6 +11,7 @@ import {
   RebalanceAction,
   RateLimitStatusItem,
   InstrumentDetailResponse,
+  InstrumentFinancials,
   NewsArticle,
   FearGreedResponse,
   CryptoPricesResponse
@@ -178,7 +179,14 @@ export const ApiService = {
     cachedGet<InstrumentDetailResponse>(
       `instrument:${ticker}:${range}`,
       `/api/instrument/${encodeURIComponent(ticker)}?range=${encodeURIComponent(range)}`,
-      30_000
+      range === '1D' ? 30_000 : 120_000
+    ),
+
+  getInstrumentFinancials: (ticker: string) =>
+    cachedGet<InstrumentFinancials>(
+      `instrument_fin:${ticker}`,
+      `/api/instrument/${encodeURIComponent(ticker)}/financials`,
+      300_000
     ),
 
   searchTickers: (query: string) =>

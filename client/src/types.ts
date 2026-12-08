@@ -248,6 +248,7 @@ export interface OrderRecord {
   filledValue: number;
   orderedValue: number;
   price: number;
+  realizedPnl?: number;
   dateCreated: string;
   dateExecuted?: string;
 }
@@ -299,7 +300,40 @@ export interface InstrumentMarketDetail {
   periodChangePercent: number;
   periodHigh: number;
   periodLow: number;
-  points: Array<{ date: string; price: number }>;
+  points: Array<{ date: string; price: number; open?: number; high?: number; low?: number; close?: number }>;
+}
+
+export interface InstrumentFinancialYear {
+  asOfDate: string;
+  fiscalYear: string;
+  currency: string;
+  revenue: number | null;
+  costOfRevenue: number | null;
+  grossProfit: number | null;
+  operatingIncome: number | null;
+  netIncome: number | null;
+  researchAndDev: number | null;
+  operatingCashFlow: number | null;
+  capEx: number | null;
+  freeCashFlow: number | null;
+  totalAssets: number | null;
+  totalDebt: number | null;
+  stockholdersEquity: number | null;
+  cashAndEquivalents: number | null;
+  grossMarginPct: number | null;
+  operatingMarginPct: number | null;
+  netMarginPct: number | null;
+  fcfMarginPct: number | null;
+  roePct: number | null;
+  roaPct: number | null;
+  debtToEquity: number | null;
+}
+
+export interface InstrumentFinancials {
+  yahooSymbol: string;
+  currency: string;
+  years: InstrumentFinancialYear[];
+  quarters?: InstrumentFinancialYear[];
 }
 
 export interface InstrumentDetailResponse {

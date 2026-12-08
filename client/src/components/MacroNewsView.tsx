@@ -3,7 +3,6 @@ import { Landmark, Globe, Search, ExternalLink, RefreshCw, TrendingUp, TrendingD
 import { ResponsiveContainer, AreaChart, Area, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
 import { MacroCategory, NewsArticle, FearGreedResponse } from '../types';
 import { ApiService } from '../services/api';
-import { useIsMobile } from '../hooks/useIsMobile';
 
 type MacroFilter = 'ALL' | MacroCategory;
 
@@ -80,7 +79,6 @@ const FearGreedGauge: React.FC<{ score: number; rating: string }> = ({ score, ra
 };
 
 export const MacroNewsView: React.FC = () => {
-  const isMobile = useIsMobile();
   const [articles, setArticles] = useState<NewsArticle[]>([]);
   const [fearGreed, setFearGreed] = useState<FearGreedResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -183,7 +181,7 @@ export const MacroNewsView: React.FC = () => {
                       </linearGradient>
                     </defs>
                     <XAxis dataKey="date" hide />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 9, fill: '#94a3b8' }} tickLine={false} axisLine={false} />
+                    <YAxis orientation="right" domain={[0, 100]} tick={{ fontSize: 9, fill: '#94a3b8' }} tickLine={false} axisLine={false} />
                     <RechartsTooltip
                       contentStyle={{
                         backgroundColor: '#12141a',
@@ -201,7 +199,7 @@ export const MacroNewsView: React.FC = () => {
                       stroke={getFgColor(fearGreed.score)}
                       strokeWidth={2}
                       fill="url(#fgGrad)"
-                      isAnimationActive={isMobile}
+                      isAnimationActive
                       animationDuration={750}
                       animationEasing="ease-out"
                     />

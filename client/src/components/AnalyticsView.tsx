@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell } from 'recharts';
-import { ShieldAlert, TrendingUp, Award, Layers, Calendar, Settings } from 'lucide-react';
+import { ShieldAlert, TrendingUp, Award, Layers, Calendar, Settings, Search, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { PerformancePoint, PortfolioSummary } from '../types';
 import { ApiService } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
@@ -16,10 +16,17 @@ interface AnalyticsViewProps {
   onSelectStock: (ticker: string) => void;
 }
 
+type HoldingSortKey = 'name' | 'sector' | 'weight' | 'value' | 'ppl';
+type HoldingFilter = 'ALL' | 'WINNERS' | 'LOSERS';
+
 export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectStock }) => {
   const isMobile = useIsMobile();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [search, setSearch] = useState('');
+  const [pnlFilter, setPnlFilter] = useState<HoldingFilter>('ALL');
+  const [sortKey, setSortKey] = useState<HoldingSortKey | null>(null);
+  const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
   const [perfPoints, setPerfPoints] = useState<PerformancePoint[]>([]);
   const [pnlMode, setPnlMode] = useState<'AMOUNT' | 'PERCENT'>(() => {
     return localStorage.getItem('p212_pnl_contrib_mode') === 'PERCENT' ? 'PERCENT' : 'AMOUNT';
@@ -173,11 +180,69 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
     };
   }, [summary, pnlMode]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [search, pnlFilter, sortKey, sortDir, pageSize]);
+
+  const handleSort = (key: HoldingSortKey) => {
+    if (sortKey !== key) {
+      setSortKey(key);
+      setSortDir('desc');
+    } else if (sortDir === 'desc') {
+      setSortDir('asc');
+    } else {
+      setSortKey(null);
+    }
+  };
+
+  const renderSortIcon = (key: HoldingSortKey) => {
+    if (sortKey !== key) return <ArrowUpDown className="w-3 h-3 text-slate-400 dark:text-zinc-600" />;
+    return sortDir === 'desc' ? (
+      <ArrowDown className="w-3 h-3 text-sky-500" />
+    ) : (
+      <ArrowUp className="w-3 h-3 text-sky-500" />
+    );
+  };
+
+  const tableHoldings = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const base = metrics.sortedByWeight.filter((p) => {
+      if (pnlFilter === 'WINNERS' && p.ppl < 0) return false;
+      if (pnlFilter === 'LOSERS' && p.ppl >= 0) return false;
+      if (
+        q &&
+        !p.ticker.toLowerCase().includes(q) &&
+        !p.name.toLowerCase().includes(q) &&
+        !(p.sector || 'Other').toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    if (!sortKey) return base;
+
+    return [...base].sort((a, b) => {
+      const asc = sortDir === 'asc';
+      if (sortKey === 'name') {
+        return asc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name);
+      }
+      if (sortKey === 'sector') {
+        const sA = a.sector || 'Other';
+        const sB = b.sector || 'Other';
+        return asc ? sA.localeCompare(sB) : sB.localeCompare(sA);
+      }
+      const vA = a[sortKey];
+      const vB = b[sortKey];
+      return asc ? vA - vB : vB - vA;
+    });
+  }, [metrics.sortedByWeight, search, pnlFilter, sortKey, sortDir]);
+
   const paginated = useMemo(() => {
-    if (pageSize === 0) return metrics.sortedByWeight;
+    if (pageSize === 0) return tableHoldings;
     const start = (page - 1) * pageSize;
-    return metrics.sortedByWeight.slice(start, start + pageSize);
-  }, [metrics.sortedByWeight, page, pageSize]);
+    return tableHoldings.slice(start, start + pageSize);
+  }, [tableHoldings, page, pageSize]);
 
   return (
     <div className="space-y-4">
@@ -302,9 +367,12 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={metrics.pnlContributors} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
-                <XAxis dataKey="ticker" tick={{ fontSize: 10, fill: '#94a3b8' }} />
+                <XAxis dataKey="ticker" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                 <YAxis
+                  orientation="right"
                   tick={{ fontSize: 10, fill: '#94a3b8' }}
+                  axisLine={false}
+                  tickLine={false}
                   tickFormatter={(v) =>
                     pnlMode === 'PERCENT' ? `${v > 0 ? '+' : ''}${v}%` : `${curr}${v}`
                   }
@@ -330,7 +398,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                 <Bar
                   dataKey={pnlMode === 'PERCENT' ? 'returnPercent' : 'ppl'}
                   radius={[4, 4, 0, 0]}
-                  isAnimationActive={isMobile}
+                  isAnimationActive
                   animationDuration={650}
                   animationEasing="ease-out"
                 >
@@ -425,78 +493,152 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
 
       {/* Concentration & Risk Breakdown Table */}
       <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-        <div className="p-4 border-b border-slate-200 dark:border-[#1e222d]">
-          <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
-            Holdings Concentration &amp; Return
-          </h2>
+        <div className="p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="flex items-center space-x-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
+              Holdings Concentration &amp; Return
+            </h2>
+            <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+              {tableHoldings.length}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-auto">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter ticker or sector..."
+                className="w-full sm:w-48 pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+              />
+            </div>
+
+            <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
+              {(['ALL', 'WINNERS', 'LOSERS'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setPnlFilter(f)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] shrink-0 whitespace-nowrap transition active:scale-95 cursor-pointer ${
+                    pnlFilter === f
+                      ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
+                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
         {/* Mobile Card List */}
         <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
-          {paginated.map((p) => (
-            <div
-              key={p.ticker}
-              onClick={() => onSelectStock(p.ticker)}
-              className="p-3 flex items-center justify-between gap-2.5 active:bg-slate-50 dark:active:bg-[#141720] cursor-pointer transition"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <HoldingLogo ticker={p.ticker} name={p.name} logoUrl={p.logoUrl} />
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{p.name}</div>
-                  <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate">
-                    {p.ticker} &bull; {p.sector || 'Other'} &bull; <span className="text-sky-600 dark:text-sky-400 font-semibold">{p.weight}%</span>
+          {paginated.length > 0 ? (
+            paginated.map((p) => (
+              <div
+                key={p.ticker}
+                onClick={() => onSelectStock(p.ticker)}
+                className="p-3 flex items-center justify-between gap-2.5 active:bg-slate-50 dark:active:bg-[#141720] cursor-pointer transition"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <HoldingLogo ticker={p.ticker} name={p.name} logoUrl={p.logoUrl} />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{p.name}</div>
+                    <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate">
+                      {p.ticker} &bull; {p.sector || 'Other'} &bull; <span className="text-sky-600 dark:text-sky-400 font-semibold">{p.weight}%</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="text-right font-mono shrink-0">
+                  <div className="text-xs font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(p.value)}</div>
+                  <div className={`text-[10px] font-semibold privacy-mask ${p.ppl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                    {p.ppl >= 0 ? '+' : ''}{fmt(p.ppl)} ({p.returnPercent >= 0 ? '+' : ''}{p.returnPercent}%)
                   </div>
                 </div>
               </div>
-              <div className="text-right font-mono shrink-0">
-                <div className="text-xs font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(p.value)}</div>
-                <div className={`text-[10px] font-semibold privacy-mask ${p.ppl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
-                  {p.ppl >= 0 ? '+' : ''}{fmt(p.ppl)} ({p.returnPercent >= 0 ? '+' : ''}{p.returnPercent}%)
-                </div>
-              </div>
+            ))
+          ) : (
+            <div className="py-8 px-4 text-center text-xs font-mono text-slate-400">
+              No matching holdings found.
             </div>
-          ))}
+          )}
         </div>
 
         <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
-                <th className="py-2.5 px-4">Asset</th>
-                <th className="py-2.5 px-4">Sector</th>
-                <th className="py-2.5 px-4 text-right">Weight</th>
-                <th className="py-2.5 px-4 text-right">Value</th>
-                <th className="py-2.5 px-4 text-right">Unrealized P&amp;L</th>
+                <th onClick={() => handleSort('name')} className="py-2.5 px-4 cursor-pointer hover:text-slate-900 dark:hover:text-white">
+                  <div className="flex items-center space-x-1">
+                    <span>Asset</span>
+                    {renderSortIcon('name')}
+                  </div>
+                </th>
+                <th onClick={() => handleSort('sector')} className="py-2.5 px-4 cursor-pointer hover:text-slate-900 dark:hover:text-white">
+                  <div className="flex items-center space-x-1">
+                    <span>Sector</span>
+                    {renderSortIcon('sector')}
+                  </div>
+                </th>
+                <th onClick={() => handleSort('weight')} className="py-2.5 px-4 text-right cursor-pointer hover:text-slate-900 dark:hover:text-white">
+                  <div className="flex items-center justify-end space-x-1">
+                    <span>Weight</span>
+                    {renderSortIcon('weight')}
+                  </div>
+                </th>
+                <th onClick={() => handleSort('value')} className="py-2.5 px-4 text-right cursor-pointer hover:text-slate-900 dark:hover:text-white">
+                  <div className="flex items-center justify-end space-x-1">
+                    <span>Value</span>
+                    {renderSortIcon('value')}
+                  </div>
+                </th>
+                <th onClick={() => handleSort('ppl')} className="py-2.5 px-4 text-right cursor-pointer hover:text-slate-900 dark:hover:text-white">
+                  <div className="flex items-center justify-end space-x-1">
+                    <span>Unrealized P&amp;L</span>
+                    {renderSortIcon('ppl')}
+                  </div>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a1d26]">
-              {paginated.map((p) => (
-                <tr
-                  key={p.ticker}
-                  onClick={() => onSelectStock(p.ticker)}
-                  className="hover:bg-slate-50 dark:hover:bg-[#141720] cursor-pointer transition"
-                >
-                  <td className="py-2.5 px-4">
-                    <div className="flex items-center space-x-2.5">
-                      <HoldingLogo ticker={p.ticker} name={p.name} logoUrl={p.logoUrl} />
-                      <div>
-                        <div className="font-semibold text-slate-900 dark:text-white">{p.name}</div>
-                        <div className="text-[10px] text-slate-400">{p.ticker}</div>
+              {paginated.length > 0 ? (
+                paginated.map((p) => (
+                  <tr
+                    key={p.ticker}
+                    onClick={() => onSelectStock(p.ticker)}
+                    className="hover:bg-slate-50 dark:hover:bg-[#141720] cursor-pointer transition"
+                  >
+                    <td className="py-2.5 px-4">
+                      <div className="flex items-center space-x-2.5">
+                        <HoldingLogo ticker={p.ticker} name={p.name} logoUrl={p.logoUrl} />
+                        <div>
+                          <div className="font-semibold text-slate-900 dark:text-white">{p.name}</div>
+                          <div className="text-[10px] text-slate-400">{p.ticker}</div>
+                        </div>
                       </div>
-                    </div>
-                  </td>
-                  <td className="py-2.5 px-4 text-slate-500 dark:text-zinc-400">{p.sector || 'Other'}</td>
-                  <td className="py-2.5 px-4 text-right font-semibold text-sky-600 dark:text-sky-400">{p.weight}%</td>
-                  <td className="py-2.5 px-4 text-right text-slate-900 dark:text-white privacy-mask">{fmt(p.value)}</td>
-                  <td className={`py-2.5 px-4 text-right font-semibold privacy-mask ${p.ppl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
-                    {p.ppl >= 0 ? '+' : ''}{fmt(p.ppl)} ({p.returnPercent >= 0 ? '+' : ''}{p.returnPercent}%)
+                    </td>
+                    <td className="py-2.5 px-4 text-slate-500 dark:text-zinc-400">{p.sector || 'Other'}</td>
+                    <td className="py-2.5 px-4 text-right font-semibold text-sky-600 dark:text-sky-400">{p.weight}%</td>
+                    <td className="py-2.5 px-4 text-right text-slate-900 dark:text-white privacy-mask">{fmt(p.value)}</td>
+                    <td className={`py-2.5 px-4 text-right font-semibold privacy-mask ${p.ppl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                      {p.ppl >= 0 ? '+' : ''}{fmt(p.ppl)} ({p.returnPercent >= 0 ? '+' : ''}{p.returnPercent}%)
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={5} className="py-8 text-center text-slate-400">
+                    No matching holdings found.
                   </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>
         <TablePagination
-          totalItems={metrics.sortedByWeight.length}
+          totalItems={tableHoldings.length}
           page={page}
           pageSize={pageSize}
           onPageChange={setPage}

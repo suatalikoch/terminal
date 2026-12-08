@@ -35,6 +35,7 @@ db.exec(`
     filled_value REAL NOT NULL,
     ordered_value REAL NOT NULL,
     price REAL NOT NULL,
+    realized_pnl REAL,
     date_created TEXT NOT NULL,
     date_executed TEXT,
     executor TEXT
@@ -87,6 +88,12 @@ db.exec(`
   );
 `);
 
+try {
+  db.exec(`ALTER TABLE orders ADD COLUMN realized_pnl REAL`);
+} catch {
+  // Column already exists
+}
+
 export const dbService = {
   upsertOrders(env: T212Environment, orders: OrderRecord[]) {
     if (!orders.length) return;
@@ -94,13 +101,14 @@ export const dbService = {
       INSERT INTO orders (
         id, env, ticker, name, side, type, status,
         ordered_quantity, filled_quantity, filled_value, ordered_value,
-        price, date_created, date_executed, executor
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        price, realized_pnl, date_created, date_executed, executor
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         status = excluded.status,
         filled_quantity = excluded.filled_quantity,
         filled_value = excluded.filled_value,
         price = excluded.price,
+        realized_pnl = COALESCE(excluded.realized_pnl, orders.realized_pnl),
         date_executed = excluded.date_executed
     `);
     db.exec('BEGIN');
@@ -119,6 +127,7 @@ export const dbService = {
           o.filledValue,
           o.orderedValue,
           o.price,
+          typeof o.realizedPnl === 'number' ? o.realizedPnl : null,
           o.dateCreated,
           o.dateExecuted || null,
           o.executor || null
@@ -145,6 +154,7 @@ export const dbService = {
       filledValue: Number(r.filled_value),
       orderedValue: Number(r.ordered_value),
       price: Number(r.price),
+      realizedPnl: r.realized_pnl !== null && r.realized_pnl !== undefined ? Number(r.realized_pnl) : undefined,
       dateCreated: String(r.date_created),
       dateExecuted: r.date_executed ? String(r.date_executed) : undefined,
       executor: r.executor ? String(r.executor) : undefined
@@ -158,6 +168,7 @@ export const dbService = {
       VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         amount = excluded.amount,
+        currency = excluded.currency,
         type = excluded.type,
         date_time = excluded.date_time
     `);

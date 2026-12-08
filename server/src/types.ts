@@ -103,6 +103,7 @@ export interface OrderRecord {
   filledValue: number;
   orderedValue: number;
   price: number;
+  realizedPnl?: number;
   dateCreated: string;
   dateExecuted?: string;
   executor?: string;

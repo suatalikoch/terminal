@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -297,6 +297,98 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
       </div>
     );
   };
+
+  const parseChartDateParts = (d: string): { year?: string; month: number; day: number } | null => {
+    if (!d) return null;
+    if (d.includes('-')) {
+      const p = d.split('-');
+      if (p.length >= 3) return { year: p[0], month: Number(p[1]), day: Number(p[2]) };
+    }
+    const datePart = d.split(' ')[0];
+    if (datePart.includes('/')) {
+      const p = datePart.split('/');
+      if (p.length >= 2) return { month: Number(p[0]), day: Number(p[1]) };
+    }
+    return null;
+  };
+
+  const { axisTicks, monthStartDates, dayStartDates } = useMemo(() => {
+    const pts = data?.points;
+    if (!pts?.length || (range !== 'MAX' && range !== '1Y' && range !== 'YTD' && range !== '6M' && range !== '3M' && range !== '1M' && range !== '1W')) {
+      return { axisTicks: undefined, monthStartDates: new Set<string>(), dayStartDates: new Set<string>() };
+    }
+    const minIdxGap = Math.max(1, Math.floor(pts.length * 0.045));
+    const seen = new Set<string>();
+    const monthStarts = new Set<string>();
+    const dayStarts = new Set<string>();
+    const entries: Array<{ idx: number; date: string }> = [];
+    if (range === '1W') {
+      const seenMid = new Set<string>();
+      pts.forEach((pt, idx) => {
+        const datePart = pt.date?.split(' ')[0];
+        if (!datePart) return;
+        if (!seen.has(datePart)) {
+          seen.add(datePart);
+          dayStarts.add(pt.date);
+          entries.push({ idx, date: pt.date });
+        } else if (!seenMid.has(datePart) && idx - entries[entries.length - 1].idx >= Math.max(3, Math.floor(pts.length / 12))) {
+          seenMid.add(datePart);
+          entries.push({ idx, date: pt.date });
+        }
+      });
+    } else if (range === '6M' || range === '3M' || range === '1M') {
+      const seenSub = new Set<string>();
+      pts.forEach((pt, idx) => {
+        const parsed = parseChartDateParts(pt.date);
+        if (!parsed) return;
+        const ym = `${parsed.year || ''}-${parsed.month}`;
+        const day = parsed.day;
+        if (!seen.has(ym)) {
+          seen.add(ym);
+          monthStarts.add(pt.date);
+          entries.push({ idx, date: pt.date });
+        } else if (range === '1M') {
+          const bucket = Math.floor(day / 5);
+          const bKey = `${ym}-${bucket}`;
+          if (day >= 5 && !seenSub.has(bKey)) {
+            seenSub.add(bKey);
+            entries.push({ idx, date: pt.date });
+          }
+        } else if (range === '3M') {
+          const bucket = day >= 20 ? 2 : day >= 10 ? 1 : 0;
+          const bKey = `${ym}-${bucket}`;
+          if (bucket > 0 && !seenSub.has(bKey)) {
+            seenSub.add(bKey);
+            entries.push({ idx, date: pt.date });
+          }
+        } else if (day >= 15 && !seenSub.has(ym)) {
+          seenSub.add(ym);
+          entries.push({ idx, date: pt.date });
+        }
+      });
+    } else {
+      pts.forEach((pt, idx) => {
+        const parts = pt.date?.split('-');
+        if (!parts || parts.length < 2) return;
+        const key = range === 'MAX' ? parts[0] : `${parts[0]}-${parts[1]}`;
+        if (key && !seen.has(key)) {
+          seen.add(key);
+          entries.push({ idx, date: pt.date });
+        }
+      });
+    }
+    if (entries.length >= 2 && entries[1].idx - entries[0].idx < minIdxGap) {
+      entries.shift();
+    }
+    if (range === 'MAX') {
+      const lastIdx = pts.length - 1;
+      const lastDate = pts[lastIdx]?.date;
+      if (lastDate && (entries.length === 0 || lastIdx - entries[entries.length - 1].idx >= minIdxGap)) {
+        entries.push({ idx: lastIdx, date: lastDate });
+      }
+    }
+    return { axisTicks: entries.map((e) => e.date), monthStartDates: monthStarts, dayStartDates: dayStarts };
+  }, [range, data?.points]);
 
   return (
     <div
@@ -607,17 +699,72 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
 
                 <XAxis
                   dataKey="date"
+                  ticks={axisTicks}
+                  interval={range === 'MAX' || range === '1Y' || range === 'YTD' || range === '6M' || range === '3M' || range === '1M' || range === '1W' ? 'preserveEnd' : undefined}
+                  minTickGap={range === '6M' || range === '3M' || range === '1M' || range === '1W' ? 22 : range === 'MAX' || range === '1Y' || range === 'YTD' ? 28 : 20}
                   stroke={axisColor}
                   tick={{ fontSize: 10, fill: axisColor }}
                   tickLine={false}
-                  axisLine={{ stroke: gridColor }}
+                  axisLine={false}
                   tickFormatter={(d: string) => {
-                    if (!d || d.includes(':')) return d || '';
+                    if (!d) return '';
+                    if (range === '1W') {
+                      const [datePart, timePart] = d.split(' ');
+                      if (timePart) {
+                        if (dayStartDates.has(d)) {
+                          const day = datePart.includes('/') ? datePart.split('/')[1] : datePart.split('-')[2];
+                          return `${Number(day)} ${timePart}`;
+                        }
+                        return timePart;
+                      }
+                      const parts = datePart.split('-');
+                      if (parts.length >= 3) {
+                        const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                        const dayNum = Number(parts[2]);
+                        const firstDate = data?.points?.[0]?.date;
+                        if (d === firstDate || dayNum === 1) {
+                          return `${MONTHS[Number(parts[1]) - 1] || parts[1]} ${dayNum}`;
+                        }
+                        return String(dayNum);
+                      }
+                      return d;
+                    }
+                    if (range === '6M' || range === '3M' || range === '1M') {
+                      const parsed = parseChartDateParts(d);
+                      if (parsed) {
+                        const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                        if (monthStartDates.has(d)) {
+                          const mName = MONTHS[parsed.month - 1] || String(parsed.month);
+                          return `${mName} ${parsed.day}`;
+                        }
+                        return String(parsed.day);
+                      }
+                    }
+                    if (d.includes(':')) return d;
                     const parts = d.split('-');
                     if (parts.length >= 3) {
-                      return range === 'MAX' || range === '1Y'
-                        ? `${parts[0].slice(2)}/${parts[1]}/${parts[2]}`
-                        : `${parts[1]}/${parts[2]}`;
+                      const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                      if (range === 'MAX') {
+                        const lastDate = data?.points?.[data.points.length - 1]?.date;
+                        if (d === lastDate) {
+                          return MONTHS[Number(parts[1]) - 1] || parts[0];
+                        }
+                        return parts[0];
+                      }
+                      if (range === '1Y' || range === 'YTD') {
+                        const mIdx = Number(parts[1]) - 1;
+                        const mName = MONTHS[mIdx] || parts[1];
+                        return mIdx === 0 ? `${mName} ${parts[0]}` : mName;
+                      }
+                      if (range === '6M' || range === '3M' || range === '1M') {
+                        const dayNum = Number(parts[2]);
+                        if (monthStartDates.has(d)) {
+                          const mName = MONTHS[Number(parts[1]) - 1] || parts[1];
+                          return `${mName} ${dayNum}`;
+                        }
+                        return String(dayNum);
+                      }
+                      return `${parts[1]}/${parts[2]}`;
                     }
                     return d;
                   }}
@@ -625,6 +772,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
 
                 <YAxis
                   yAxisId="leftAxis"
+                  orientation="right"
                   stroke={axisColor}
                   domain={displayMode === 'PERCENT' ? ['auto', 'auto'] : [0, 'auto']}
                   tick={{ fontSize: 10, fill: axisColor }}
@@ -665,7 +813,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
                   strokeWidth={2.2}
                   fillOpacity={1}
                   fill="url(#portGradient)"
-                  isAnimationActive={isMobile}
+                  isAnimationActive
                   animationDuration={750}
                   animationEasing="ease-out"
                   dot={false}
@@ -681,7 +829,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
                     strokeWidth={1.8}
                     strokeDasharray="4 3"
                     dot={false}
-                    isAnimationActive={isMobile}
+                    isAnimationActive
                     animationDuration={750}
                     animationEasing="ease-out"
                   />
@@ -703,7 +851,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
                     strokeDasharray="5 3"
                     dot={false}
                     connectNulls
-                    isAnimationActive={isMobile}
+                    isAnimationActive
                     animationDuration={750}
                     animationEasing="ease-out"
                   />
@@ -725,7 +873,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
                     strokeDasharray="2 3"
                     dot={false}
                     connectNulls
-                    isAnimationActive={isMobile}
+                    isAnimationActive
                     animationDuration={750}
                     animationEasing="ease-out"
                   />

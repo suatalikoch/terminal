@@ -51,7 +51,7 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = React.memo(({ s
                   innerRadius={isMobile ? 44 : 54}
                   outerRadius={isMobile ? 68 : 82}
                   paddingAngle={2}
-                  isAnimationActive={isMobile}
+                  isAnimationActive
                   animationDuration={700}
                   animationEasing="ease-out"
                   onMouseEnter={(_, idx) => setActiveIndex(idx)}

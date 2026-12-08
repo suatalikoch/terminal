@@ -26,7 +26,6 @@ import {
   Minimize2
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
-import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
 
 export type RealEstateTab = 're_overview' | 're_properties' | 're_cashflow';
@@ -107,7 +106,6 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
 }) => {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
-  const isMobile = useIsMobile();
   const [mapFullscreen, setMapFullscreen] = useState(false);
   const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
   const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
@@ -786,8 +784,8 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
               margin={{ top: 8, right: 10, left: 0, bottom: 0 }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#94a3b8' }} />
-              <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v}`} />
+              <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
               <Tooltip
                 formatter={(val) => fmtDec(Number(val ?? 0))}
                 contentStyle={{
@@ -798,8 +796,8 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
                   fontFamily: 'monospace'
                 }}
               />
-              <Bar dataKey="rent" name="Gross Rent" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
-              <Bar dataKey="costs" name="Mortgage + Expenses" fill="#6366f1" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
+              <Bar dataKey="rent" name="Gross Rent" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
+              <Bar dataKey="costs" name="Mortgage + Expenses" fill="#6366f1" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
             </BarChart>
           </ResponsiveContainer>
         </AnimateInView>

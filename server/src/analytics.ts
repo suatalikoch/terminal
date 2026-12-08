@@ -267,9 +267,7 @@ export function calculateDividendCalendar(portfolio: PortfolioSummary, dividends
   dividends.forEach((d) => {
     const dt = new Date(d.paidOn);
     if (!isNaN(dt.getTime())) {
-      monthlyForecast[dt.getMonth()].historical = Number(
-        (monthlyForecast[dt.getMonth()].historical + (Number(d.amount) || 0)).toFixed(2)
-      );
+      monthlyForecast[dt.getMonth()].historical += Number(d.amount) || 0;
     }
   });
 
@@ -280,14 +278,19 @@ export function calculateDividendCalendar(portfolio: PortfolioSummary, dividends
     if (isMonthly) {
       const perMonth = pos.projectedAnnualDividend / 12;
       monthlyForecast.forEach((m) => {
-        m.projected = Number((m.projected + perMonth).toFixed(2));
+        m.projected += perMonth;
       });
     } else {
       const perQuarter = pos.projectedAnnualDividend / 4;
       [2, 5, 8, 11].forEach((idx) => {
-        monthlyForecast[idx].projected = Number((monthlyForecast[idx].projected + perQuarter).toFixed(2));
+        monthlyForecast[idx].projected += perQuarter;
       });
     }
+  });
+
+  monthlyForecast.forEach((m) => {
+    m.historical = Number(m.historical.toFixed(2));
+    m.projected = Number(m.projected.toFixed(2));
   });
 
   return {
@@ -390,7 +393,6 @@ export async function calculateHistoricalPerformance(
 
   // ─── 1. Normalise cash transactions (deposits / withdrawals) ───────────────
   const BGN_TO_EUR = 1.95583;
-  const BG_EUR_DATE_MS = new Date('2026-01-01T00:00:00Z').getTime();
   const sortedTx = [...(transactions || [])]
     .map((tx) => {
       const t = new Date(tx.dateTime).getTime();
@@ -398,7 +400,7 @@ export async function calculateHistoricalPerformance(
       const isWithdraw = typeUpper.includes('WITHDRAW');
       let rawAmt = Number(tx.amount) || 0;
       const txCurr = String(tx.currency || 'EUR').toUpperCase();
-      if (!isNaN(t) && t < BG_EUR_DATE_MS && txCurr === 'BGN') rawAmt = rawAmt / BGN_TO_EUR;
+      if (txCurr === 'BGN') rawAmt = rawAmt / BGN_TO_EUR;
       return { time: t, amount: isWithdraw ? -Math.abs(rawAmt) : Math.abs(rawAmt) };
     })
     .filter((tx) => !isNaN(tx.time) && tx.time > 0)
@@ -406,10 +408,10 @@ export async function calculateHistoricalPerformance(
 
   // ─── 2. Normalise executed orders ──────────────────────────────────────────
   const sortedOrders = [...(orders || [])]
-    .filter((o) => (o.status === 'FILLED' || !o.status) && (o.filledValue > 0 || o.orderedValue > 0))
+    .filter((o) => (o.status === 'FILLED' || !o.status) && (Math.abs(o.filledValue) > 0 || Math.abs(o.orderedValue) > 0))
     .map((o) => {
       const t = new Date(o.dateExecuted || o.dateCreated).getTime();
-      const val = Number(o.filledValue > 0 ? o.filledValue : o.orderedValue || 0);
+      const val = Number(Math.abs(o.filledValue) > 0 ? Math.abs(o.filledValue) : Math.abs(o.orderedValue || 0));
       const side = String(o.side || 'BUY').toUpperCase();
       return { time: t, amount: side === 'SELL' ? -val : val };
     })
@@ -465,9 +467,15 @@ export async function calculateHistoricalPerformance(
   else if (validRange === 'YTD') rangeCutoffMs = new Date(now.getFullYear(), 0, 1).getTime();
   else if (validRange === '1Y')  rangeCutoffMs = nowTime - 365 * 86_400_000;
 
+  const isIntraday =
+    validRange === '1D' ||
+    validRange === '1W' ||
+    validRange === '1M' ||
+    validRange === '3M' ||
+    validRange === '6M';
   const maxDays   = Math.max(1, Math.ceil((nowTime - accountInceptionTime) / 86_400_000) + 1);
-  const fetchRange = validRange === '1D' ? '1D' : 'MAX';
-  const fetchDays  = validRange === '1D' ? 1 : maxDays;
+  const fetchRange = isIntraday ? validRange : 'MAX';
+  const fetchDays  = validRange === '1D' ? 1 : isIntraday ? undefined : maxDays;
 
   // ─── 6. Fetch benchmark series (EUR UCITS ETFs for EUR portfolios) ─────────
   const useEurBenchmarks = String(portfolio.currency || '').toUpperCase() === 'EUR' && validRange !== '1D';
@@ -493,7 +501,7 @@ export async function calculateHistoricalPerformance(
       const tMs  = realSpySeries.timestamps?.[i]
         ? realSpySeries.timestamps[i] * 1000
         : new Date(dStr).getTime();
-      if (validRange !== '1D') {
+      if (!isIntraday) {
         if (tMs >= accountInceptionTime) dateEntries.push({ dateStr: dStr, timestampMs: tMs });
       } else {
         dateEntries.push({ dateStr: dStr, timestampMs: tMs });
@@ -504,7 +512,7 @@ export async function calculateHistoricalPerformance(
   dateEntries.sort((a, b) => a.timestampMs - b.timestampMs);
 
   // Prepend inception zero-point for multi-day charts
-  if (validRange !== '1D') {
+  if (!isIntraday) {
     const incDate = new Date(accountInceptionTime);
     const incStr  = `${incDate.getFullYear()}-${String(incDate.getMonth() + 1).padStart(2, '0')}-${String(incDate.getDate()).padStart(2, '0')}`;
     dateEntries = dateEntries.filter((d) => d.timestampMs >= accountInceptionTime);
@@ -610,14 +618,14 @@ export async function calculateHistoricalPerformance(
 
   // ─── 8b. Real 1D intraday portfolio reconstruction from holdings ───────────
   let intradayPortValues: number[] | null = null;
-  if (validRange === '1D' && dateEntries.length >= 2 && portfolio.positions?.length) {
+  if (isIntraday && dateEntries.length >= 2 && portfolio.positions?.length) {
     try {
       const top15 = [...portfolio.positions]
         .filter((p) => p.value > 0)
         .sort((a, b) => b.value - a.value)
         .slice(0, 15);
       const intradaySeriesList = await Promise.all(
-        top15.map((p) => fetchHistoricalCloseSeries(p.ticker, '1D', 1).catch(() => null))
+        top15.map((p) => fetchHistoricalCloseSeries(p.ticker, validRange, validRange === '1D' ? 1 : undefined).catch(() => null))
       );
 
       const validHoldings = top15
@@ -776,8 +784,8 @@ export async function calculateHistoricalPerformance(
       // Before account inception → zero everything
       portVal = 0; netDepositsAtPoint = 0; unrealizedPpl = 0; portRetPct = 0;
 
-    } else if (validRange === '1D' && intradayPortValues && intradayPortValues.length === dateEntries.length) {
-      // Real 1D intraday valuation from holdings' 5-minute prices
+    } else if (isIntraday && intradayPortValues && intradayPortValues.length === dateEntries.length) {
+      // Real 1D/1W intraday valuation from holdings' 5m/15m prices
       portVal = isFinalPoint ? currentVal : intradayPortValues[i];
       const dayOpen = intradayPortValues[0] > 0 ? intradayPortValues[0] : currentVal;
       portRetPct = dayOpen > 0 ? Number((((portVal - dayOpen) / dayOpen) * 100).toFixed(2)) : 0;
@@ -789,7 +797,7 @@ export async function calculateHistoricalPerformance(
       unrealizedPpl = currentTotalPpl;
       portRetPct    = currentTotalReturnPct;
 
-    } else if (validRange === '1D') {
+    } else if (isIntraday) {
       // Intraday fallback: scale today's beta-adjusted SPY move
       portRetPct = Number((sp500RetPct * portfolioBeta).toFixed(2));
       // Adjust relative to where we expect the day to end (finalSp500Pct * beta)
@@ -1005,8 +1013,17 @@ export async function calculateHistoricalPerformance(
     const mean = periodReturns.reduce((s, r) => s + r, 0) / periodReturns.length;
     const variance = periodReturns.reduce((s, r) => s + (r - mean) ** 2, 0) / (periodReturns.length - 1);
     const stepStdDev = Math.sqrt(variance);
-    // 1D uses 5m intraday bars (~78/day); all multi-day ranges use daily bars (252/year)
-    const barsPerYear = validRange === '1D' ? 252 * 78 : 252;
+    // 1D: 1m (~390/day), 1W: 15m (~26/day), 1M: 30m (~13/day), 3M/6M: 1h (~7/day), others: 1d (252/year)
+    const barsPerYear =
+      validRange === '1D'
+        ? 252 * 390
+        : validRange === '1W'
+          ? 252 * 26
+          : validRange === '1M'
+            ? 252 * 13
+            : validRange === '3M' || validRange === '6M'
+              ? 252 * 7
+              : 252;
     const annFactor = Math.sqrt(barsPerYear);
     volatility = Number((stepStdDev * annFactor * 100).toFixed(2));
     const annReturn = mean * barsPerYear * 100;

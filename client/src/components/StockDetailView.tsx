@@ -1,13 +1,16 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
   Area,
+  ComposedChart,
+  Bar,
   XAxis,
   YAxis,
   Tooltip,
   CartesianGrid,
-  ReferenceLine
+  ReferenceLine,
+  ReferenceDot
 } from 'recharts';
 import {
   ArrowLeft,
@@ -26,11 +29,12 @@ import {
   Search,
   Star
 } from 'lucide-react';
-import { InstrumentDetailResponse } from '../types';
+import { InstrumentDetailResponse, InstrumentFinancials } from '../types';
 import { ApiService } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { HoldingLogo } from './HoldingLogo';
+import { StockFinancialsSection } from './StockFinancialsSection';
 import { TablePagination } from './TablePagination';
 import { isInWatchlist, toggleWatchlistTicker } from '../utils/watchlist';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -107,14 +111,21 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
   const [range, setRange] = useState<RangeType>('1Y');
   const [data, setData] = useState<InstrumentDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [financials, setFinancials] = useState<InstrumentFinancials | null>(null);
+  const [finLoading, setFinLoading] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
   const [showAvgLine, setShowAvgLine] = useState(true);
+  const [chartStyle, setChartStyle] = useState<'line' | 'candles'>(() => {
+    return localStorage.getItem('p212_stock_chart_style') === 'candles' ? 'candles' : 'line';
+  });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [holdingSearch, setHoldingSearch] = useState('');
   const [holdingPage, setHoldingPage] = useState(1);
   const [holdingPageSize, setHoldingPageSize] = useState(25);
   const [watched, setWatched] = useState<boolean>(() => isInWatchlist(ticker));
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const livePillYRef = useRef<number | null>(null);
+  const prevPillYRef = useRef<number | null>(null);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const { openContextMenu } = useContextMenu();
@@ -130,8 +141,30 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
   }, [ticker]);
 
   useEffect(() => {
+    localStorage.setItem('p212_stock_chart_style', chartStyle);
+  }, [chartStyle]);
+
+  useEffect(() => {
     setHoldingPage(1);
   }, [holdingSearch, holdingPageSize]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setFinLoading(true);
+    ApiService.getInstrumentFinancials(ticker)
+      .then((res) => {
+        if (!cancelled) setFinancials(res);
+      })
+      .catch(() => {
+        if (!cancelled) setFinancials(null);
+      })
+      .finally(() => {
+        if (!cancelled) setFinLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ticker]);
 
   useEffect(() => {
     let cancelled = false;
@@ -178,6 +211,298 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
     w52High > w52Low && curMktPrice > 0
       ? Math.min(100, Math.max(0, ((curMktPrice - w52Low) / (w52High - w52Low)) * 100))
       : 50;
+
+  const candlePoints = useMemo(() => {
+    const pts = market?.points;
+    if (!pts?.length) return [];
+    const maxCandles = 140;
+    const step = pts.length > maxCandles ? Math.ceil(pts.length / maxCandles) : 1;
+    const result: Array<{
+      date: string;
+      price: number;
+      open: number;
+      high: number;
+      low: number;
+      close: number;
+      range: [number, number];
+    }> = [];
+    for (let i = 0; i < pts.length; i += step) {
+      const slice = pts.slice(i, Math.min(i + step, pts.length));
+      const first = slice[0];
+      const last = slice[slice.length - 1];
+      const open = first.open ?? first.price;
+      const close = last.close ?? last.price;
+      let high = Math.max(open, close);
+      let low = Math.min(open, close);
+      for (const p of slice) {
+        const pH = p.high ?? p.close ?? p.price;
+        const pL = p.low ?? p.close ?? p.price;
+        if (pH > high) high = pH;
+        if (pL < low) low = pL;
+      }
+      result.push({
+        date: last.date,
+        price: close,
+        open,
+        high,
+        low,
+        close,
+        range: [low, high]
+      });
+    }
+    return result;
+  }, [market?.points]);
+
+  const renderCandlestick = (props: any) => {
+    const { x, y, width, height, payload } = props;
+    if (!payload || typeof x !== 'number' || typeof y !== 'number' || typeof width !== 'number' || typeof height !== 'number') {
+      return <g />;
+    }
+    const { open, high, low, close } = payload;
+    const isUp = close >= open;
+    const color = isUp ? '#10b981' : '#f43f5e';
+    const cx = x + width / 2;
+    const bodyW = Math.max(2, Math.min(10, width * 0.68));
+    const bodyX = cx - bodyW / 2;
+    const span = high - low;
+    const pxPerUnit = span > 0 ? height / span : 0;
+    const yOpen = span > 0 ? y + (high - open) * pxPerUnit : y;
+    const yClose = span > 0 ? y + (high - close) * pxPerUnit : y;
+    const bodyTop = Math.min(yOpen, yClose);
+    const bodyH = Math.max(1.5, Math.abs(yClose - yOpen));
+
+    return (
+      <g>
+        <line x1={cx} x2={cx} y1={y} y2={y + Math.max(1, height)} stroke={color} strokeWidth={1.2} />
+        <rect x={bodyX} y={bodyTop} width={bodyW} height={bodyH} fill={color} rx={1} />
+      </g>
+    );
+  };
+
+  const parseChartDateParts = (d: string): { year?: string; month: number; day: number } | null => {
+    if (!d) return null;
+    if (d.includes('-')) {
+      const p = d.split('-');
+      if (p.length >= 3) return { year: p[0], month: Number(p[1]), day: Number(p[2]) };
+    }
+    const datePart = d.split(' ')[0];
+    if (datePart.includes('/')) {
+      const p = datePart.split('/');
+      if (p.length >= 2) return { month: Number(p[0]), day: Number(p[1]) };
+    }
+    return null;
+  };
+
+  const { axisTicks, monthStartDates, dayStartDates } = useMemo(() => {
+    const pts = market?.points;
+    if (!pts?.length || (range !== 'MAX' && range !== '1Y' && range !== 'YTD' && range !== '6M' && range !== '3M' && range !== '1M' && range !== '1W')) {
+      return { axisTicks: undefined, monthStartDates: new Set<string>(), dayStartDates: new Set<string>() };
+    }
+    const minIdxGap = Math.max(1, Math.floor(pts.length * 0.045));
+    const seen = new Set<string>();
+    const monthStarts = new Set<string>();
+    const dayStarts = new Set<string>();
+    const entries: Array<{ idx: number; date: string }> = [];
+    if (range === '1W') {
+      const seenMid = new Set<string>();
+      pts.forEach((pt, idx) => {
+        const datePart = pt.date?.split(' ')[0];
+        if (!datePart) return;
+        if (!seen.has(datePart)) {
+          seen.add(datePart);
+          dayStarts.add(pt.date);
+          entries.push({ idx, date: pt.date });
+        } else if (!seenMid.has(datePart) && idx - entries[entries.length - 1].idx >= Math.max(3, Math.floor(pts.length / 12))) {
+          seenMid.add(datePart);
+          entries.push({ idx, date: pt.date });
+        }
+      });
+    } else if (range === '6M' || range === '3M' || range === '1M') {
+      const seenSub = new Set<string>();
+      pts.forEach((pt, idx) => {
+        const parsed = parseChartDateParts(pt.date);
+        if (!parsed) return;
+        const mKey = String(parsed.month);
+        if (!seen.has(mKey)) {
+          seen.add(mKey);
+          monthStarts.add(pt.date);
+          entries.push({ idx, date: pt.date });
+        } else if (range === '1M') {
+          const bucket = Math.floor(parsed.day / 5);
+          const bKey = `${mKey}-${bucket}`;
+          if (parsed.day >= 5 && !seenSub.has(bKey)) {
+            seenSub.add(bKey);
+            entries.push({ idx, date: pt.date });
+          }
+        } else if (range === '3M') {
+          const bucket = parsed.day >= 20 ? 2 : parsed.day >= 10 ? 1 : 0;
+          const bKey = `${mKey}-${bucket}`;
+          if (bucket > 0 && !seenSub.has(bKey)) {
+            seenSub.add(bKey);
+            entries.push({ idx, date: pt.date });
+          }
+        } else if (parsed.day >= 15 && !seenSub.has(mKey)) {
+          seenSub.add(mKey);
+          entries.push({ idx, date: pt.date });
+        }
+      });
+    } else {
+      pts.forEach((pt, idx) => {
+        const parts = pt.date?.split('-');
+        if (!parts || parts.length < 2) return;
+        const key = range === 'MAX' ? parts[0] : `${parts[0]}-${parts[1]}`;
+        if (key && !seen.has(key)) {
+          seen.add(key);
+          entries.push({ idx, date: pt.date });
+        }
+      });
+    }
+    if (entries.length >= 2 && entries[1].idx - entries[0].idx < minIdxGap) {
+      entries.shift();
+    }
+    if (range === 'MAX') {
+      const lastIdx = pts.length - 1;
+      const lastDate = pts[lastIdx]?.date;
+      if (lastDate && (entries.length === 0 || lastIdx - entries[entries.length - 1].idx >= minIdxGap)) {
+        entries.push({ idx: lastIdx, date: lastDate });
+      }
+    }
+    return { axisTicks: entries.map((e) => e.date), monthStartDates: monthStarts, dayStartDates: dayStarts };
+  }, [range, market?.points]);
+
+  const formatXAxisTick = (d: string) => {
+    if (!d) return d;
+    if (range === '1W') {
+      const [datePart, timePart] = d.split(' ');
+      if (timePart) {
+        if (dayStartDates.has(d)) {
+          const day = datePart.includes('/') ? datePart.split('/')[1] : datePart.split('-')[2];
+          return `${Number(day)} ${timePart}`;
+        }
+        return timePart;
+      }
+      return d;
+    }
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    if (range === 'MAX') {
+      const parts = d.split('-');
+      const lastDate = market?.points?.[market.points.length - 1]?.date;
+      if (d === lastDate && parts.length >= 2) {
+        return MONTHS[Number(parts[1]) - 1] || parts[0];
+      }
+      return parts[0];
+    }
+    if (range === '1Y' || range === 'YTD') {
+      const parts = d.split('-');
+      if (parts.length >= 2) {
+        const mIdx = Number(parts[1]) - 1;
+        const mName = MONTHS[mIdx] || parts[1];
+        return mIdx === 0 ? `${mName} ${parts[0]}` : mName;
+      }
+    }
+    if (range === '6M' || range === '3M' || range === '1M') {
+      const parsed = parseChartDateParts(d);
+      if (parsed) {
+        if (monthStartDates.has(d)) {
+          const mName = MONTHS[parsed.month - 1] || String(parsed.month);
+          return `${mName} ${parsed.day}`;
+        }
+        return String(parsed.day);
+      }
+    }
+    return d;
+  };
+
+  const prevClose = market?.previousClose ?? 0;
+
+  const renderYAxisPill = (
+    price: number,
+    fill: string,
+    prefix = '',
+    kind: 'live' | 'prev' = 'live'
+  ) => (props: any) => {
+    const { viewBox } = props;
+    if (!viewBox || typeof viewBox.x !== 'number' || typeof viewBox.y !== 'number' || typeof viewBox.width !== 'number') {
+      return <g />;
+    }
+    const labelText = `${prefix}${mktCurr}${price.toFixed(2)}`;
+    const pillW = Math.max(52, labelText.length * 6.5 + 10);
+    const pillH = 18;
+    const pillX = viewBox.x + viewBox.width + 4;
+    let pillY = viewBox.y - pillH / 2;
+
+    if (kind === 'live') {
+      livePillYRef.current = pillY;
+    } else if (kind === 'prev') {
+      if (livePillYRef.current !== null) {
+        const liveY = livePillYRef.current;
+        const minGap = pillH + 2;
+        if (Math.abs(pillY - liveY) < minGap) {
+          pillY = price <= curMktPrice ? liveY + minGap : liveY - minGap;
+        }
+      }
+      prevPillYRef.current = pillY;
+    }
+
+    return (
+      <g>
+        <rect x={pillX} y={pillY} width={pillW} height={pillH} rx={4} fill={fill} />
+        <text
+          x={pillX + pillW / 2}
+          y={pillY + pillH / 2 + 3.5}
+          textAnchor="middle"
+          fill="#ffffff"
+          fontSize={10}
+          fontWeight={700}
+          fontFamily="monospace"
+        >
+          {labelText}
+        </text>
+      </g>
+    );
+  };
+
+  const renderLivePriceLabel = renderYAxisPill(curMktPrice, strokeColor, '', 'live');
+  const renderPrevCloseLabel = renderYAxisPill(prevClose, '#475569', 'Prev ', 'prev');
+
+  const renderRightYAxisTick = (props: any) => {
+    const { x, y, payload } = props;
+    if (typeof x !== 'number' || typeof y !== 'number' || !payload) return <g />;
+    const liveCenter = curMktPrice > 0 && livePillYRef.current !== null ? livePillYRef.current + 9 : null;
+    const prevCenter = range === '1D' && prevClose > 0 && prevPillYRef.current !== null ? prevPillYRef.current + 9 : null;
+    if ((liveCenter !== null && Math.abs(y - liveCenter) < 14) || (prevCenter !== null && Math.abs(y - prevCenter) < 14)) {
+      return <g />;
+    }
+    return (
+      <text x={x} y={y} dy={3} textAnchor="start" fill="#94a3b8" fontSize={10} fontFamily="monospace">
+        {`${mktCurr}${Number(payload.value).toFixed(2)}`}
+      </text>
+    );
+  };
+
+  const lastPoint = market?.points?.length ? market.points[market.points.length - 1] : null;
+  const renderLiveEndDot = (props: any) => {
+    const { cx, cy } = props;
+    if (typeof cx !== 'number' || typeof cy !== 'number') {
+      return <g />;
+    }
+    return (
+      <g>
+        <circle cx={cx} cy={cy} r={4} fill={strokeColor} opacity={0.55}>
+          <animate attributeName="r" values="3.5;10;3.5" dur="1.8s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="0.6;0;0.6" dur="1.8s" repeatCount="indefinite" />
+        </circle>
+        <circle
+          cx={cx}
+          cy={cy}
+          r={3.5}
+          fill={strokeColor}
+          stroke={isDark ? '#101217' : '#ffffff'}
+          strokeWidth={1.5}
+        />
+      </g>
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -417,6 +742,25 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                       <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                         Chart Display
                       </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-700 dark:text-zinc-300">Visualization</span>
+                        <div className="inline-flex rounded-lg bg-slate-100 dark:bg-[#1a1e28] border border-slate-200 dark:border-[#242838] p-0.5 text-[10px] font-mono">
+                          {(['line', 'candles'] as const).map((mode) => (
+                            <button
+                              key={mode}
+                              type="button"
+                              onClick={() => setChartStyle(mode)}
+                              className={`px-2 py-0.5 rounded-md capitalize transition cursor-pointer ${
+                                chartStyle === mode
+                                  ? 'bg-white dark:bg-[#202738] text-sky-600 dark:text-sky-400 font-semibold shadow-xs'
+                                  : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                              }`}
+                            >
+                              {mode}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                       {[
                         { label: 'Grid Lines', value: showGrid, toggle: () => setShowGrid((p) => !p) },
                         { label: 'Avg Buy Price Line', value: showAvgLine, toggle: () => setShowAvgLine((p) => !p) }
@@ -445,53 +789,183 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
             <div className="h-48 sm:h-64 touch-pan-y">
               {market && market.points.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={market.points}>
-                    <defs>
-                      <linearGradient id="stockDetailGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor={strokeColor} stopOpacity={0.28} />
-                        <stop offset="95%" stopColor={strokeColor} stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
-                    <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#94a3b8' }} minTickGap={24} />
-                    <YAxis
-                      domain={['auto', 'auto']}
-                      tick={{ fontSize: 10, fill: '#94a3b8' }}
-                      tickFormatter={(v) => `${mktCurr}${v}`}
-                    />
-                    <Tooltip
-                      position={isMobile ? { y: 4 } : undefined}
-                      wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
-                      content={({ active, payload }) => {
-                        if (!active || !payload || !payload.length) return null;
-                        const pt = payload[0].payload;
-                        return (
-                          <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/95 dark:bg-[#12141a]/95 backdrop-blur-md border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100">
-                            <div className="text-[10px] text-slate-500 dark:text-zinc-400">{pt.date}</div>
-                            <div className="font-bold text-slate-900 dark:text-white">{fmt(pt.price, mktCurr)}</div>
-                          </div>
-                        );
-                      }}
-                    />
-                    {showAvgLine && pos && pos.averagePrice > 0 && (
-                      <ReferenceLine
-                        y={pos.averagePrice}
-                        stroke="#f59e0b"
-                        strokeDasharray="4 4"
-                        label={{ value: `Avg ${fmt(pos.averagePrice)}`, position: 'insideTopRight', fill: '#f59e0b', fontSize: 10 }}
+                  {chartStyle === 'candles' ? (
+                    <ComposedChart data={candlePoints} margin={{ top: 8, right: range === '1D' && prevClose > 0 ? 18 : 8, left: 0, bottom: 0 }}>
+                      {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
+                      <XAxis
+                        dataKey="date"
+                        ticks={axisTicks}
+                        interval={range === 'MAX' || range === '1Y' || range === 'YTD' || range === '6M' || range === '3M' || range === '1M' || range === '1W' ? 'preserveEnd' : undefined}
+                        tick={{ fontSize: 10, fill: '#94a3b8' }}
+                        axisLine={false}
+                        tickLine={false}
+                        minTickGap={range === '6M' || range === '3M' || range === '1M' || range === '1W' ? 22 : range === 'MAX' || range === '1Y' || range === 'YTD' ? 28 : 24}
+                        tickFormatter={formatXAxisTick}
                       />
-                    )}
-                    <Area
-                      type="monotone"
-                      dataKey="price"
-                      stroke={strokeColor}
-                      strokeWidth={2}
-                      fill="url(#stockDetailGrad)"
-                      isAnimationActive={isMobile}
-                      animationDuration={750}
-                      animationEasing="ease-out"
-                    />
-                  </AreaChart>
+                      <YAxis
+                        orientation="right"
+                        width={range === '1D' && prevClose > 0 ? 78 : 66}
+                        domain={[
+                          (min: number) => (range === '1D' && prevClose > 0 ? Math.min(min, prevClose) : min) * 0.995,
+                          (max: number) => (range === '1D' && prevClose > 0 ? Math.max(max, prevClose) : max) * 1.005
+                        ]}
+                        tick={renderRightYAxisTick}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        position={isMobile ? { y: 4 } : undefined}
+                        wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
+                        cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)' }}
+                        content={({ active, payload }) => {
+                          if (!active || !payload || !payload.length) return null;
+                          const pt = payload[0].payload;
+                          const isUp = pt.close >= pt.open;
+                          return (
+                            <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/95 dark:bg-[#12141a]/95 backdrop-blur-md border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100">
+                              <div className="text-[10px] text-slate-500 dark:text-zinc-400">{pt.date}</div>
+                              <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
+                                <span className="text-slate-400">O: <span className="text-slate-900 dark:text-white">{fmt(pt.open, mktCurr)}</span></span>
+                                <span className="text-slate-400">H: <span className="text-slate-900 dark:text-white">{fmt(pt.high, mktCurr)}</span></span>
+                                <span className="text-slate-400">L: <span className="text-slate-900 dark:text-white">{fmt(pt.low, mktCurr)}</span></span>
+                                <span className="text-slate-400">C: <span className={`font-bold ${isUp ? 'text-emerald-500' : 'text-rose-500'}`}>{fmt(pt.close, mktCurr)}</span></span>
+                              </div>
+                            </div>
+                          );
+                        }}
+                      />
+                      {showAvgLine && pos && pos.averagePrice > 0 && (
+                        <ReferenceLine
+                          y={pos.averagePrice}
+                          stroke="#f59e0b"
+                          strokeDasharray="4 4"
+                          label={{ value: `Avg ${fmt(pos.averagePrice)}`, position: 'insideTopRight', fill: '#f59e0b', fontSize: 10 }}
+                        />
+                      )}
+                      {curMktPrice > 0 && (
+                        <ReferenceLine
+                          y={curMktPrice}
+                          zIndex={600}
+                          stroke={strokeColor}
+                          strokeDasharray="3 3"
+                          strokeOpacity={0.75}
+                          label={renderLivePriceLabel}
+                        />
+                      )}
+                      {range === '1D' && prevClose > 0 && (
+                        <ReferenceLine
+                          y={prevClose}
+                          zIndex={600}
+                          stroke="#64748b"
+                          strokeDasharray="3 3"
+                          strokeOpacity={0.75}
+                          label={renderPrevCloseLabel}
+                        />
+                      )}
+                      <Bar
+                        dataKey="range"
+                        shape={renderCandlestick}
+                        isAnimationActive
+                        animationDuration={550}
+                        animationEasing="ease-out"
+                      />
+                    </ComposedChart>
+                  ) : (
+                    <AreaChart data={market.points} margin={{ top: 8, right: range === '1D' && prevClose > 0 ? 18 : 8, left: 0, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="stockDetailGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor={strokeColor} stopOpacity={0.28} />
+                          <stop offset="95%" stopColor={strokeColor} stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
+                      <XAxis
+                        dataKey="date"
+                        ticks={axisTicks}
+                        interval={range === 'MAX' || range === '1Y' || range === 'YTD' || range === '6M' || range === '3M' || range === '1M' || range === '1W' ? 'preserveEnd' : undefined}
+                        tick={{ fontSize: 10, fill: '#94a3b8' }}
+                        axisLine={false}
+                        tickLine={false}
+                        minTickGap={range === '6M' || range === '3M' || range === '1M' || range === '1W' ? 22 : range === 'MAX' || range === '1Y' || range === 'YTD' ? 28 : 24}
+                        tickFormatter={formatXAxisTick}
+                      />
+                      <YAxis
+                        orientation="right"
+                        width={range === '1D' && prevClose > 0 ? 78 : 66}
+                        domain={
+                          range === '1D' && prevClose > 0
+                            ? [
+                                (min: number) => Math.min(min, prevClose) * 0.998,
+                                (max: number) => Math.max(max, prevClose) * 1.002
+                              ]
+                            : ['auto', 'auto']
+                        }
+                        tick={renderRightYAxisTick}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        position={isMobile ? { y: 4 } : undefined}
+                        wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
+                        content={({ active, payload }) => {
+                          if (!active || !payload || !payload.length) return null;
+                          const pt = payload[0].payload;
+                          return (
+                            <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/95 dark:bg-[#12141a]/95 backdrop-blur-md border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100">
+                              <div className="text-[10px] text-slate-500 dark:text-zinc-400">{pt.date}</div>
+                              <div className="font-bold text-slate-900 dark:text-white">{fmt(pt.price, mktCurr)}</div>
+                            </div>
+                          );
+                        }}
+                      />
+                      {showAvgLine && pos && pos.averagePrice > 0 && (
+                        <ReferenceLine
+                          y={pos.averagePrice}
+                          stroke="#f59e0b"
+                          strokeDasharray="4 4"
+                          label={{ value: `Avg ${fmt(pos.averagePrice)}`, position: 'insideTopRight', fill: '#f59e0b', fontSize: 10 }}
+                        />
+                      )}
+                      {curMktPrice > 0 && (
+                        <ReferenceLine
+                          y={curMktPrice}
+                          zIndex={600}
+                          stroke={strokeColor}
+                          strokeDasharray="3 3"
+                          strokeOpacity={0.75}
+                          label={renderLivePriceLabel}
+                        />
+                      )}
+                      {range === '1D' && prevClose > 0 && (
+                        <ReferenceLine
+                          y={prevClose}
+                          zIndex={600}
+                          stroke="#64748b"
+                          strokeDasharray="3 3"
+                          strokeOpacity={0.75}
+                          label={renderPrevCloseLabel}
+                        />
+                      )}
+                      <Area
+                        type="linear"
+                        dataKey="price"
+                        stroke={strokeColor}
+                        strokeWidth={2}
+                        fill="url(#stockDetailGrad)"
+                        dot={false}
+                        isAnimationActive
+                        animationDuration={550}
+                        animationEasing="ease-out"
+                      />
+                      {lastPoint && (
+                        <ReferenceDot
+                          x={lastPoint.date}
+                          y={lastPoint.price}
+                          shape={renderLiveEndDot}
+                        />
+                      )}
+                    </AreaChart>
+                  )}
                 </ResponsiveContainer>
               ) : (
                 <div className="h-full flex items-center justify-center text-xs font-mono text-slate-400">
@@ -502,6 +976,8 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
           </div>
 
           {/* Pies Containing This Holding */}
+          <StockFinancialsSection financials={financials} loading={finLoading} />
+
           {data && data.pies.length > 0 && (
             <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
               <div className="flex items-center space-x-2">

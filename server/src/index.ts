@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import { trading212Service } from './trading212.js';
 import { dbService } from './db.js';
-import { fetchSymbolRangeChangePercent, fetchInstrumentChartAndQuote, searchTickers, fetchUnifiedCalendarEvents, fetchFearAndGreedIndex, fetchCryptoMarketPrices } from './marketData.js';
+import { fetchSymbolRangeChangePercent, fetchInstrumentChartAndQuote, fetchInstrumentFinancials, searchTickers, fetchUnifiedCalendarEvents, fetchFearAndGreedIndex, fetchCryptoMarketPrices } from './marketData.js';
 import { resolveMetadata, isAccumulatingEtf } from './metadata.js';
 import { getFullInstrumentDistribution } from './etfHoldings.js';
 import {
@@ -277,6 +277,19 @@ app.get('/api/tickers/search', async (req, res) => {
     res.json({ results });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to search tickers' });
+  }
+});
+
+app.get('/api/instrument/:ticker/financials', async (req, res) => {
+  try {
+    const ticker = decodeURIComponent(req.params.ticker || '').trim();
+    if (!ticker) {
+      return res.status(400).json({ error: 'Ticker is required' });
+    }
+    const financials = await fetchInstrumentFinancials(ticker).catch(() => null);
+    res.json(financials || { yahooSymbol: ticker, currency: 'USD', years: [] });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to load instrument financials' });
   }
 });
 

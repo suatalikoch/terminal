@@ -36,7 +36,6 @@ import {
   Flame
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
-import { useIsMobile } from '../hooks/useIsMobile';
 
 export type FinanceTab = 'fin_overview' | 'fin_transactions' | 'fin_household' | 'fin_savings' | 'fin_debt';
 
@@ -257,7 +256,6 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
 }) => {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
-  const isMobile = useIsMobile();
   const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
   const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -650,8 +648,8 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={stats.monthlySeries} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} />
-                  <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v}`} />
+                  <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
                   <Tooltip
                     formatter={(val) => fmt(Number(val ?? 0))}
                     contentStyle={{
@@ -662,8 +660,8 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                       fontFamily: 'monospace'
                     }}
                   />
-                  <Bar dataKey="income" name="Income" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
-                  <Bar dataKey="expense" name="Expenses" fill="#f43f5e" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
+                  <Bar dataKey="income" name="Income" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
+                  <Bar dataKey="expense" name="Expenses" fill="#f43f5e" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -689,7 +687,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                         innerRadius={38}
                         outerRadius={62}
                         paddingAngle={2}
-                        isAnimationActive={isMobile}
+                        isAnimationActive
                         animationDuration={700}
                         animationEasing="ease-out"
                       >
@@ -1148,8 +1146,8 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(m) => `${m}m`} />
-                  <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
+                  <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(m) => `${m}m`} />
+                  <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
                   <Tooltip
                     formatter={(val, name) => [fmt(Number(val ?? 0)), name === 'accelerated' ? `${debtStrategy} (+Extra)` : 'Minimums Only']}
                     labelFormatter={(m) => `Month ${m}`}
@@ -1161,8 +1159,8 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                       fontFamily: 'monospace'
                     }}
                   />
-                  <Area type="monotone" dataKey="baseline" stroke="#94a3b8" strokeDasharray="4 4" fill="none" strokeWidth={1.6} isAnimationActive={isMobile} animationDuration={750} animationEasing="ease-out" connectNulls />
-                  <Area type="monotone" dataKey="accelerated" stroke="#10b981" fill="url(#debtAccGrad)" strokeWidth={2.2} isAnimationActive={isMobile} animationDuration={750} animationEasing="ease-out" />
+                  <Area type="monotone" dataKey="baseline" stroke="#94a3b8" strokeDasharray="4 4" fill="none" strokeWidth={1.6} isAnimationActive animationDuration={750} animationEasing="ease-out" connectNulls />
+                  <Area type="monotone" dataKey="accelerated" stroke="#10b981" fill="url(#debtAccGrad)" strokeWidth={2.2} isAnimationActive animationDuration={750} animationEasing="ease-out" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>

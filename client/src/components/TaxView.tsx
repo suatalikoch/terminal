@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts';
-import { Receipt, RefreshCw } from 'lucide-react';
+import { Receipt, RefreshCw, Search, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { ApiService } from '../services/api';
 import { DividendRecord, OrderRecord } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { TablePagination } from './TablePagination';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
+import { HoldingLogo } from './HoldingLogo';
 
 interface TaxViewProps {
   currency: string;
@@ -19,6 +20,7 @@ interface RealizedEvent {
   year: number;
   ticker: string;
   name: string;
+  logoUrl?: string;
   qty: number;
   proceeds: number;
   costBasis: number;
@@ -41,12 +43,19 @@ function loadTaxRates(): { capGainsRate: number; divTaxRate: number } {
   return { capGainsRate: 10, divTaxRate: 5 };
 }
 
+type DisposalSortKey = 'date' | 'name' | 'qty' | 'proceeds' | 'costBasis' | 'gain';
+type PnlFilter = 'ALL' | 'GAINS' | 'LOSSES';
+
 export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => {
   const isMobile = useIsMobile();
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [dividends, setDividends] = useState<DividendRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedYear, setSelectedYear] = useState<string>('ALL');
+  const [search, setSearch] = useState('');
+  const [pnlFilter, setPnlFilter] = useState<PnlFilter>('ALL');
+  const [sortKey, setSortKey] = useState<DisposalSortKey | null>(null);
+  const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
   const [{ capGainsRate, divTaxRate }, setRates] = useState(loadTaxRates);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -75,7 +84,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
 
   const { realizedEvents, availableYears } = useMemo(() => {
     const filled = [...orders]
-      .filter((o) => o.filledQuantity > 0 && o.filledValue > 0 && String(o.status || '').toUpperCase() === 'FILLED')
+      .filter((o) => Math.abs(o.filledQuantity) > 0 && Math.abs(o.filledValue) > 0 && String(o.status || '').toUpperCase() === 'FILLED')
       .sort(
         (a, b) =>
           new Date(a.dateExecuted || a.dateCreated).getTime() -
@@ -115,7 +124,9 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
         if (remaining > 1e-8) {
           matchedCost += remaining * unitPrice;
         }
-        const gain = Number((val - matchedCost).toFixed(2));
+        const hasBrokerPnl = typeof o.realizedPnl === 'number' && !Number.isNaN(o.realizedPnl);
+        const gain = hasBrokerPnl ? o.realizedPnl! : Number((val - matchedCost).toFixed(2));
+        const costBasis = hasBrokerPnl ? Number((val - gain).toFixed(2)) : Number(matchedCost.toFixed(2));
         if (!isNaN(yr)) yearsSet.add(yr);
         events.push({
           id: o.id,
@@ -123,9 +134,10 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
           year: yr,
           ticker: o.ticker,
           name: o.name,
+          logoUrl: o.logoUrl,
           qty,
           proceeds: Number(val.toFixed(2)),
-          costBasis: Number(matchedCost.toFixed(2)),
+          costBasis,
           gain
         });
       }
@@ -152,23 +164,45 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
     const tax = Number(((taxableGains * capGainsRate) / 100 + (divSum * divTaxRate) / 100).toFixed(2));
     const net = Number((gains + divSum - tax).toFixed(2));
 
-    const yearMap = new Map<number, { year: string; realizedGain: number; dividends: number }>();
-    realizedEvents.forEach((e) => {
-      const cur = yearMap.get(e.year) || { year: String(e.year), realizedGain: 0, dividends: 0 };
-      cur.realizedGain = Number((cur.realizedGain + e.gain).toFixed(2));
-      yearMap.set(e.year, cur);
-    });
-    dividends.forEach((d) => {
-      const y = new Date(d.paidOn).getFullYear();
-      if (isNaN(y)) return;
-      const cur = yearMap.get(y) || { year: String(y), realizedGain: 0, dividends: 0 };
-      cur.dividends = Number((cur.dividends + (Number(d.amount) || 0)).toFixed(2));
-      yearMap.set(y, cur);
-    });
+    const chartMap = new Map<number, { label: string; realizedGain: number; dividends: number }>();
+    if (yrFilter) {
+      const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      evts.forEach((e) => {
+        const m = new Date(e.date).getMonth();
+        if (isNaN(m)) return;
+        const cur = chartMap.get(m) || { label: MONTHS[m], realizedGain: 0, dividends: 0 };
+        cur.realizedGain += e.gain;
+        chartMap.set(m, cur);
+      });
+      divs.forEach((d) => {
+        const m = new Date(d.paidOn).getMonth();
+        if (isNaN(m)) return;
+        const cur = chartMap.get(m) || { label: MONTHS[m], realizedGain: 0, dividends: 0 };
+        cur.dividends += Number(d.amount) || 0;
+        chartMap.set(m, cur);
+      });
+    } else {
+      evts.forEach((e) => {
+        const cur = chartMap.get(e.year) || { label: String(e.year), realizedGain: 0, dividends: 0 };
+        cur.realizedGain += e.gain;
+        chartMap.set(e.year, cur);
+      });
+      divs.forEach((d) => {
+        const y = new Date(d.paidOn).getFullYear();
+        if (isNaN(y)) return;
+        const cur = chartMap.get(y) || { label: String(y), realizedGain: 0, dividends: 0 };
+        cur.dividends += Number(d.amount) || 0;
+        chartMap.set(y, cur);
+      });
+    }
 
-    const chart = Array.from(yearMap.entries())
+    const chart = Array.from(chartMap.entries())
       .sort(([a], [b]) => a - b)
-      .map(([, v]) => v);
+      .map(([, v]) => ({
+        year: v.label,
+        realizedGain: Number(v.realizedGain.toFixed(2)),
+        dividends: Number(v.dividends.toFixed(2))
+      }));
 
     return {
       filteredEvents: evts,
@@ -182,13 +216,60 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
 
   useEffect(() => {
     setPage(1);
-  }, [selectedYear]);
+  }, [selectedYear, search, pnlFilter, sortKey, sortDir, pageSize]);
+
+  const handleSort = (key: DisposalSortKey) => {
+    if (sortKey !== key) {
+      setSortKey(key);
+      setSortDir('desc');
+    } else if (sortDir === 'desc') {
+      setSortDir('asc');
+    } else {
+      setSortKey(null);
+    }
+  };
+
+  const renderSortIcon = (key: DisposalSortKey) => {
+    if (sortKey !== key) return <ArrowUpDown className="w-3 h-3 text-slate-400 dark:text-zinc-600" />;
+    return sortDir === 'desc' ? (
+      <ArrowDown className="w-3 h-3 text-sky-500" />
+    ) : (
+      <ArrowUp className="w-3 h-3 text-sky-500" />
+    );
+  };
+
+  const tableEvents = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const base = filteredEvents.filter((e) => {
+      if (pnlFilter === 'GAINS' && e.gain < 0) return false;
+      if (pnlFilter === 'LOSSES' && e.gain >= 0) return false;
+      if (q && !e.ticker.toLowerCase().includes(q) && !e.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    if (!sortKey) return base;
+
+    return [...base].sort((a, b) => {
+      const asc = sortDir === 'asc';
+      if (sortKey === 'date') {
+        const tA = new Date(a.date).getTime();
+        const tB = new Date(b.date).getTime();
+        return asc ? tA - tB : tB - tA;
+      }
+      if (sortKey === 'name') {
+        return asc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name);
+      }
+      const vA = a[sortKey];
+      const vB = b[sortKey];
+      return asc ? vA - vB : vB - vA;
+    });
+  }, [filteredEvents, search, pnlFilter, sortKey, sortDir]);
 
   const paginated = useMemo(() => {
-    if (pageSize === 0) return filteredEvents;
+    if (pageSize === 0) return tableEvents;
     const start = (page - 1) * pageSize;
-    return filteredEvents.slice(start, start + pageSize);
-  }, [filteredEvents, page, pageSize]);
+    return tableEvents.slice(start, start + pageSize);
+  }, [tableEvents, page, pageSize]);
 
   if (loading) {
     return (
@@ -293,15 +374,15 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
           <div className="flex items-center space-x-2">
             <Receipt className="w-4 h-4 text-sky-500" />
             <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
-              Annual Realized Gains &amp; Dividends
+              {selectedYear === 'ALL' ? 'Annual' : `${selectedYear} Monthly`} Realized Gains &amp; Dividends
             </h2>
           </div>
           <AnimateInView minHeightClass="h-44 sm:h-56" className="h-44 sm:h-56 touch-pan-y">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={annualChart} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
-                <XAxis dataKey="year" tick={{ fontSize: 10, fill: '#94a3b8' }} />
-                <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v}`} />
+                <XAxis dataKey="year" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                <YAxis orientation="right" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
                 <Tooltip
                   position={isMobile ? { y: 4 } : undefined}
                   wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
@@ -316,8 +397,8 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: '11px', fontFamily: 'monospace' }} />
-                <Bar dataKey="realizedGain" name="Realized Gains" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
-                <Bar dataKey="dividends" name="Dividends" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive={isMobile} animationDuration={650} animationEasing="ease-out" />
+                <Bar dataKey="realizedGain" name="Realized Gains" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
+                <Bar dataKey="dividends" name="Dividends" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
               </BarChart>
             </ResponsiveContainer>
           </AnimateInView>
@@ -326,10 +407,45 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
 
       {/* Realized Sales Table */}
       <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-        <div className="p-4 border-b border-slate-200 dark:border-[#1e222d]">
-          <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
-            Realized Disposals (FIFO)
-          </h2>
+        <div className="p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="flex items-center space-x-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
+              Realized Disposals (FIFO)
+            </h2>
+            <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+              {tableEvents.length}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-auto">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter ticker..."
+                className="w-full sm:w-48 pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
+              />
+            </div>
+
+            <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
+              {(['ALL', 'GAINS', 'LOSSES'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setPnlFilter(f)}
+                  className={`px-2.5 py-1 rounded-md text-[11px] shrink-0 whitespace-nowrap transition active:scale-95 cursor-pointer ${
+                    pnlFilter === f
+                      ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
+                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
         {/* Mobile Card List */}
         <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
@@ -340,10 +456,13 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
                 onClick={() => onSelectStock(e.ticker)}
                 className="p-3 flex items-center justify-between gap-2.5 active:bg-slate-50 dark:active:bg-[#141720] cursor-pointer transition"
               >
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{e.name}</div>
-                  <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
-                    {e.ticker} &bull; {new Date(e.date).toLocaleDateString()} &bull; <span className="privacy-mask">{e.qty.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span> sh
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <HoldingLogo ticker={e.ticker} logoUrl={e.logoUrl} name={e.name} />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{e.name}</div>
+                    <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                      {e.ticker} &bull; {new Date(e.date).toLocaleDateString()} &bull; <span className="privacy-mask">{e.qty.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span> sh
+                    </div>
                   </div>
                 </div>
                 <div className="text-right font-mono shrink-0">
@@ -367,12 +486,42 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
-                <th className="py-2.5 px-4">Date</th>
-                <th className="py-2.5 px-4">Asset</th>
-                <th className="py-2.5 px-4 text-right">Qty Sold</th>
-                <th className="py-2.5 px-4 text-right">Proceeds</th>
-                <th className="py-2.5 px-4 text-right">Cost Basis</th>
-                <th className="py-2.5 px-4 text-right">Realized P&amp;L</th>
+                <th onClick={() => handleSort('date')} className="py-2.5 px-4 cursor-pointer hover:text-slate-900 dark:hover:text-white">
+                  <div className="flex items-center space-x-1">
+                    <span>Date</span>
+                    {renderSortIcon('date')}
+                  </div>
+                </th>
+                <th onClick={() => handleSort('name')} className="py-2.5 px-4 cursor-pointer hover:text-slate-900 dark:hover:text-white">
+                  <div className="flex items-center space-x-1">
+                    <span>Asset</span>
+                    {renderSortIcon('name')}
+                  </div>
+                </th>
+                <th onClick={() => handleSort('qty')} className="py-2.5 px-4 text-right cursor-pointer hover:text-slate-900 dark:hover:text-white">
+                  <div className="flex items-center justify-end space-x-1">
+                    <span>Qty Sold</span>
+                    {renderSortIcon('qty')}
+                  </div>
+                </th>
+                <th onClick={() => handleSort('proceeds')} className="py-2.5 px-4 text-right cursor-pointer hover:text-slate-900 dark:hover:text-white">
+                  <div className="flex items-center justify-end space-x-1">
+                    <span>Proceeds</span>
+                    {renderSortIcon('proceeds')}
+                  </div>
+                </th>
+                <th onClick={() => handleSort('costBasis')} className="py-2.5 px-4 text-right cursor-pointer hover:text-slate-900 dark:hover:text-white">
+                  <div className="flex items-center justify-end space-x-1">
+                    <span>Cost Basis</span>
+                    {renderSortIcon('costBasis')}
+                  </div>
+                </th>
+                <th onClick={() => handleSort('gain')} className="py-2.5 px-4 text-right cursor-pointer hover:text-slate-900 dark:hover:text-white">
+                  <div className="flex items-center justify-end space-x-1">
+                    <span>Realized P&amp;L</span>
+                    {renderSortIcon('gain')}
+                  </div>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a1d26]">
@@ -387,8 +536,13 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
                       {new Date(e.date).toLocaleDateString()}
                     </td>
                     <td className="py-2.5 px-4">
-                      <div className="font-semibold text-slate-900 dark:text-white">{e.name}</div>
-                      <div className="text-[10px] text-slate-400">{e.ticker}</div>
+                      <div className="flex items-center space-x-2.5">
+                        <HoldingLogo ticker={e.ticker} logoUrl={e.logoUrl} name={e.name} />
+                        <div>
+                          <div className="font-semibold text-slate-900 dark:text-white">{e.name}</div>
+                          <div className="text-[10px] text-slate-400">{e.ticker}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className="py-2.5 px-4 text-right text-slate-700 dark:text-zinc-300 privacy-mask">
                       {e.qty.toLocaleString(undefined, { maximumFractionDigits: 4 })}
@@ -411,7 +565,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
           </table>
         </div>
         <TablePagination
-          totalItems={filteredEvents.length}
+          totalItems={tableEvents.length}
           page={page}
           pageSize={pageSize}
           onPageChange={setPage}

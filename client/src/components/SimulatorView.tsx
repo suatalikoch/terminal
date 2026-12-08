@@ -633,8 +633,8 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                 <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={projection} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                   {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
-                  <XAxis dataKey="ageLabel" tick={{ fontSize: 10, fill: '#94a3b8' }} />
-                  <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
+                  <XAxis dataKey="ageLabel" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                  <YAxis orientation="right" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
                   <Tooltip
                     position={isMobile ? { y: 4 } : undefined}
                     wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
@@ -671,12 +671,12 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                       );
                     }}
                   />
-                  <Area type="linear" dataKey="totalValue" name="Total Portfolio" stroke="#10b981" fill="#10b981" fillOpacity={0.25} isAnimationActive={isMobile} animationDuration={750} animationEasing="ease-out" />
+                  <Area type="linear" dataKey="totalValue" name="Total Portfolio" stroke="#10b981" fill="#10b981" fillOpacity={0.25} isAnimationActive animationDuration={750} animationEasing="ease-out" />
                   {showPrincipal && (
-                    <Area type="linear" dataKey="principal" name="Contributions" stroke="#22d3ee" fill="#22d3ee" fillOpacity={0.15} isAnimationActive={isMobile} animationDuration={750} animationEasing="ease-out" />
+                    <Area type="linear" dataKey="principal" name="Contributions" stroke="#22d3ee" fill="#22d3ee" fillOpacity={0.15} isAnimationActive animationDuration={750} animationEasing="ease-out" />
                   )}
                   {showLumpSum && (
-                    <Area type="linear" dataKey="lumpSum" name="Lump Sum" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.08} strokeDasharray="4 4" isAnimationActive={isMobile} animationDuration={750} animationEasing="ease-out" />
+                    <Area type="linear" dataKey="lumpSum" name="Lump Sum" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.08} strokeDasharray="4 4" isAnimationActive animationDuration={750} animationEasing="ease-out" />
                   )}
                   {showFireTarget && annualSpending > 0 && (
                     <ReferenceLine

@@ -13,11 +13,11 @@ const CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6 hours for daily bars
 const CACHE_TTL_1D_MS = 1000 * 60 * 5; // 5 minutes for intraday 1D
 
 const RANGE_TO_YAHOO: Record<string, { range: string; interval: string }> = {
-  '1D': { range: '1d', interval: '5m' },
+  '1D': { range: '1d', interval: '1m' },
   '1W': { range: '5d', interval: '15m' },
-  '1M': { range: '1mo', interval: '1d' },
-  '3M': { range: '3mo', interval: '1d' },
-  '6M': { range: '6mo', interval: '1d' },
+  '1M': { range: '1mo', interval: '30m' },
+  '3M': { range: '3mo', interval: '1h' },
+  '6M': { range: '6mo', interval: '1h' },
   'YTD': { range: 'ytd', interval: '1d' },
   '1Y': { range: '1y', interval: '1d' },
   'MAX': { range: '5y', interval: '1d' }
@@ -29,7 +29,7 @@ function formatTimestamps(timestamps: number[], rangeStr: string): string[] {
     if (rangeStr === '1D') {
       return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
     }
-    if (rangeStr === '1W') {
+    if (rangeStr === '1W' || rangeStr === '1M' || rangeStr === '3M' || rangeStr === '6M') {
       const monthDay = `${d.getMonth() + 1}/${d.getDate()}`;
       const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
       return `${monthDay} ${time}`;
@@ -334,16 +334,33 @@ export interface InstrumentMarketDetail {
   periodChangePercent: number;
   periodHigh: number;
   periodLow: number;
-  points: Array<{ date: string; price: number }>;
+  points: Array<{ date: string; price: number; open: number; high: number; low: number; close: number }>;
 }
+
+const instrumentDetailCache = new Map<string, { data: InstrumentMarketDetail; fetchedAt: number }>();
 
 export async function fetchInstrumentChartAndQuote(
   rawTicker: string,
   rangeStr: string = '1Y'
 ): Promise<InstrumentMarketDetail | null> {
   const querySymbol = toYahooMarketSymbol(rawTicker);
-  const cfg = RANGE_TO_YAHOO[rangeStr] || RANGE_TO_YAHOO['1Y'];
+  const cacheKey = `${querySymbol}_${rangeStr}`;
   const is1D = rangeStr === '1D';
+  const ttl = is1D ? CACHE_TTL_1D_MS : CACHE_TTL_MS;
+  const cached = instrumentDetailCache.get(cacheKey);
+  if (cached && Date.now() - cached.fetchedAt < ttl) {
+    return cached.data;
+  }
+
+  const baseCfg = RANGE_TO_YAHOO[rangeStr] || RANGE_TO_YAHOO['1Y'];
+  const cfg =
+    rangeStr === '1D'
+      ? { range: baseCfg.range, interval: '1m' }
+      : rangeStr === '1M'
+        ? { range: baseCfg.range, interval: '30m' }
+        : rangeStr === '3M' || rangeStr === '6M'
+          ? { range: baseCfg.range, interval: '1h' }
+          : baseCfg;
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 6000);
@@ -366,20 +383,45 @@ export async function fetchInstrumentChartAndQuote(
 
     const meta = result.meta || {};
     const rawTimestamps: number[] = Array.isArray(result.timestamp) ? result.timestamp : [];
-    const rawCloses: Array<number | null> = result.indicators?.quote?.[0]?.close || [];
+    const quoteObj = result.indicators?.quote?.[0] || {};
+    const rawOpens: Array<number | null> = quoteObj.open || [];
+    const rawHighs: Array<number | null> = quoteObj.high || [];
+    const rawLows: Array<number | null> = quoteObj.low || [];
+    const rawCloses: Array<number | null> = quoteObj.close || [];
 
     const validTimestamps: number[] = [];
     const validCloses: number[] = [];
+    const validOhlc: Array<{ open: number; high: number; low: number; close: number }> = [];
     for (let i = 0; i < Math.min(rawTimestamps.length, rawCloses.length); i++) {
       const c = rawCloses[i];
       if (typeof c === 'number' && !isNaN(c) && c > 0) {
+        const close = Number(c.toFixed(4));
+        const rawO = rawOpens[i];
+        const rawH = rawHighs[i];
+        const rawL = rawLows[i];
+        const open = typeof rawO === 'number' && !isNaN(rawO) && rawO > 0 ? Number(rawO.toFixed(4)) : close;
+        const high = Math.max(
+          typeof rawH === 'number' && !isNaN(rawH) && rawH > 0 ? Number(rawH.toFixed(4)) : close,
+          open,
+          close
+        );
+        const low = Math.min(
+          typeof rawL === 'number' && !isNaN(rawL) && rawL > 0 ? Number(rawL.toFixed(4)) : close,
+          open,
+          close
+        );
         validTimestamps.push(rawTimestamps[i]);
-        validCloses.push(Number(c.toFixed(4)));
+        validCloses.push(close);
+        validOhlc.push({ open, high, low, close });
       }
     }
 
     const dates = formatTimestamps(validTimestamps, rangeStr);
-    const points = dates.map((date, idx) => ({ date, price: validCloses[idx] }));
+    const points = dates.map((date, idx) => ({
+      date,
+      price: validCloses[idx],
+      ...validOhlc[idx]
+    }));
 
     const regularMarketPrice = Number(meta.regularMarketPrice ?? (validCloses.length > 0 ? validCloses[validCloses.length - 1] : 0)) || 0;
     const previousClose = Number(meta.chartPreviousClose ?? meta.previousClose ?? (validCloses.length > 0 ? validCloses[0] : 0)) || 0;
@@ -392,7 +434,7 @@ export async function fetchInstrumentChartAndQuote(
     const periodHigh = validCloses.length > 0 ? Math.max(...validCloses) : regularMarketPrice;
     const periodLow = validCloses.length > 0 ? Math.min(...validCloses) : regularMarketPrice;
 
-    return {
+    const detail: InstrumentMarketDetail = {
       yahooSymbol: querySymbol,
       exchangeName: String(meta.fullExchangeName || meta.exchangeName || ''),
       instrumentType: String(meta.instrumentType || ''),
@@ -410,6 +452,8 @@ export async function fetchInstrumentChartAndQuote(
       periodLow,
       points
     };
+    instrumentDetailCache.set(cacheKey, { data: detail, fetchedAt: Date.now() });
+    return detail;
   } catch {
     clearTimeout(timeoutId);
     return null;
@@ -935,4 +979,203 @@ export async function fetchCryptoMarketPrices(currency = 'EUR'): Promise<{ curre
     cryptoCache.set(vs, { quotes, fetchedAt: Date.now() });
   }
   return { currency: vs.toUpperCase(), quotes };
+}
+
+export interface InstrumentFinancialYear {
+  asOfDate: string;
+  fiscalYear: string;
+  currency: string;
+  revenue: number | null;
+  costOfRevenue: number | null;
+  grossProfit: number | null;
+  operatingIncome: number | null;
+  netIncome: number | null;
+  researchAndDev: number | null;
+  operatingCashFlow: number | null;
+  capEx: number | null;
+  freeCashFlow: number | null;
+  totalAssets: number | null;
+  totalDebt: number | null;
+  stockholdersEquity: number | null;
+  cashAndEquivalents: number | null;
+  grossMarginPct: number | null;
+  operatingMarginPct: number | null;
+  netMarginPct: number | null;
+  fcfMarginPct: number | null;
+  roePct: number | null;
+  roaPct: number | null;
+  debtToEquity: number | null;
+}
+
+export interface InstrumentFinancials {
+  yahooSymbol: string;
+  currency: string;
+  years: InstrumentFinancialYear[];
+  quarters: InstrumentFinancialYear[];
+}
+
+const financialsCache = new Map<string, { data: InstrumentFinancials; fetchedAt: number }>();
+const FINANCIALS_CACHE_TTL_MS = 60 * 60 * 1000;
+
+async function fetchFundamentalsPeriod(
+  querySymbol: string,
+  prefix: 'annual' | 'quarterly'
+): Promise<{ currency: string; periods: InstrumentFinancialYear[] }> {
+  const period1 = Math.floor(Date.now() / 1000) - (prefix === 'annual' ? 6 : 3) * 365 * 86400;
+  const period2 = Math.floor(Date.now() / 1000) + 86400;
+  const incomeTypes = [
+    `${prefix}TotalRevenue`,
+    `${prefix}CostOfRevenue`,
+    `${prefix}GrossProfit`,
+    `${prefix}OperatingIncome`,
+    `${prefix}NetIncome`,
+    `${prefix}ResearchAndDevelopment`
+  ].join(',');
+  const balanceCashTypes = [
+    `${prefix}OperatingCashFlow`,
+    `${prefix}CapitalExpenditure`,
+    `${prefix}FreeCashFlow`,
+    `${prefix}TotalAssets`,
+    `${prefix}TotalDebt`,
+    `${prefix}StockholdersEquity`,
+    `${prefix}CashAndCashEquivalents`
+  ].join(',');
+
+  const fetchBatch = async (types: string) => {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 7000);
+    try {
+      const url = `https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(querySymbol)}?type=${types}&period1=${period1}&period2=${period2}`;
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
+          Accept: 'application/json'
+        }
+      });
+      clearTimeout(tid);
+      if (!res.ok) return [];
+      const json: any = await res.json();
+      return Array.isArray(json?.timeseries?.result) ? json.timeseries.result : [];
+    } catch {
+      clearTimeout(tid);
+      return [];
+    }
+  };
+
+  const [incomeResults, balanceResults] = await Promise.all([
+    fetchBatch(incomeTypes),
+    fetchBatch(balanceCashTypes)
+  ]);
+
+  const allSeries = [...incomeResults, ...balanceResults];
+  if (allSeries.length === 0) return { currency: 'USD', periods: [] };
+
+  const byDate = new Map<string, Record<string, number> & { __curr?: string }>();
+  for (const item of allSeries) {
+    const typeName = item?.meta?.type?.[0];
+    if (!typeName || !Array.isArray(item[typeName])) continue;
+    for (const pt of item[typeName]) {
+      const asOf = pt?.asOfDate;
+      const val = pt?.reportedValue?.raw;
+      if (!asOf || typeof val !== 'number' || !isFinite(val)) continue;
+      const entry = byDate.get(asOf) || {};
+      entry[typeName] = val;
+      if (pt?.currencyCode) entry.__curr = String(pt.currencyCode);
+      byDate.set(asOf, entry);
+    }
+  }
+
+  const limit = prefix === 'annual' ? 4 : 8;
+  const sortedDates = Array.from(byDate.keys()).sort().slice(-limit);
+  if (sortedDates.length === 0) return { currency: 'USD', periods: [] };
+
+  let mainCurrency = 'USD';
+  const periods: InstrumentFinancialYear[] = sortedDates.map((asOfDate) => {
+    const row = byDate.get(asOfDate)!;
+    if (row.__curr) mainCurrency = row.__curr;
+    const costOfRevenue = row[`${prefix}CostOfRevenue`] ?? null;
+    const grossProfit = row[`${prefix}GrossProfit`] ?? null;
+    const revenue =
+      row[`${prefix}TotalRevenue`] ??
+      (costOfRevenue !== null && grossProfit !== null ? costOfRevenue + grossProfit : null);
+    const operatingIncome = row[`${prefix}OperatingIncome`] ?? null;
+    const netIncome = row[`${prefix}NetIncome`] ?? null;
+    const researchAndDev = row[`${prefix}ResearchAndDevelopment`] ?? null;
+    const operatingCashFlow = row[`${prefix}OperatingCashFlow`] ?? null;
+    const rawCapex = row[`${prefix}CapitalExpenditure`] ?? null;
+    const capEx = rawCapex !== null ? Math.abs(rawCapex) : null;
+    const freeCashFlow =
+      row[`${prefix}FreeCashFlow`] ??
+      (operatingCashFlow !== null && capEx !== null ? operatingCashFlow - capEx : null);
+    const totalAssets = row[`${prefix}TotalAssets`] ?? null;
+    const totalDebt = row[`${prefix}TotalDebt`] ?? null;
+    const stockholdersEquity = row[`${prefix}StockholdersEquity`] ?? null;
+    const cashAndEquivalents = row[`${prefix}CashAndCashEquivalents`] ?? null;
+
+    const pct = (num: number | null, den: number | null) =>
+      num !== null && den !== null && den > 0 ? Number(((num / den) * 100).toFixed(2)) : null;
+
+    const month = Number(asOfDate.slice(5, 7)) || 1;
+    const qNum = Math.ceil(month / 3);
+    const fiscalYear =
+      prefix === 'annual' ? `FY${asOfDate.slice(0, 4)}` : `Q${qNum} '${asOfDate.slice(2, 4)}`;
+
+    return {
+      asOfDate,
+      fiscalYear,
+      currency: row.__curr || mainCurrency,
+      revenue,
+      costOfRevenue,
+      grossProfit,
+      operatingIncome,
+      netIncome,
+      researchAndDev,
+      operatingCashFlow,
+      capEx,
+      freeCashFlow,
+      totalAssets,
+      totalDebt,
+      stockholdersEquity,
+      cashAndEquivalents,
+      grossMarginPct: pct(grossProfit, revenue),
+      operatingMarginPct: pct(operatingIncome, revenue),
+      netMarginPct: pct(netIncome, revenue),
+      fcfMarginPct: pct(freeCashFlow, revenue),
+      roePct: pct(netIncome, stockholdersEquity),
+      roaPct: pct(netIncome, totalAssets),
+      debtToEquity:
+        totalDebt !== null && stockholdersEquity !== null && stockholdersEquity > 0
+          ? Number((totalDebt / stockholdersEquity).toFixed(2))
+          : null
+    };
+  });
+
+  return { currency: mainCurrency, periods };
+}
+
+export async function fetchInstrumentFinancials(rawTicker: string): Promise<InstrumentFinancials | null> {
+  const querySymbol = toYahooMarketSymbol(rawTicker);
+  const cached = financialsCache.get(querySymbol);
+  if (cached && Date.now() - cached.fetchedAt < FINANCIALS_CACHE_TTL_MS) {
+    return cached.data;
+  }
+
+  const [annualRes, quarterlyRes] = await Promise.all([
+    fetchFundamentalsPeriod(querySymbol, 'annual'),
+    fetchFundamentalsPeriod(querySymbol, 'quarterly')
+  ]);
+
+  if (annualRes.periods.length === 0 && quarterlyRes.periods.length === 0) {
+    return null;
+  }
+
+  const payload: InstrumentFinancials = {
+    yahooSymbol: querySymbol,
+    currency: annualRes.periods.length > 0 ? annualRes.currency : quarterlyRes.currency,
+    years: annualRes.periods,
+    quarters: quarterlyRes.periods
+  };
+  financialsCache.set(querySymbol, { data: payload, fetchedAt: Date.now() });
+  return payload;
 }
