@@ -25,7 +25,7 @@ jobs:
       - name: Build web app
         working-directory: client
         env:
-          VITE_API_BASE_URL: https://rest-worm-travels-inkjet.trycloudflare.com
+          VITE_API_BASE_URL: https://newton-mlb-princeton-launch.trycloudflare.com
         run: npm run build
 
       - name: Sync Capacitor iOS
