@@ -644,13 +644,35 @@ function TerminalApp() {
             </div>
           )}
           {error && (
-            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 text-xs flex items-center space-x-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
+            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 text-xs flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center space-x-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              {activeTab !== 'settings' && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('settings')}
+                  className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-semibold text-[11px] hover:opacity-95 active:scale-[0.98] transition cursor-pointer shrink-0"
+                >
+                  Server Settings
+                </button>
+              )}
             </div>
           )}
 
-          {loading || !summary ? (
+          {activeTab === 'settings' ? (
+            <Suspense
+              fallback={
+                <div className="h-72 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
+                  <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
+                  <span>Loading settings...</span>
+                </div>
+              }
+            >
+              <SettingsView onCacheCleared={() => loadPortfolio(true)} />
+            </Suspense>
+          ) : loading || !summary ? (
             <div className="h-72 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
               <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
               <span>Initializing Terminal...</span>
@@ -796,9 +818,6 @@ function TerminalApp() {
                       currency={summary.currency}
                       onRealEstateChanged={handleFinancesChanged}
                     />
-                  )}
-                  {activeTab === 'settings' && (
-                    <SettingsView onCacheCleared={() => loadPortfolio(true)} />
                   )}
                 </>
               )}
