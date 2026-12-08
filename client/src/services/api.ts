@@ -17,12 +17,50 @@ import {
   CryptoPricesResponse
 } from '../types';
 
-const API_BASE = (
+const API_URL_STORAGE_KEY = 'p212_api_base_url';
+
+const DEFAULT_API_BASE = (
   (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL || ''
 ).replace(/\/+$/, '');
 
+function normalizeBaseUrl(url: string): string {
+  return url.trim().replace(/\/+$/, '');
+}
+
+export function getDefaultApiBaseUrl(): string {
+  return DEFAULT_API_BASE;
+}
+
+export function getApiBaseUrl(): string {
+  try {
+    const stored = normalizeBaseUrl(localStorage.getItem(API_URL_STORAGE_KEY) || '');
+    return stored || DEFAULT_API_BASE;
+  } catch {
+    return DEFAULT_API_BASE;
+  }
+}
+
+export function setApiBaseUrl(url: string): void {
+  const cleaned = normalizeBaseUrl(url);
+  try {
+    if (!cleaned || cleaned === DEFAULT_API_BASE) {
+      localStorage.removeItem(API_URL_STORAGE_KEY);
+    } else {
+      localStorage.setItem(API_URL_STORAGE_KEY, cleaned);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  apiCache.clear();
+}
+
+export function buildApiUrl(path: string): string {
+  const base = getApiBaseUrl();
+  return base && path.startsWith('/') ? `${base}${path}` : path;
+}
+
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const fullUrl = API_BASE && url.startsWith('/') ? `${API_BASE}${url}` : url;
+  const fullUrl = buildApiUrl(url);
   const res = await fetch(fullUrl, {
     ...options,
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }

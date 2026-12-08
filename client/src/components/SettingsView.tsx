@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Shield, Trash2, Activity, User, Terminal, Pause, Play } from 'lucide-react';
+import { Shield, Trash2, Activity, User, Terminal, Pause, Play, Server } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { usePrivacy } from '../context/PrivacyContext';
-import { ApiService } from '../services/api';
+import { ApiService, buildApiUrl, getApiBaseUrl, getDefaultApiBaseUrl, setApiBaseUrl } from '../services/api';
 import { RateLimitStatusItem } from '../types';
 import { loadUserProfile } from './Sidebar';
 
@@ -18,13 +18,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
   const [profile, setProfile] = useState(() => loadUserProfile());
   const [logs, setLogs] = useState<Array<{ id: number; timestamp: string; level: string; source: string; message: string }>>([]);
   const [logsPaused, setLogsPaused] = useState(false);
+  const [apiUrlInput, setApiUrlInput] = useState(() => getApiBaseUrl());
+  const [activeApiUrl, setActiveApiUrl] = useState(() => getApiBaseUrl());
+  const [apiTestStatus, setApiTestStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [testingApi, setTestingApi] = useState(false);
 
   useEffect(() => {
     ApiService.getRateLimits().then(setRateLimits).catch(() => {});
-  }, []);
+  }, [activeApiUrl]);
 
   useEffect(() => {
-    const es = new EventSource('/api/logs/stream');
+    const es = new EventSource(buildApiUrl('/api/logs/stream'));
     es.onmessage = (evt) => {
       if (logsPaused) return;
       try {
@@ -35,7 +39,49 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
       }
     };
     return () => es.close();
-  }, [logsPaused]);
+  }, [logsPaused, activeApiUrl]);
+
+  const handleTestApiUrl = async () => {
+    const candidate = apiUrlInput.trim().replace(/\/+$/, '');
+    const healthUrl = candidate ? `${candidate}/api/health` : '/api/health';
+    setTestingApi(true);
+    setApiTestStatus(null);
+    try {
+      const res = await fetch(healthUrl);
+      if (res.ok) {
+        setApiTestStatus({ ok: true, text: `Connected (${res.status} OK)` });
+      } else {
+        setApiTestStatus({ ok: false, text: `Server returned HTTP ${res.status}` });
+      }
+    } catch (err) {
+      setApiTestStatus({
+        ok: false,
+        text: err instanceof Error ? err.message : 'Connection failed'
+      });
+    } finally {
+      setTestingApi(false);
+    }
+  };
+
+  const handleSaveApiUrl = (e: React.FormEvent) => {
+    e.preventDefault();
+    setApiBaseUrl(apiUrlInput);
+    const next = getApiBaseUrl();
+    setApiUrlInput(next);
+    setActiveApiUrl(next);
+    setApiTestStatus({ ok: true, text: 'Saved. Reloading data from server...' });
+    onCacheCleared();
+    setTimeout(() => setApiTestStatus(null), 4000);
+  };
+
+  const handleResetApiUrl = () => {
+    const def = getDefaultApiBaseUrl();
+    setApiBaseUrl(def);
+    setApiUrlInput(def);
+    setActiveApiUrl(def);
+    setApiTestStatus({ ok: true, text: def ? `Reset to build default (${def})` : 'Cleared override (same-origin)' });
+    onCacheCleared();
+  };
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,6 +100,63 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
 
   return (
     <div className="space-y-4 w-full">
+      {/* Backend Server URL (Cloudflared / Remote API) */}
+      <form
+        onSubmit={handleSaveApiUrl}
+        className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center space-x-2">
+            <Server className="w-4 h-4 text-sky-500" />
+            <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+              Backend Server URL
+            </h2>
+          </div>
+          <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">
+            Update Cloudflared tunnel without rebuilding APK/IPA
+          </span>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="url"
+            placeholder="https://your-tunnel.trycloudflare.com"
+            value={apiUrlInput}
+            onChange={(e) => setApiUrlInput(e.target.value)}
+            className="flex-1 rounded-lg px-3 py-2 text-xs font-mono border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500"
+          />
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleTestApiUrl}
+              disabled={testingApi}
+              className="px-3 py-2 rounded-lg text-xs font-medium bg-slate-100 dark:bg-[#141824] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200 hover:bg-slate-200 dark:hover:bg-[#1a1f2b] transition cursor-pointer disabled:opacity-50"
+            >
+              {testingApi ? 'Testing...' : 'Test'}
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-lg bg-sky-500 text-white font-semibold text-xs hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={handleResetApiUrl}
+              className="px-3 py-2 rounded-lg text-xs font-medium text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 transition cursor-pointer"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+
+        {apiTestStatus && (
+          <div className={`text-xs font-mono ${apiTestStatus.ok ? 'text-emerald-500' : 'text-rose-500'}`}>
+            {apiTestStatus.text}
+          </div>
+        )}
+      </form>
+
       {/* Profile Settings */}
       <form
         onSubmit={handleSaveProfile}
