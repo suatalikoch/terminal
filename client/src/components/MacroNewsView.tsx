@@ -3,6 +3,7 @@ import { Landmark, Globe, Search, ExternalLink, RefreshCw, TrendingUp, TrendingD
 import { ResponsiveContainer, AreaChart, Area, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
 import { MacroCategory, NewsArticle, FearGreedResponse } from '../types';
 import { ApiService } from '../services/api';
+import { SegmentedControl } from './SegmentedControl';
 
 type MacroFilter = 'ALL' | MacroCategory;
 
@@ -173,7 +174,7 @@ export const MacroNewsView: React.FC = () => {
               </div>
               <div className="h-36 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={fearGreed.history} margin={{ top: 6, right: 4, left: -24, bottom: 0 }}>
+                  <AreaChart data={fearGreed.history} margin={{ top: 6, right: 0, left: -24, bottom: 0 }}>
                     <defs>
                       <linearGradient id="fgGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor={getFgColor(fearGreed.score)} stopOpacity={0.35} />
@@ -181,15 +182,18 @@ export const MacroNewsView: React.FC = () => {
                       </linearGradient>
                     </defs>
                     <XAxis dataKey="date" hide />
-                    <YAxis orientation="right" domain={[0, 100]} tick={{ fontSize: 9, fill: '#94a3b8' }} tickLine={false} axisLine={false} />
+                    <YAxis orientation="right" width={28} domain={[0, 100]} tick={{ fontSize: 9, fill: '#94a3b8' }} tickLine={false} axisLine={false} />
                     <RechartsTooltip
                       contentStyle={{
-                        backgroundColor: '#12141a',
-                        borderColor: '#242838',
-                        borderRadius: '8px',
+                        backgroundColor: 'rgba(14, 18, 27, 0.75)',
+                        backdropFilter: 'blur(12px) saturate(150%)',
+                        WebkitBackdropFilter: 'blur(12px) saturate(150%)',
+                        borderColor: 'rgba(255, 255, 255, 0.1)',
+                        borderRadius: '10px',
                         fontSize: '11px',
                         fontFamily: 'monospace',
-                        color: '#f4f4f5'
+                        color: '#f4f4f5',
+                        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
                       }}
                       formatter={(val: any) => [`${val} (${scoreToRatingLabel(Number(val))})`, 'Score']}
                     />
@@ -252,34 +256,36 @@ export const MacroNewsView: React.FC = () => {
             />
           </div>
 
-          <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
-            {([
+          <SegmentedControl
+            scrollable
+            value={categoryFilter}
+            onChange={setCategoryFilter}
+            options={[
               { id: 'ALL', label: 'All' },
               { id: 'CENTRAL_BANKS', label: 'Central Banks' },
               { id: 'ECONOMICS', label: 'Economics' },
               { id: 'POLITICS', label: 'Politics' },
               { id: 'MARKETS', label: 'Markets' }
-            ] as const).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setCategoryFilter(tab.id)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-mono shrink-0 whitespace-nowrap transition cursor-pointer ${
-                  categoryFilter === tab.id
-                    ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+            ]}
+          />
         </div>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="p-10 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] text-center text-xs font-mono text-slate-400">
-          No matching macro news articles found.
+        <div className="p-10 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] text-center space-y-2.5">
+          <div className="text-xs text-slate-400">No matching macro news articles found.</div>
+          {(search || categoryFilter !== 'ALL') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setCategoryFilter('ALL');
+              }}
+              className="px-3 py-1.5 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-[#1a1e28] text-sky-600 dark:text-sky-400 hover:bg-slate-200 dark:hover:bg-[#242838] transition cursor-pointer"
+            >
+              Reset Filters
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">

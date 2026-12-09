@@ -36,19 +36,18 @@ import {
   Flame
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { RoundedBarCursor } from './RoundedBarCursor';
+import { SegmentedControl } from './SegmentedControl';
 
-export type FinanceTab = 'fin_overview' | 'fin_transactions' | 'fin_household' | 'fin_savings' | 'fin_debt';
-
-export interface FinanceTransaction {
-  id: string;
-  date: string; // YYYY-MM-DD
-  type: 'INCOME' | 'EXPENSE';
-  scope: 'HOUSEHOLD' | 'PERSONAL';
-  category: string;
-  description: string;
-  amount: number;
-  recurring?: boolean;
-}
+import {
+  FinanceTab,
+  FinanceTransaction,
+  TX_STORAGE_KEY,
+  currentMonthPrefix,
+  defaultFinanceTransactions
+} from '../utils/workspaceStats';
+export type { FinanceTab, FinanceTransaction };
+const defaultTransactions = defaultFinanceTransactions;
 
 export interface HouseholdBudget {
   category: string;
@@ -72,7 +71,6 @@ export interface DebtItem {
   minPayment: number;
 }
 
-const TX_STORAGE_KEY = 'terminal_finances_tx_v1';
 const BUDGET_STORAGE_KEY = 'terminal_finances_budgets_v1';
 const ACCOUNTS_STORAGE_KEY = 'terminal_finances_accounts_v1';
 const DEBTS_STORAGE_KEY = 'terminal_finances_debts_v1';
@@ -112,29 +110,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   'Other': '#64748b'
 };
 
-function currentMonthPrefix(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
 
-function defaultTransactions(): FinanceTransaction[] {
-  const ym = currentMonthPrefix();
-  const prevDate = new Date();
-  prevDate.setMonth(prevDate.getMonth() - 1);
-  const pym = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
-  return [
-    { id: 'tx-1', date: `${ym}-01`, type: 'INCOME', scope: 'PERSONAL', category: 'Salary', description: 'Monthly Net Salary', amount: 3400, recurring: true },
-    { id: 'tx-2', date: `${ym}-02`, type: 'EXPENSE', scope: 'HOUSEHOLD', category: 'Housing & Rent', description: 'Apartment Rent', amount: 950, recurring: true },
-    { id: 'tx-3', date: `${ym}-03`, type: 'EXPENSE', scope: 'HOUSEHOLD', category: 'Utilities & Internet', description: 'Electricity, Water & Fiber', amount: 145, recurring: true },
-    { id: 'tx-4', date: `${ym}-05`, type: 'EXPENSE', scope: 'HOUSEHOLD', category: 'Groceries', description: 'Supermarket Weekly Run', amount: 260, recurring: false },
-    { id: 'tx-5', date: `${ym}-08`, type: 'EXPENSE', scope: 'PERSONAL', category: 'Transport & Auto', description: 'Fuel & Transit Pass', amount: 110, recurring: false },
-    { id: 'tx-6', date: `${ym}-10`, type: 'EXPENSE', scope: 'HOUSEHOLD', category: 'Subscriptions', description: 'Streaming, Cloud & Mobile', amount: 52, recurring: true },
-    { id: 'tx-7', date: `${ym}-12`, type: 'EXPENSE', scope: 'PERSONAL', category: 'Dining & Coffee', description: 'Restaurants & Coffee', amount: 135, recurring: false },
-    { id: 'tx-8', date: `${pym}-01`, type: 'INCOME', scope: 'PERSONAL', category: 'Salary', description: 'Monthly Net Salary', amount: 3400, recurring: true },
-    { id: 'tx-9', date: `${pym}-02`, type: 'EXPENSE', scope: 'HOUSEHOLD', category: 'Housing & Rent', description: 'Apartment Rent', amount: 950, recurring: true },
-    { id: 'tx-10', date: `${pym}-06`, type: 'EXPENSE', scope: 'HOUSEHOLD', category: 'Groceries', description: 'Groceries & Household', amount: 310, recurring: false }
-  ];
-}
 
 const DEFAULT_BUDGETS: HouseholdBudget[] = [
   { category: 'Housing & Rent', monthlyLimit: 1000, color: CATEGORY_COLORS['Housing & Rent'] },
@@ -218,28 +194,7 @@ function simulateDebtPayoff(
   return { months: month, totalInterest: Number(totalInterest.toFixed(2)), schedule };
 }
 
-export function loadFinanceSummaryStats(): { monthlyIncome: number; monthlyExpenses: number; monthlyNet: number } {
-  try {
-    const raw = localStorage.getItem(TX_STORAGE_KEY);
-    const txs: FinanceTransaction[] = raw ? JSON.parse(raw) : defaultTransactions();
-    const ym = currentMonthPrefix();
-    let monthlyIncome = 0;
-    let monthlyExpenses = 0;
-    txs.forEach((t) => {
-      if (t.date?.startsWith(ym)) {
-        if (t.type === 'INCOME') monthlyIncome += Number(t.amount) || 0;
-        else monthlyExpenses += Number(t.amount) || 0;
-      }
-    });
-    return {
-      monthlyIncome,
-      monthlyExpenses,
-      monthlyNet: monthlyIncome - monthlyExpenses
-    };
-  } catch {
-    return { monthlyIncome: 0, monthlyExpenses: 0, monthlyNet: 0 };
-  }
-}
+
 
 interface FinancesViewProps {
   activeTab: FinanceTab;
@@ -500,7 +455,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
         </h3>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
         <select
           value={txType}
           onChange={(e) => {
@@ -508,7 +463,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             setTxType(nextType);
             setTxCategory(nextType === 'INCOME' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]);
           }}
-          className="px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+          className="lg:col-span-2 px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
         >
           <option value="EXPENSE">Expense</option>
           <option value="INCOME">Income</option>
@@ -517,7 +472,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
         <select
           value={txScope}
           onChange={(e) => setTxScope(e.target.value as 'HOUSEHOLD' | 'PERSONAL')}
-          className="px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+          className="lg:col-span-2 px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
         >
           <option value="HOUSEHOLD">Household</option>
           <option value="PERSONAL">Personal</option>
@@ -526,7 +481,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
         <select
           value={txCategory}
           onChange={(e) => setTxCategory(e.target.value)}
-          className="px-2.5 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+          className="lg:col-span-2 px-2.5 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
         >
           {(txType === 'INCOME' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((c) => (
             <option key={c} value={c}>{c}</option>
@@ -537,8 +492,8 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
           type="text"
           value={txDesc}
           onChange={(e) => setTxDesc(e.target.value)}
-          placeholder="Description (e.g. Electricity bill)"
-          className="px-3 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+          placeholder="Description (e.g. Electricity)"
+          className="lg:col-span-2 px-3 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
           required
         />
 
@@ -549,16 +504,16 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
           value={txAmount}
           onChange={(e) => setTxAmount(e.target.value)}
           placeholder={`Amount (${curr.trim()})`}
-          className="px-3 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+          className="lg:col-span-1 px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
           required
         />
 
-        <div className="flex items-center space-x-2">
+        <div className="lg:col-span-3 flex items-center space-x-2">
           <input
             type="date"
             value={txDate}
             onChange={(e) => setTxDate(e.target.value)}
-            className="flex-1 min-w-0 px-2 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+            className="flex-1 min-w-[132px] px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
           />
           <button
             type="submit"
@@ -646,18 +601,23 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             </h2>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={stats.monthlySeries} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
+                <BarChart data={stats.monthlySeries} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
                   <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
                   <Tooltip
                     formatter={(val) => fmt(Number(val ?? 0))}
+                    cursor={<RoundedBarCursor isDark={isDark} />}
                     contentStyle={{
-                      backgroundColor: isDark ? '#12141a' : '#ffffff',
-                      borderColor: isDark ? '#242838' : '#e2e8f0',
+                      backgroundColor: isDark ? 'rgba(14, 18, 27, 0.75)' : 'rgba(255, 255, 255, 0.75)',
+                      backdropFilter: 'blur(12px) saturate(150%)',
+                      WebkitBackdropFilter: 'blur(12px) saturate(150%)',
+                      border: isDark ? '1px solid #242838' : '1px solid rgba(226, 232, 240, 0.7)',
+                      color: isDark ? '#f4f4f5' : '#0f172a',
                       borderRadius: '10px',
                       fontSize: '12px',
-                      fontFamily: 'monospace'
+                      fontFamily: 'monospace',
+                      boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
                     }}
                   />
                   <Bar dataKey="income" name="Income" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
@@ -745,24 +705,24 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                   className="pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
                 />
               </div>
-              <select
+              <SegmentedControl
                 value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value as any)}
-                className="px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-              >
-                <option value="ALL">All Types</option>
-                <option value="INCOME">Income</option>
-                <option value="EXPENSE">Expense</option>
-              </select>
-              <select
+                onChange={setTypeFilter}
+                options={[
+                  { id: 'ALL', label: 'All Types' },
+                  { id: 'INCOME', label: 'Income' },
+                  { id: 'EXPENSE', label: 'Expense' }
+                ]}
+              />
+              <SegmentedControl
                 value={scopeFilter}
-                onChange={(e) => setScopeFilter(e.target.value as any)}
-                className="px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-              >
-                <option value="ALL">All Scopes</option>
-                <option value="HOUSEHOLD">Household</option>
-                <option value="PERSONAL">Personal</option>
-              </select>
+                onChange={setScopeFilter}
+                options={[
+                  { id: 'ALL', label: 'All Scopes' },
+                  { id: 'HOUSEHOLD', label: 'Household' },
+                  { id: 'PERSONAL', label: 'Personal' }
+                ]}
+              />
               <button
                 type="button"
                 onClick={handleExportCsv}
@@ -875,7 +835,14 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
 
   // ─── HOUSEHOLD & BUDGETS TAB ───────────────────────────────────────────────
   if (activeTab === 'fin_household') {
-    const recurringBills = transactions.filter((t) => t.recurring && t.type === 'EXPENSE');
+    const seenBills = new Set<string>();
+    const recurringBills = transactions.filter((t) => {
+      if (!t.recurring || t.type !== 'EXPENSE') return false;
+      const key = `${t.category}|${t.description.trim().toLowerCase()}|${t.amount}`;
+      if (seenBills.has(key)) return false;
+      seenBills.add(key);
+      return true;
+    });
     return (
       <div className="space-y-4">
         <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
@@ -1138,7 +1105,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             </h2>
             <div className="h-60">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
+                <AreaChart data={chartData} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="debtAccGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#10b981" stopOpacity={0.28} />
@@ -1176,7 +1143,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             type="text"
             value={debtName}
             onChange={(e) => setDebtName(e.target.value)}
-            placeholder="Loan name (e.g. Home Mortgage)"
+            placeholder="Loan name (e.g. Mortgage)"
             className="px-3 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
             required
           />

@@ -597,7 +597,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
               </button>
 
               {settingsOpen && (
-                <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200 dark:border-[#242838] shadow-2xl p-3.5 z-40 space-y-2.5">
+                <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3.5 z-30 space-y-2.5 animate-apple-pop origin-top-right">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Chart Display
                   </div>
@@ -631,10 +631,10 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
             <div className="space-y-2">
               <div className="h-52 sm:h-72 touch-pan-y">
                 <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={projection} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <AreaChart data={projection} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
                   {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
                   <XAxis dataKey="ageLabel" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                  <YAxis orientation="right" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
+                  <YAxis orientation="right" width={46} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
                   <Tooltip
                     position={isMobile ? { y: 4 } : undefined}
                     wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
@@ -643,7 +643,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                       if (!active || !payload || !payload.length) return null;
                       const pt = payload[0].payload;
                       return (
-                        <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/95 dark:bg-[#12141a]/95 backdrop-blur-md border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100">
+                        <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100">
                           <div className="text-[10px] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
                             {pt.ageLabel} &bull; {pt.year}
                           </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { Newspaper, TrendingUp, TrendingDown, Minus, Search, ExternalLink, RefreshCw } from 'lucide-react';
 import { NewsArticle, NewsSentiment } from '../types';
 import { ApiService } from '../services/api';
+import { SegmentedControl } from './SegmentedControl';
 
 interface StockNewsViewProps {
   onSelectStock?: (ticker: string) => void;
@@ -20,14 +21,6 @@ export const StockNewsView: React.FC<StockNewsViewProps> = ({ onSelectStock }) =
       .then((res) => setArticles(res.articles || []))
       .finally(() => setLoading(false));
   }, []);
-
-  const counts = useMemo(() => {
-    const c = { ALL: articles.length, BULLISH: 0, NEUTRAL: 0, BEARISH: 0 };
-    articles.forEach((a) => {
-      c[a.sentiment]++;
-    });
-    return c;
-  }, [articles]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -77,33 +70,35 @@ export const StockNewsView: React.FC<StockNewsViewProps> = ({ onSelectStock }) =
             />
           </div>
 
-          <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
-            {([
-              { id: 'ALL', label: `All (${counts.ALL})` },
-              { id: 'BULLISH', label: `Bullish (${counts.BULLISH})` },
-              { id: 'NEUTRAL', label: `Neutral (${counts.NEUTRAL})` },
-              { id: 'BEARISH', label: `Bearish (${counts.BEARISH})` }
-            ] as const).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSentimentFilter(tab.id)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-mono shrink-0 whitespace-nowrap transition cursor-pointer ${
-                  sentimentFilter === tab.id
-                    ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            scrollable
+            value={sentimentFilter}
+            onChange={setSentimentFilter}
+            options={[
+              { id: 'ALL', label: 'All' },
+              { id: 'BULLISH', label: 'Bullish' },
+              { id: 'NEUTRAL', label: 'Neutral' },
+              { id: 'BEARISH', label: 'Bearish' }
+            ]}
+          />
         </div>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="p-10 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] text-center text-xs font-mono text-slate-400">
-          No matching stock news articles found.
+        <div className="p-10 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] text-center space-y-2.5">
+          <div className="text-xs text-slate-400">No matching stock news articles found.</div>
+          {(search || sentimentFilter !== 'ALL') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setSentimentFilter('ALL');
+              }}
+              className="px-3 py-1.5 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-[#1a1e28] text-sky-600 dark:text-sky-400 hover:bg-slate-200 dark:hover:bg-[#242838] transition cursor-pointer"
+            >
+              Reset Filters
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">

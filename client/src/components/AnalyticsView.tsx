@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell } from 'recharts';
 import { ShieldAlert, TrendingUp, Award, Layers, Calendar, Settings, Search, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
-import { PerformancePoint, PortfolioSummary } from '../types';
+import { PerformancePoint, PortfolioSnapshotRecord, PortfolioSummary } from '../types';
 import { ApiService } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
 import { HoldingLogo } from './HoldingLogo';
 import { TablePagination } from './TablePagination';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
+import { RoundedBarCursor } from './RoundedBarCursor';
+import { SegmentedControl } from './SegmentedControl';
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -28,6 +30,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
   const [sortKey, setSortKey] = useState<HoldingSortKey | null>(null);
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
   const [perfPoints, setPerfPoints] = useState<PerformancePoint[]>([]);
+  const [snapshots, setSnapshots] = useState<PortfolioSnapshotRecord[]>([]);
   const [pnlMode, setPnlMode] = useState<'AMOUNT' | 'PERCENT'>(() => {
     return localStorage.getItem('p212_pnl_contrib_mode') === 'PERCENT' ? 'PERCENT' : 'AMOUNT';
   });
@@ -55,6 +58,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
     ApiService.getPerformance('MAX')
       .then((res) => setPerfPoints(res.points || []))
       .catch(() => setPerfPoints([]));
+    ApiService.getSnapshots()
+      .then((res) => setSnapshots(res.snapshots || []))
+      .catch(() => setSnapshots([]));
   }, []);
 
   const monthlyMatrix = useMemo(() => {
@@ -249,46 +255,46 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
       {/* Top Risk & Performance Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
             <span className="truncate">Diversification Score</span>
             <ShieldAlert className="w-3.5 h-3.5 text-sky-500 shrink-0" />
           </div>
           <div className="text-base sm:text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 truncate">
             {metrics.divScore} / 100
           </div>
-          <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">
+          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">
             {summary.positions.length} active holdings
           </div>
         </div>
 
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
             <span className="truncate">Top 5 Concentration</span>
             <Layers className="w-3.5 h-3.5 text-amber-500 shrink-0" />
           </div>
           <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 truncate">
             {summary.topHoldingsConcentration.top5.toFixed(1)}%
           </div>
-          <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">
+          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">
             Top 3: {summary.topHoldingsConcentration.top3.toFixed(1)}% &bull; Top 10: {summary.topHoldingsConcentration.top10.toFixed(1)}%
           </div>
         </div>
 
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
             <span className="truncate">Position Win Rate</span>
             <Award className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
           </div>
           <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 truncate">
             {metrics.winRate}%
           </div>
-          <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">
+          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">
             {metrics.winnersCount} winners / {metrics.losersCount} losers
           </div>
         </div>
 
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
             <span className="truncate">Avg Winner vs Loser</span>
             <TrendingUp className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
           </div>
@@ -297,7 +303,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
             <span className="text-slate-400 text-xs">/</span>
             <span className="text-rose-500">{metrics.avgLoserPct}%</span>
           </div>
-          <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">
+          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">
             Total Return: {summary.totalReturnPercent >= 0 ? '+' : ''}{summary.totalReturnPercent}%
           </div>
         </div>
@@ -325,7 +331,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
               </button>
 
               {pnlSettingsOpen && (
-                <div className="absolute right-0 mt-1.5 w-48 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200 dark:border-[#242838] shadow-2xl p-3 z-30 space-y-2">
+                <div className="absolute right-0 mt-1.5 w-48 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3 z-30 space-y-2 animate-apple-pop origin-top-right">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Metric Display
                   </div>
@@ -365,11 +371,12 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
           </div>
           <AnimateInView minHeightClass="h-48 sm:h-64" className="h-48 sm:h-64 touch-pan-y">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={metrics.pnlContributors} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
+              <BarChart data={metrics.pnlContributors} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
                 <XAxis dataKey="ticker" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                 <YAxis
                   orientation="right"
+                  width={44}
                   tick={{ fontSize: 10, fill: '#94a3b8' }}
                   axisLine={false}
                   tickLine={false}
@@ -380,7 +387,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                 <Tooltip
                   position={isMobile ? { y: 4 } : undefined}
                   wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
-                  cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.04)' }}
+                  cursor={<RoundedBarCursor isDark={isDark} />}
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
                     const pt = payload[0].payload;
@@ -495,7 +502,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
       <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
         <div className="p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="flex items-center space-x-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-900 dark:text-white">
               Holdings Concentration &amp; Return
             </h2>
             <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
@@ -515,22 +522,16 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
               />
             </div>
 
-            <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
-              {(['ALL', 'WINNERS', 'LOSERS'] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setPnlFilter(f)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] shrink-0 whitespace-nowrap transition active:scale-95 cursor-pointer ${
-                    pnlFilter === f
-                      ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                  }`}
-                >
-                  {f}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              scrollable
+              value={pnlFilter}
+              onChange={setPnlFilter}
+              options={[
+                { id: 'ALL', label: 'All' },
+                { id: 'WINNERS', label: 'Winners' },
+                { id: 'LOSERS', label: 'Losers' }
+              ]}
+            />
           </div>
         </div>
         {/* Mobile Card List */}
@@ -560,8 +561,20 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
               </div>
             ))
           ) : (
-            <div className="py-8 px-4 text-center text-xs font-mono text-slate-400">
-              No matching holdings found.
+            <div className="py-8 px-4 text-center space-y-2.5">
+              <div className="text-xs text-slate-400">No matching holdings found.</div>
+              {(search || pnlFilter !== 'ALL') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setPnlFilter('ALL');
+                  }}
+                  className="px-3 py-1 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-[#1a1e28] text-sky-600 dark:text-sky-400 hover:bg-slate-200 dark:hover:bg-[#242838] transition cursor-pointer"
+                >
+                  Reset Filters
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -629,8 +642,22 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                 ))
               ) : (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-400">
-                    No matching holdings found.
+                  <td colSpan={5} className="py-8 text-center">
+                    <div className="space-y-2.5">
+                      <div className="text-xs font-sans text-slate-400">No matching holdings found.</div>
+                      {(search || pnlFilter !== 'ALL') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearch('');
+                            setPnlFilter('ALL');
+                          }}
+                          className="px-3 py-1 rounded-lg text-[11px] font-sans font-medium bg-slate-100 dark:bg-[#1a1e28] text-sky-600 dark:text-sky-400 hover:bg-slate-200 dark:hover:bg-[#242838] transition cursor-pointer"
+                        >
+                          Reset Filters
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               )}
@@ -648,6 +675,67 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
           }}
         />
       </div>
+
+      {/* Daily Portfolio Snapshot History */}
+      {snapshots.length > 0 && (
+        <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+          <div className="p-4 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center space-x-2">
+              <Calendar className="w-4 h-4 text-sky-500" />
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-900 dark:text-white">
+                Daily Portfolio Snapshots ({snapshots.length})
+              </h3>
+            </div>
+            <span className="text-[10px] text-slate-500 dark:text-zinc-400">
+              Persisted daily in SQLite
+            </span>
+          </div>
+          <div className="overflow-x-auto max-h-72 overflow-y-auto">
+            <table className="w-full text-left border-collapse text-xs font-mono">
+              <thead>
+                <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
+                  <th className="py-2.5 px-4">Date</th>
+                  <th className="py-2.5 px-4 text-right">Total Value</th>
+                  <th className="py-2.5 px-4 text-right">Day Change</th>
+                  <th className="py-2.5 px-4 text-right">Invested</th>
+                  <th className="py-2.5 px-4 text-right">Free Cash</th>
+                  <th className="py-2.5 px-4 text-right">Unrealized P&amp;L</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-[#1a1d26]">
+                {[...snapshots].reverse().slice(0, 30).map((snap, idx, arr) => {
+                  const prevSnap = arr[idx + 1];
+                  const delta = prevSnap ? snap.totalValue - prevSnap.totalValue : null;
+                  return (
+                    <tr key={snap.date} className="hover:bg-slate-50 dark:hover:bg-[#141720] transition">
+                      <td className="py-2 px-4 text-slate-700 dark:text-zinc-300 whitespace-nowrap">{snap.date}</td>
+                      <td className="py-2 px-4 text-right font-semibold text-slate-900 dark:text-white privacy-mask whitespace-nowrap">
+                        {fmt(snap.totalValue)}
+                      </td>
+                      <td className={`py-2 px-4 text-right font-semibold privacy-mask whitespace-nowrap ${
+                        delta === null ? 'text-slate-400' : delta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'
+                      }`}>
+                        {delta === null ? '—' : `${delta >= 0 ? '+' : ''}${fmt(delta)}`}
+                      </td>
+                      <td className="py-2 px-4 text-right text-slate-600 dark:text-zinc-300 privacy-mask whitespace-nowrap">
+                        {fmt(snap.investedValue)}
+                      </td>
+                      <td className="py-2 px-4 text-right text-slate-600 dark:text-zinc-300 privacy-mask whitespace-nowrap">
+                        {fmt(snap.freeCash)}
+                      </td>
+                      <td className={`py-2 px-4 text-right font-semibold privacy-mask whitespace-nowrap ${
+                        snap.totalPpl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'
+                      }`}>
+                        {snap.totalPpl >= 0 ? '+' : ''}{fmt(snap.totalPpl)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

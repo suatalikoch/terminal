@@ -118,7 +118,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelect
             value={newTarget}
             onChange={(e) => setNewTarget(e.target.value)}
             placeholder="Target Buy Price"
-            className="w-36 rounded-lg px-3 py-1.5 text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+            className="w-44 rounded-lg px-3 py-1.5 text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
           />
           <button
             type="submit"

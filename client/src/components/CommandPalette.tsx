@@ -247,15 +247,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/60 backdrop-blur-xs animate-apple-fade"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-2xl overflow-hidden"
+        className="w-full max-w-xl rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl overflow-hidden animate-apple-modal"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
-        <div className="p-3.5 border-b border-slate-200 dark:border-[#1e222d] flex items-center space-x-2.5">
+        <div className="p-3.5 border-b border-slate-200/70 dark:border-white/[0.08] flex items-center space-x-2.5">
           <Search className="w-4 h-4 text-slate-400 shrink-0" />
           <input
             ref={inputRef}
@@ -268,7 +268,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           {searchingRemote && (
             <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-500 shrink-0" />
           )}
-          <kbd className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-100 dark:bg-[#1a1e28] text-slate-500 dark:text-zinc-400 border border-slate-200 dark:border-[#242838]">
+          <kbd className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-100/80 dark:bg-white/[0.06] text-slate-500 dark:text-zinc-400 border border-slate-200/70 dark:border-white/[0.1]">
             ESC
           </kbd>
         </div>
@@ -287,8 +287,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 }}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-left text-xs transition cursor-pointer ${
                   active
-                    ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-700 dark:text-sky-400'
-                    : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-[#141720]'
+                    ? 'bg-sky-500/10 dark:bg-sky-500/15 text-sky-700 dark:text-sky-400'
+                    : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-900/5 dark:hover:bg-white/[0.05]'
                 }`}
               >
                 <div className="flex items-center space-x-2.5 min-w-0">

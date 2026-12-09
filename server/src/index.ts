@@ -175,6 +175,16 @@ app.get('/api/pies', async (req, res) => {
   }
 });
 
+app.get('/api/snapshots', (_req, res) => {
+  try {
+    const { env } = getCredentials();
+    const snapshots = dbService.getPortfolioSnapshots(env);
+    res.json({ count: snapshots.length, snapshots });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || 'Failed to load portfolio snapshots' });
+  }
+});
+
 app.get('/api/orders', async (req, res) => {
   try {
     const { apiKey, apiSecret, env } = getCredentials();

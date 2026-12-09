@@ -35,6 +35,8 @@ import { useTheme } from '../context/ThemeContext';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { HoldingLogo } from './HoldingLogo';
 import { StockFinancialsSection } from './StockFinancialsSection';
+import { RoundedBarCursor } from './RoundedBarCursor';
+import { SegmentedControl } from './SegmentedControl';
 import { TablePagination } from './TablePagination';
 import { isInWatchlist, toggleWatchlistTicker } from '../utils/watchlist';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -123,6 +125,8 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
   const [holdingPage, setHoldingPage] = useState(1);
   const [holdingPageSize, setHoldingPageSize] = useState(25);
   const [watched, setWatched] = useState<boolean>(() => isInWatchlist(ticker));
+  const [scrolledPastHero, setScrolledPastHero] = useState(false);
+  const heroRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const livePillYRef = useRef<number | null>(null);
   const prevPillYRef = useRef<number | null>(null);
@@ -138,7 +142,21 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
     setHoldingSearch('');
     setHoldingPage(1);
     setWatched(isInWatchlist(ticker));
+    setScrolledPastHero(false);
   }, [ticker]);
+
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        setScrolledPastHero(!entry.isIntersecting);
+      },
+      { threshold: 0.1, rootMargin: '-64px 0px 0px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [data]);
 
   useEffect(() => {
     localStorage.setItem('p212_stock_chart_style', chartStyle);
@@ -470,7 +488,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
     if (typeof x !== 'number' || typeof y !== 'number' || !payload) return <g />;
     const liveCenter = curMktPrice > 0 && livePillYRef.current !== null ? livePillYRef.current + 9 : null;
     const prevCenter = range === '1D' && prevClose > 0 && prevPillYRef.current !== null ? prevPillYRef.current + 9 : null;
-    if ((liveCenter !== null && Math.abs(y - liveCenter) < 14) || (prevCenter !== null && Math.abs(y - prevCenter) < 14)) {
+    if ((liveCenter !== null && Math.abs(y - liveCenter) < 18) || (prevCenter !== null && Math.abs(y - prevCenter) < 18)) {
       return <g />;
     }
     return (
@@ -506,39 +524,57 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Back & Breadcrumb Bar (sticky on mobile) */}
-      <div className="sticky top-14 ios-sticky-subbar z-20 sm:static -mx-3 px-3 py-2 sm:mx-0 sm:p-0 bg-white/38 dark:bg-[#0e121b]/42 sm:bg-transparent sm:dark:bg-transparent backdrop-blur-[6px] backdrop-saturate-150 sm:backdrop-blur-none sm:backdrop-saturate-100 border-b border-slate-200/60 dark:border-white/[0.08] sm:border-0 flex flex-nowrap sm:flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-1 items-center space-x-2 text-xs font-mono min-w-0">
+      {/* Back, Breadcrumb & Apple Stocks Sticky Price Bar */}
+      <div className="sticky top-14 ios-sticky-subbar z-20 -mx-3 px-3 py-2 sm:mx-0 sm:px-3.5 sm:py-2 sm:rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-b sm:border border-slate-200/70 dark:border-white/[0.08] flex flex-nowrap items-center justify-between gap-2 transition-shadow">
+        <div className="flex flex-1 items-center space-x-2 text-xs min-w-0">
           <button
             type="button"
             onClick={() => {
               hapticTap();
               onBack();
             }}
-            className="hidden sm:inline-flex h-8 px-2.5 rounded-lg bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200 items-center space-x-1.5 transition active:scale-[0.95] active:opacity-80 cursor-pointer shrink-0"
+            className="hidden sm:inline-flex h-8 px-2.5 rounded-lg bg-white/80 dark:bg-[#101217]/80 hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200/80 dark:border-white/[0.08] text-slate-700 dark:text-zinc-200 items-center space-x-1.5 transition active:scale-[0.95] active:opacity-80 cursor-pointer shrink-0 font-medium"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back</span>
           </button>
 
-          <nav className="flex items-center space-x-1.5 text-slate-500 dark:text-zinc-400 min-w-0 overflow-x-auto">
-            {breadcrumbItems.map((bc, idx) => (
-              <React.Fragment key={bc.label}>
-                {idx > 0 && <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />}
-                {bc.onClick ? (
-                  <button
-                    type="button"
-                    onClick={bc.onClick}
-                    className="hover:text-slate-900 dark:hover:text-white transition cursor-pointer whitespace-nowrap"
-                  >
-                    {bc.label}
-                  </button>
-                ) : (
-                  <span className="font-semibold text-slate-900 dark:text-white truncate">{bc.label}</span>
-                )}
-              </React.Fragment>
-            ))}
-          </nav>
+          {scrolledPastHero && curMktPrice > 0 ? (
+            <div className="flex items-center space-x-2 min-w-0 animate-apple-pop">
+              <span className="font-bold text-slate-900 dark:text-white tracking-tight truncate">{ticker}</span>
+              <span className="font-mono font-semibold text-slate-900 dark:text-zinc-100 tabular-nums shrink-0">
+                {fmt(curMktPrice, mktCurr)}
+              </span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold border shrink-0 ${
+                  periodPct >= 0
+                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                    : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+                }`}
+              >
+                {periodPct >= 0 ? '+' : ''}{periodPct.toFixed(2)}%
+              </span>
+            </div>
+          ) : (
+            <nav className="flex items-center space-x-1.5 text-slate-500 dark:text-zinc-400 min-w-0 overflow-x-auto">
+              {breadcrumbItems.map((bc, idx) => (
+                <React.Fragment key={bc.label}>
+                  {idx > 0 && <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />}
+                  {bc.onClick ? (
+                    <button
+                      type="button"
+                      onClick={bc.onClick}
+                      className="hover:text-slate-900 dark:hover:text-white transition cursor-pointer whitespace-nowrap"
+                    >
+                      {bc.label}
+                    </button>
+                  ) : (
+                    <span className="font-semibold text-slate-900 dark:text-white truncate">{bc.label}</span>
+                  )}
+                </React.Fragment>
+              ))}
+            </nav>
+          )}
         </div>
 
         <button
@@ -569,6 +605,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
         <>
           {/* Hero Header */}
           <div
+            ref={heroRef}
             onContextMenu={(e) =>
               openContextMenu(e, `${ticker} — Instrument`, [
                 { id: 'back', label: 'Go Back', icon: <ArrowLeft className="w-3.5 h-3.5" />, onClick: onBack },
@@ -708,23 +745,14 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
               </div>
 
               <div className="flex items-center justify-between sm:justify-end space-x-2 min-w-0">
-                <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
-                  {RANGES.map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => setRange(r)}
-                      className={`px-2 py-1 rounded-md text-[11px] font-mono shrink-0 transition cursor-pointer ${range === r
-                        ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                        }`}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedControl
+                  scrollable
+                  value={range}
+                  onChange={setRange}
+                  options={RANGES.map((r) => ({ id: r, label: r }))}
+                />
 
-                <div className="relative" ref={menuRef}>
+                <div className="relative shrink-0" ref={menuRef}>
                   <button
                     type="button"
                     onClick={() => setSettingsOpen((p) => !p)}
@@ -738,28 +766,21 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                   </button>
 
                   {settingsOpen && (
-                    <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200 dark:border-[#242838] shadow-2xl p-3.5 z-40 space-y-2.5">
+                    <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3.5 z-30 space-y-2.5 animate-apple-pop origin-top-right">
                       <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                         Chart Display
                       </div>
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-700 dark:text-zinc-300">Visualization</span>
-                        <div className="inline-flex rounded-lg bg-slate-100 dark:bg-[#1a1e28] border border-slate-200 dark:border-[#242838] p-0.5 text-[10px] font-mono">
-                          {(['line', 'candles'] as const).map((mode) => (
-                            <button
-                              key={mode}
-                              type="button"
-                              onClick={() => setChartStyle(mode)}
-                              className={`px-2 py-0.5 rounded-md capitalize transition cursor-pointer ${
-                                chartStyle === mode
-                                  ? 'bg-white dark:bg-[#202738] text-sky-600 dark:text-sky-400 font-semibold shadow-xs'
-                                  : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                              }`}
-                            >
-                              {mode}
-                            </button>
-                          ))}
-                        </div>
+                        <SegmentedControl
+                          size="xs"
+                          value={chartStyle}
+                          onChange={setChartStyle}
+                          options={[
+                            { id: 'line', label: 'Line' },
+                            { id: 'candles', label: 'Candles' }
+                          ]}
+                        />
                       </div>
                       {[
                         { label: 'Grid Lines', value: showGrid, toggle: () => setShowGrid((p) => !p) },
@@ -816,13 +837,13 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                       <Tooltip
                         position={isMobile ? { y: 4 } : undefined}
                         wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
-                        cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)' }}
+                        cursor={<RoundedBarCursor isDark={isDark} />}
                         content={({ active, payload }) => {
                           if (!active || !payload || !payload.length) return null;
                           const pt = payload[0].payload;
                           const isUp = pt.close >= pt.open;
                           return (
-                            <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/95 dark:bg-[#12141a]/95 backdrop-blur-md border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100">
+                            <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100">
                               <div className="text-[10px] text-slate-500 dark:text-zinc-400">{pt.date}</div>
                               <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
                                 <span className="text-slate-400">O: <span className="text-slate-900 dark:text-white">{fmt(pt.open, mktCurr)}</span></span>
@@ -911,7 +932,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                           if (!active || !payload || !payload.length) return null;
                           const pt = payload[0].payload;
                           return (
-                            <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/95 dark:bg-[#12141a]/95 backdrop-blur-md border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100">
+                            <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100">
                               <div className="text-[10px] text-slate-500 dark:text-zinc-400">{pt.date}</div>
                               <div className="font-bold text-slate-900 dark:text-white">{fmt(pt.price, mktCurr)}</div>
                             </div>

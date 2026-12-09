@@ -171,7 +171,9 @@ export class Trading212Service {
   public getAllRateLimitStatuses(apiKey?: string, env?: string): RateLimitStatusItem[] {
     const key = this.getEffectiveKey(apiKey);
     const environment = this.getEffectiveEnv(env);
-    return ENDPOINT_RATE_SPECS.map((spec) => this.getRateTracker(spec.pattern.source.replace('^', '').replace(/\\/g, ''), key, environment));
+    return ENDPOINT_RATE_SPECS.map((spec) =>
+      this.getRateTracker(spec.pattern.source.replace('^', '').replace(/\\d\+/g, '1').replace(/\\/g, ''), key, environment)
+    );
   }
 
   private async fetchT212<T>(

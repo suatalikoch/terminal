@@ -70,12 +70,14 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = React.memo(({ s
                   formatter={(value) => fmt(Number(value ?? 0))}
                   wrapperStyle={{ zIndex: 20, pointerEvents: 'none' }}
                   contentStyle={{
-                    backgroundColor: isDark ? '#12141a' : '#ffffff',
-                    borderColor: isDark ? '#242838' : '#e2e8f0',
-                    borderRadius: '10px',
+                    backgroundColor: isDark ? 'rgba(14, 18, 27, 0.75)' : 'rgba(255, 255, 255, 0.75)',
+                    backdropFilter: 'blur(12px) saturate(150%)',
+                    WebkitBackdropFilter: 'blur(12px) saturate(150%)',
+                    borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.7)',
+                    borderRadius: '12px',
                     fontSize: '12px',
                     color: isDark ? '#f4f4f5' : '#0f172a',
-                    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.15)'
+                    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
                   }}
                   itemStyle={{
                     color: isDark ? '#f4f4f5' : '#0f172a',

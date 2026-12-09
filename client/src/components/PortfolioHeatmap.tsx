@@ -280,7 +280,7 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
             </button>
 
             {settingsOpen && (
-              <div className="absolute right-0 mt-2 w-60 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200 dark:border-[#242838] shadow-2xl p-3 z-40 space-y-3">
+              <div className="absolute right-0 mt-2 w-60 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3 z-30 space-y-3 animate-apple-pop origin-top-right">
                 <div className="space-y-1.5">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Performance Horizon
@@ -454,7 +454,7 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
               left: pointer.x + 240 > pointer.w ? Math.max(8, pointer.x - 230) : pointer.x + 14,
               top: pointer.y + 135 > pointer.h ? Math.max(8, pointer.y - 125) : Math.max(8, pointer.y + 14)
             }}
-            className="pointer-events-none absolute z-30 p-3 rounded-xl bg-white/95 dark:bg-[#12141a]/95 backdrop-blur-md border border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100 shadow-xl min-w-[210px] space-y-1.5 text-xs font-mono"
+            className="pointer-events-none absolute z-30 p-3 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100 shadow-xl min-w-[210px] space-y-1.5 text-xs font-mono"
           >
             <div className="flex items-center space-x-2 border-b border-slate-200/80 dark:border-zinc-800 pb-1.5">
               <HoldingLogo ticker={hovered.ticker} logoUrl={hovered.logoUrl} name={hovered.name} />

@@ -92,14 +92,14 @@ export const ContextMenuProvider: React.FC<{ children: React.ReactNode }> = ({ c
           ref={menuRef}
           style={{ left: pos.left, top: pos.top }}
           onContextMenu={(e) => e.preventDefault()}
-          className="fixed z-[100] min-w-[215px] max-w-[270px] rounded-xl bg-white/95 dark:bg-[#12141a]/95 backdrop-blur-md border border-slate-200 dark:border-[#242838] shadow-2xl py-1.5 text-xs select-none"
+          className="fixed z-[100] min-w-[215px] max-w-[270px] rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl py-1.5 text-xs select-none animate-apple-pop origin-top-left"
         >
-          <div className="px-3 py-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 border-b border-slate-100 dark:border-[#1e222d] mb-1 truncate">
+          <div className="px-3 py-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 border-b border-slate-200/70 dark:border-white/[0.08] mb-1 truncate">
             {menu.title}
           </div>
           {menu.items.map((item, idx) => {
             if (item.type === 'separator') {
-              return <div key={item.id || `sep-${idx}`} className="my-1 border-t border-slate-100 dark:border-[#1e222d]" />;
+              return <div key={item.id || `sep-${idx}`} className="my-1 border-t border-slate-200/70 dark:border-white/[0.08]" />;
             }
             return (
               <button
@@ -114,7 +114,7 @@ export const ContextMenuProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 className={`w-full px-3 py-1.5 flex items-center justify-between gap-3 text-left transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                   item.danger
                     ? 'text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
-                    : 'text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-[#1a1f2c]'
+                    : 'text-slate-700 dark:text-zinc-200 hover:bg-slate-900/5 dark:hover:bg-white/[0.06]'
                 }`}
               >
                 <span className="flex items-center space-x-2 min-w-0">

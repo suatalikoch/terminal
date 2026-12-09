@@ -112,7 +112,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
               Backend Server URL
             </h2>
           </div>
-          <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">
+          <span className="text-[10px] text-slate-500 dark:text-zinc-400">
             Update Cloudflared tunnel without rebuilding APK/IPA
           </span>
         </div>
@@ -171,7 +171,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="space-y-1">
-            <label className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Name</label>
+            <label className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">Name</label>
             <input
               type="text"
               value={profile.name}
@@ -180,7 +180,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Email</label>
+            <label className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">Email</label>
             <input
               type="email"
               value={profile.email}
@@ -189,7 +189,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Avatar Image URL (Optional)</label>
+            <label className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">Avatar Image URL (Optional)</label>
             <input
               type="url"
               placeholder="https://..."

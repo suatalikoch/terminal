@@ -251,6 +251,21 @@ export const dbService = {
     );
   },
 
+  getPortfolioSnapshots(env: T212Environment) {
+    const rows = db
+      .prepare(`SELECT date, total_value, invested_value, free_cash, total_ppl, currency, updated_at FROM portfolio_snapshots WHERE env = ? ORDER BY date ASC`)
+      .all(env);
+    return rows.map((r) => ({
+      date: String(r.date),
+      totalValue: Number(r.total_value),
+      investedValue: Number(r.invested_value),
+      freeCash: Number(r.free_cash),
+      totalPpl: Number(r.total_ppl),
+      currency: String(r.currency),
+      updatedAt: Number(r.updated_at)
+    }));
+  },
+
   getMarketCache(cacheKey: string, ttlMs: number): { timestamps: number[]; closes: number[] } | null {
     const row = db.prepare(`SELECT timestamps_json, closes_json, fetched_at FROM market_cache WHERE cache_key = ?`).get(cacheKey);
     if (!row) return null;

@@ -15,18 +15,14 @@ import {
 import { CryptoAssetQuote, FearGreedResponse } from '../types';
 import { ApiService } from '../services/api';
 
-export type CryptoTab = 'crypto_overview' | 'crypto_holdings' | 'crypto_staking';
-
-export interface CryptoHolding {
-  id: string;
-  symbol: string;
-  quantity: number;
-  avgPrice: number;
-  wallet: string;
-  stakingApy: number;
-}
-
-const CRYPTO_STORAGE_KEY = 'terminal_crypto_holdings_v1';
+import {
+  CryptoTab,
+  CryptoHolding,
+  CRYPTO_STORAGE_KEY,
+  DEFAULT_CRYPTO_HOLDINGS
+} from '../utils/workspaceStats';
+export type { CryptoTab, CryptoHolding };
+const DEFAULT_HOLDINGS = DEFAULT_CRYPTO_HOLDINGS;
 
 const COIN_COLORS: Record<string, string> = {
   BTC: '#f59e0b',
@@ -41,22 +37,7 @@ const COIN_COLORS: Record<string, string> = {
   SUI: '#06b6d4'
 };
 
-const DEFAULT_HOLDINGS: CryptoHolding[] = [
-  { id: 'c-1', symbol: 'BTC', quantity: 0.15, avgPrice: 52000, wallet: 'Ledger', stakingApy: 0 },
-  { id: 'c-2', symbol: 'ETH', quantity: 1.8, avgPrice: 2350, wallet: 'Ledger', stakingApy: 3.4 },
-  { id: 'c-3', symbol: 'SOL', quantity: 22, avgPrice: 115, wallet: 'Phantom', stakingApy: 6.8 }
-];
 
-export function loadCryptoSummaryStats(): { totalCost: number; count: number } {
-  try {
-    const raw = localStorage.getItem(CRYPTO_STORAGE_KEY);
-    const list: CryptoHolding[] = raw ? JSON.parse(raw) : DEFAULT_HOLDINGS;
-    const totalCost = list.reduce((s, h) => s + h.quantity * h.avgPrice, 0);
-    return { totalCost, count: list.length };
-  } catch {
-    return { totalCost: 0, count: 0 };
-  }
-}
 
 interface CryptoViewProps {
   activeTab: CryptoTab;

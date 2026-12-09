@@ -27,71 +27,17 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { AnimateInView } from './AnimateInView';
+import { RoundedBarCursor } from './RoundedBarCursor';
 
-export type RealEstateTab = 're_overview' | 're_properties' | 're_cashflow';
+import {
+  RealEstateTab,
+  PropertyAsset,
+  RE_STORAGE_KEY,
+  DEFAULT_PROPERTIES
+} from '../utils/workspaceStats';
+export type { RealEstateTab, PropertyAsset };
 
-export interface PropertyAsset {
-  id: string;
-  name: string;
-  type: 'PRIMARY' | 'RENTAL' | 'COMMERCIAL' | 'LAND';
-  location: string;
-  lat: number;
-  lng: number;
-  purchasePrice: number;
-  currentValue: number;
-  mortgageRemaining: number;
-  monthlyRent: number;
-  monthlyMortgage: number;
-  monthlyExpenses: number;
-  areaSqm: number;
-}
 
-const RE_STORAGE_KEY = 'terminal_realestate_v1';
-
-const DEFAULT_PROPERTIES: PropertyAsset[] = [
-  {
-    id: 'prop-1',
-    name: 'Primary Residence',
-    type: 'PRIMARY',
-    location: 'Sofia, Bulgaria',
-    lat: 42.6977,
-    lng: 23.3219,
-    purchasePrice: 185000,
-    currentValue: 235000,
-    mortgageRemaining: 145000,
-    monthlyRent: 0,
-    monthlyMortgage: 740,
-    monthlyExpenses: 180,
-    areaSqm: 92
-  },
-  {
-    id: 'prop-2',
-    name: 'City Center Studio',
-    type: 'RENTAL',
-    location: 'Plovdiv, Bulgaria',
-    lat: 42.1354,
-    lng: 24.7453,
-    purchasePrice: 92000,
-    currentValue: 118000,
-    mortgageRemaining: 0,
-    monthlyRent: 680,
-    monthlyMortgage: 0,
-    monthlyExpenses: 95,
-    areaSqm: 48
-  }
-];
-
-export function loadRealEstateSummaryStats(): { totalValue: number; totalEquity: number; count: number } {
-  try {
-    const raw = localStorage.getItem(RE_STORAGE_KEY);
-    const list: PropertyAsset[] = raw ? JSON.parse(raw) : DEFAULT_PROPERTIES;
-    const totalValue = list.reduce((s, p) => s + (Number(p.currentValue) || 0), 0);
-    const totalMortgage = list.reduce((s, p) => s + (Number(p.mortgageRemaining) || 0), 0);
-    return { totalValue, totalEquity: totalValue - totalMortgage, count: list.length };
-  } catch {
-    return { totalValue: 0, totalEquity: 0, count: 0 };
-  }
-}
 
 interface RealEstateViewProps {
   activeTab: RealEstateTab;
@@ -781,19 +727,24 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
                 rent: p.monthlyRent,
                 costs: p.monthlyMortgage + p.monthlyExpenses
               }))}
-              margin={{ top: 8, right: 10, left: 0, bottom: 0 }}
+              margin={{ top: 8, right: 0, left: 0, bottom: 0 }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
               <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
               <Tooltip
                 formatter={(val) => fmtDec(Number(val ?? 0))}
+                cursor={<RoundedBarCursor isDark={isDark} />}
                 contentStyle={{
-                  backgroundColor: isDark ? '#12141a' : '#ffffff',
-                  borderColor: isDark ? '#242838' : '#e2e8f0',
+                  backgroundColor: isDark ? 'rgba(14, 18, 27, 0.75)' : 'rgba(255, 255, 255, 0.75)',
+                  backdropFilter: 'blur(12px) saturate(150%)',
+                  WebkitBackdropFilter: 'blur(12px) saturate(150%)',
+                  border: isDark ? '1px solid #242838' : '1px solid rgba(226, 232, 240, 0.7)',
+                  color: isDark ? '#f4f4f5' : '#0f172a',
                   borderRadius: '10px',
                   fontSize: '12px',
-                  fontFamily: 'monospace'
+                  fontFamily: 'monospace',
+                  boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
                 }}
               />
               <Bar dataKey="rent" name="Gross Rent" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />

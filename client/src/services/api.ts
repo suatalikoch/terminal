@@ -14,7 +14,8 @@ import {
   InstrumentFinancials,
   NewsArticle,
   FearGreedResponse,
-  CryptoPricesResponse
+  CryptoPricesResponse,
+  PortfolioSnapshotRecord
 } from '../types';
 
 const API_URL_STORAGE_KEY = 'p212_api_base_url';
@@ -246,5 +247,8 @@ export const ApiService = {
       `crypto:prices:${currency}`,
       `/api/crypto/prices?currency=${encodeURIComponent(currency)}`,
       30_000
-    )
+    ),
+
+  getSnapshots: () =>
+    cachedGet<{ count: number; snapshots: PortfolioSnapshotRecord[] }>('snapshots', '/api/snapshots', 60_000)
 };

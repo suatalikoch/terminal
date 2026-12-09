@@ -7,7 +7,9 @@ import { useTheme } from '../context/ThemeContext';
 import { TablePagination } from './TablePagination';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
+import { RoundedBarCursor } from './RoundedBarCursor';
 import { HoldingLogo } from './HoldingLogo';
+import { SegmentedControl } from './SegmentedControl';
 
 interface TaxViewProps {
   currency: string;
@@ -379,24 +381,28 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
           </div>
           <AnimateInView minHeightClass="h-44 sm:h-56" className="h-44 sm:h-56 touch-pan-y">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={annualChart} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
+              <BarChart data={annualChart} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
                 <XAxis dataKey="year" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <YAxis orientation="right" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
+                <YAxis orientation="right" width={44} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
                 <Tooltip
                   position={isMobile ? { y: 4 } : undefined}
                   wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
-                  cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.04)' }}
+                  cursor={<RoundedBarCursor isDark={isDark} />}
                   formatter={(value: any) => fmt(Number(value) || 0)}
                   contentStyle={{
-                    backgroundColor: isDark ? '#12141a' : '#ffffff',
-                    borderColor: isDark ? '#242838' : '#e2e8f0',
+                    backgroundColor: isDark ? 'rgba(14, 18, 27, 0.75)' : 'rgba(255, 255, 255, 0.75)',
+                    backdropFilter: 'blur(12px) saturate(150%)',
+                    WebkitBackdropFilter: 'blur(12px) saturate(150%)',
+                    borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.7)',
                     borderRadius: '0.75rem',
                     fontSize: '12px',
-                    fontFamily: 'monospace'
+                    fontFamily: 'monospace',
+                    color: isDark ? '#f4f4f5' : '#0f172a',
+                    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
                   }}
                 />
-                <Legend wrapperStyle={{ fontSize: '11px', fontFamily: 'monospace' }} />
+                <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '11px', fontFamily: 'monospace' }} />
                 <Bar dataKey="realizedGain" name="Realized Gains" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
                 <Bar dataKey="dividends" name="Dividends" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
               </BarChart>
@@ -429,22 +435,16 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
               />
             </div>
 
-            <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
-              {(['ALL', 'GAINS', 'LOSSES'] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setPnlFilter(f)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] shrink-0 whitespace-nowrap transition active:scale-95 cursor-pointer ${
-                    pnlFilter === f
-                      ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                  }`}
-                >
-                  {f}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              scrollable
+              value={pnlFilter}
+              onChange={setPnlFilter}
+              options={[
+                { id: 'ALL', label: 'All' },
+                { id: 'GAINS', label: 'Gains' },
+                { id: 'LOSSES', label: 'Losses' }
+              ]}
+            />
           </div>
         </div>
         {/* Mobile Card List */}

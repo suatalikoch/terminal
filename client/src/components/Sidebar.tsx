@@ -43,9 +43,11 @@ import {
 } from 'lucide-react';
 import { PortfolioSummary } from '../types';
 import { useContextMenu } from '../context/ContextMenuContext';
-import { loadFinanceSummaryStats } from './FinancesView';
-import { loadCryptoSummaryStats } from './CryptoView';
-import { loadRealEstateSummaryStats } from './RealEstateView';
+import {
+  loadFinanceSummaryStats,
+  loadCryptoSummaryStats,
+  loadRealEstateSummaryStats
+} from '../utils/workspaceStats';
 import { hapticSelection, hapticTap, hapticImpact } from '../utils/haptics';
 
 export type TerminalWorkspace = 'investing' | 'finances' | 'crypto' | 'realestate';
@@ -124,7 +126,7 @@ const DEFAULT_GROUPS: SidebarFolderGroup[] = [
 
 const FINANCE_GROUPS: SidebarFolderGroup[] = [
   { id: 'fin-grp-main', name: 'Personal Finances', open: true, items: ['fin_overview', 'fin_transactions'] },
-  { id: 'fin-grp-home', name: 'Household & Net Worth', open: true, items: ['fin_household', 'fin_savings', 'fin_debt'] }
+  { id: 'fin-grp-home', name: 'Household & Wealth', open: true, items: ['fin_household', 'fin_savings', 'fin_debt'] }
 ];
 
 const CRYPTO_GROUPS: SidebarFolderGroup[] = [
@@ -389,7 +391,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       </svg>
       {/* Full-Page Mobile Workspaces & All Tabs View */}
       {drawerOpen && (
-        <div className="md:hidden fixed inset-x-0 top-14 ios-sticky-subbar bottom-0 z-30 overflow-y-auto bg-[#f8fafc] dark:bg-[#08090c] p-3 pb-[calc(6rem+env(safe-area-inset-bottom))] space-y-4 animate-sheet-up">
+        <div className="md:hidden fixed inset-x-0 top-14 ios-sticky-subbar bottom-0 z-30 overflow-y-auto bg-[#f8fafc]/80 dark:bg-[#08090c]/78 backdrop-blur-xl backdrop-saturate-150 p-3 pb-[calc(6rem+env(safe-area-inset-bottom))] space-y-4 animate-sheet-up">
           <div className="p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-3">
             <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
               Workspaces
@@ -1039,7 +1041,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {workspaceMenuOpen && (
-          <div className="absolute left-2 top-14 w-60 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200 dark:border-[#242838] shadow-2xl p-1.5 z-50 space-y-1">
+          <div className="absolute left-2 top-14 w-60 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-1.5 z-50 space-y-1 animate-apple-pop origin-top-left">
             <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-slate-400 dark:text-zinc-500">
               Switch Workspace
             </div>
@@ -1053,7 +1055,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition cursor-pointer ${
                 workspace === 'investing'
                   ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-700 dark:text-sky-400'
-                  : 'hover:bg-slate-50 dark:hover:bg-[#1a1f2b] text-slate-700 dark:text-zinc-200'
+                  : 'hover:bg-slate-900/5 dark:hover:bg-white/[0.06] text-slate-700 dark:text-zinc-200'
               }`}
             >
               <div className="flex items-center space-x-2.5 min-w-0">
@@ -1077,7 +1079,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition cursor-pointer ${
                 workspace === 'finances'
                   ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400'
-                  : 'hover:bg-slate-50 dark:hover:bg-[#1a1f2b] text-slate-700 dark:text-zinc-200'
+                  : 'hover:bg-slate-900/5 dark:hover:bg-white/[0.06] text-slate-700 dark:text-zinc-200'
               }`}
             >
               <div className="flex items-center space-x-2.5 min-w-0">
@@ -1101,7 +1103,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition cursor-pointer ${
                 workspace === 'crypto'
                   ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400'
-                  : 'hover:bg-slate-50 dark:hover:bg-[#1a1f2b] text-slate-700 dark:text-zinc-200'
+                  : 'hover:bg-slate-900/5 dark:hover:bg-white/[0.06] text-slate-700 dark:text-zinc-200'
               }`}
             >
               <div className="flex items-center space-x-2.5 min-w-0">
@@ -1125,7 +1127,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left transition cursor-pointer ${
                 workspace === 'realestate'
                   ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-400'
-                  : 'hover:bg-slate-50 dark:hover:bg-[#1a1f2b] text-slate-700 dark:text-zinc-200'
+                  : 'hover:bg-slate-900/5 dark:hover:bg-white/[0.06] text-slate-700 dark:text-zinc-200'
               }`}
             >
               <div className="flex items-center space-x-2.5 min-w-0">

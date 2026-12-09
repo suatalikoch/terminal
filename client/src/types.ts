@@ -336,6 +336,16 @@ export interface InstrumentFinancials {
   quarters?: InstrumentFinancialYear[];
 }
 
+export interface PortfolioSnapshotRecord {
+  date: string;
+  totalValue: number;
+  investedValue: number;
+  freeCash: number;
+  totalPpl: number;
+  currency: string;
+  updatedAt: number;
+}
+
 export interface InstrumentDetailResponse {
   ticker: string;
   metadata: {

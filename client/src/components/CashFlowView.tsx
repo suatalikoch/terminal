@@ -7,6 +7,8 @@ import { useTheme } from '../context/ThemeContext';
 import { TablePagination } from './TablePagination';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
+import { RoundedBarCursor } from './RoundedBarCursor';
+import { SegmentedControl } from './SegmentedControl';
 
 interface CashFlowViewProps {
   currency: string;
@@ -197,14 +199,14 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
           </div>
           <AnimateInView minHeightClass="h-44 sm:h-56" className="h-44 sm:h-56 touch-pan-y">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={monthlyData} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
+              <BarChart data={monthlyData} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
                 <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <YAxis orientation="right" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
+                <YAxis orientation="right" width={44} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
                 <Tooltip
                   position={isMobile ? { y: 4 } : undefined}
                   wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
-                  cursor={{ fill: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.04)' }}
+                  cursor={<RoundedBarCursor isDark={isDark} />}
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
                     const pt = payload[0].payload;
@@ -253,22 +255,17 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
               />
             </div>
 
-            <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
-              {(['ALL', 'DEPOSIT', 'WITHDRAW', 'OTHER'] as TxFilter[]).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setFilter(f)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] shrink-0 whitespace-nowrap transition active:scale-95 cursor-pointer ${
-                    filter === f
-                      ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                  }`}
-                >
-                  {f}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              scrollable
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { id: 'ALL', label: 'All' },
+                { id: 'DEPOSIT', label: 'Deposit' },
+                { id: 'WITHDRAW', label: 'Withdraw' },
+                { id: 'OTHER', label: 'Other' }
+              ]}
+            />
           </div>
         </div>
 

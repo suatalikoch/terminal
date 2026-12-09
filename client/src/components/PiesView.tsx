@@ -29,6 +29,7 @@ import { useTheme } from '../context/ThemeContext';
 import { usePrivacy } from '../context/PrivacyContext';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { HoldingLogo } from './HoldingLogo';
+import { RoundedBarCursor } from './RoundedBarCursor';
 
 const SLICE_COLORS = [
   '#0ea5e9',
@@ -215,7 +216,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                 </button>
 
                 {settingsOpen && (
-                  <div className="absolute right-0 mt-2 w-60 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200 dark:border-[#242838] shadow-2xl p-3.5 z-40 space-y-3.5">
+                  <div className="absolute right-0 mt-2 w-60 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3.5 z-30 space-y-3.5 animate-apple-pop origin-top-right">
                     <div className="space-y-1.5">
                       <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                         Chart Metric
@@ -267,11 +268,12 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
             <div className="h-44 sm:h-56 touch-pan-y">
               <ResponsiveContainer width="100%" height="100%">
                 {chartMetric === 'COMBINED' ? (
-                  <LineChart data={chartData}>
+                  <LineChart data={chartData} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
                     {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
                     <XAxis dataKey="ticker" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                     <YAxis
                       yAxisId="valAxis"
+                      width={44}
                       tick={{ fontSize: 10, fill: '#0ea5e9' }}
                       axisLine={false}
                       tickLine={false}
@@ -280,6 +282,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                     <YAxis
                       yAxisId="retAxis"
                       orientation="right"
+                      width={40}
                       tick={{ fontSize: 10, fill: '#10b981' }}
                       axisLine={false}
                       tickLine={false}
@@ -292,7 +295,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                         if (!active || !payload || !payload.length) return null;
                         const d = payload[0].payload;
                         return (
-                          <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/95 dark:bg-[#12141a]/95 backdrop-blur-md border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100">
+                          <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100">
                             <div className="text-[10px] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
                               {d.name} ({d.ticker})
                             </div>
@@ -336,11 +339,12 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                     />
                   </LineChart>
                 ) : (
-                  <BarChart data={chartData}>
+                  <BarChart data={chartData} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
                     {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
                     <XAxis dataKey="ticker" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                     <YAxis
                       orientation="right"
+                      width={42}
                       tick={{ fontSize: 10, fill: '#94a3b8' }}
                       axisLine={false}
                       tickLine={false}
@@ -349,12 +353,12 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                     <Tooltip
                       position={isMobile ? { y: 4 } : undefined}
                       wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
-                      cursor={{ fill: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.04)' }}
+                      cursor={<RoundedBarCursor isDark={isDark} />}
                       content={({ active, payload }) => {
                         if (!active || !payload || !payload.length) return null;
                         const d = payload[0].payload;
                         return (
-                          <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/95 dark:bg-[#12141a]/95 backdrop-blur-md border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100">
+                          <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100">
                             <div className="text-[10px] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
                               {d.name} ({d.ticker})
                             </div>
@@ -640,12 +644,15 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                   <Tooltip
                     formatter={(value, _name, props: any) => [`${value ?? 0}%`, props?.payload?.ticker || String(_name ?? '')]}
                     contentStyle={{
-                      backgroundColor: isDark ? '#12141a' : '#ffffff',
-                      borderColor: isDark ? '#242838' : '#e2e8f0',
-                      borderRadius: '8px',
+                      backgroundColor: isDark ? 'rgba(14, 18, 27, 0.75)' : 'rgba(255, 255, 255, 0.75)',
+                      backdropFilter: 'blur(12px) saturate(150%)',
+                      WebkitBackdropFilter: 'blur(12px) saturate(150%)',
+                      borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.7)',
+                      borderRadius: '10px',
                       fontSize: '11px',
                       padding: '4px 8px',
-                      color: isDark ? '#f4f4f5' : '#0f172a'
+                      color: isDark ? '#f4f4f5' : '#0f172a',
+                      boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
                     }}
                     itemStyle={{
                       color: isDark ? '#f4f4f5' : '#0f172a',

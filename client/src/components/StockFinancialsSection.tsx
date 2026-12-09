@@ -20,10 +20,12 @@ import {
   CartesianGrid,
   Legend
 } from 'recharts';
-import { FileSpreadsheet, RefreshCw } from 'lucide-react';
+import { FileSpreadsheet } from 'lucide-react';
 import { InstrumentFinancials, InstrumentFinancialYear } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { AnimateInView } from './AnimateInView';
+import { RoundedBarCursor } from './RoundedBarCursor';
+import { SegmentedControl } from './SegmentedControl';
 
 interface StockFinancialsSectionProps {
   financials: InstrumentFinancials | null;
@@ -46,28 +48,19 @@ const PeriodToggle: React.FC<{
   value: PeriodMode;
   onChange: (mode: PeriodMode) => void;
   visible: boolean;
-}> = ({ value, onChange, visible }) => {
+  size?: 'xs' | 'sm';
+}> = ({ value, onChange, visible, size = 'xs' }) => {
   if (!visible) return null;
   return (
-    <div className="inline-flex rounded-lg bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] p-0.5 text-[10px] font-mono shrink-0">
-      {([
+    <SegmentedControl
+      size={size}
+      value={value}
+      onChange={onChange}
+      options={[
         { id: 'annual', label: 'Annually' },
         { id: 'quarterly', label: 'Quarterly' }
-      ] as const).map((m) => (
-        <button
-          key={m.id}
-          type="button"
-          onClick={() => onChange(m.id)}
-          className={`px-2 py-0.5 rounded-md transition cursor-pointer ${
-            value === m.id
-              ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-          }`}
-        >
-          {m.label}
-        </button>
-      ))}
-    </div>
+      ]}
+    />
   );
 };
 
@@ -105,6 +98,8 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
   const [stmtPeriod, setStmtPeriod] = useState<PeriodMode>('annual');
   const [stmtTab, setStmtTab] = useState<StatementTab>('income');
   const [sankeyYear, setSankeyYear] = useState<string>('');
+  const [hoveredSankeyNode, setHoveredSankeyNode] = useState<number | null>(null);
+  const [hoveredSankeyLink, setHoveredSankeyLink] = useState<number | null>(null);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
 
@@ -123,17 +118,23 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
   const stmtSeries = pickSeries(stmtPeriod);
   const sym = currSymbol(financials?.currency || 'USD');
 
-  const { latest, prev, revYoy } = useMemo(() => {
+  const { latest, prev, revYoy, netIncomeYoy, fcfYoy } = useMemo(() => {
     if (!baseYears.length) {
-      return { latest: null, prev: null, revYoy: null };
+      return { latest: null, prev: null, revYoy: null, netIncomeYoy: null, fcfYoy: null };
     }
     const lat = baseYears[baseYears.length - 1];
     const prv = baseYears.length >= 2 ? baseYears[baseYears.length - 2] : null;
-    const yoy =
-      lat.revenue !== null && prv?.revenue !== null && prv?.revenue && prv.revenue > 0
-        ? Number((((lat.revenue - prv.revenue) / prv.revenue) * 100).toFixed(1))
+    const calcYoy = (cur: number | null, old: number | null | undefined) =>
+      cur !== null && old !== null && old !== undefined && old > 0
+        ? Number((((cur - old) / old) * 100).toFixed(1))
         : null;
-    return { latest: lat, prev: prv, revYoy: yoy };
+    return {
+      latest: lat,
+      prev: prv,
+      revYoy: calcYoy(lat.revenue, prv?.revenue),
+      netIncomeYoy: calcYoy(lat.netIncome, prv?.netIncome),
+      fcfYoy: calcYoy(lat.freeCashFlow, prv?.freeCashFlow)
+    };
   }, [baseYears]);
 
   const { incomeBarData, incomeUnit } = useMemo(() => {
@@ -279,9 +280,28 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
 
   if (loading) {
     return (
-      <div className="p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] flex items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
-        <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
-        <span>Loading 4-year company financial reports...</span>
+      <div className="space-y-4 animate-pulse">
+        <div className="flex items-center justify-between">
+          <div className="h-4 w-48 rounded bg-slate-200 dark:bg-[#1e222d]" />
+          <div className="h-5 w-12 rounded-md bg-slate-200 dark:bg-[#1e222d]" />
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-2">
+              <div className="h-3 w-24 rounded bg-slate-200 dark:bg-[#1e222d]" />
+              <div className="h-6 w-28 rounded bg-slate-200 dark:bg-[#1e222d]" />
+              <div className="h-2.5 w-20 rounded bg-slate-100 dark:bg-[#161a24]" />
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-3">
+              <div className="h-3.5 w-40 rounded bg-slate-200 dark:bg-[#1e222d]" />
+              <div className="h-52 rounded-lg bg-slate-100/80 dark:bg-[#141720]" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -290,13 +310,18 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
     return null;
   }
 
+  const barCursor = <RoundedBarCursor isDark={isDark} />;
+  const tooltipWrapper = { pointerEvents: 'none' as const, zIndex: 20 };
   const tooltipStyle = {
-    backgroundColor: isDark ? '#12141a' : '#ffffff',
-    borderColor: isDark ? '#242838' : '#e2e8f0',
+    backgroundColor: isDark ? 'rgba(14, 18, 27, 0.75)' : 'rgba(255, 255, 255, 0.75)',
+    backdropFilter: 'blur(12px) saturate(150%)',
+    WebkitBackdropFilter: 'blur(12px) saturate(150%)',
+    border: isDark ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid rgba(226, 232, 240, 0.7)',
     color: isDark ? '#f4f4f5' : '#0f172a',
     borderRadius: '0.75rem',
     fontSize: '11px',
-    fontFamily: 'monospace'
+    fontFamily: 'monospace',
+    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
   };
   const tooltipLabelStyle = {
     color: isDark ? '#94a3b8' : '#64748b',
@@ -367,20 +392,42 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
       {/* Latest Fiscal Year KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
-            {latest.fiscalYear} Revenue
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+              {latest.fiscalYear} Revenue
+            </span>
+            {revYoy !== null && (
+              <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-mono font-semibold border whitespace-nowrap shrink-0 ${
+                revYoy >= 0
+                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+              }`}>
+                {revYoy >= 0 ? '+' : ''}{revYoy}% YoY
+              </span>
+            )}
           </div>
           <div className="text-base sm:text-lg font-bold font-mono text-slate-900 dark:text-white mt-1">
             {fmtCompact(latest.revenue, sym)}
           </div>
-          <div className={`text-[10px] font-mono mt-0.5 ${revYoy === null ? 'text-slate-400' : revYoy >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-            {revYoy !== null ? `${revYoy >= 0 ? '+' : ''}${revYoy}% YoY vs ${prev?.fiscalYear}` : 'Latest annual'}
+          <div className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">
+            {prev ? `vs ${prev.fiscalYear}` : 'Latest annual'}
           </div>
         </div>
 
         <div className="p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
-            {latest.fiscalYear} Net Income
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+              {latest.fiscalYear} Net Income
+            </span>
+            {netIncomeYoy !== null && (
+              <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-mono font-semibold border whitespace-nowrap shrink-0 ${
+                netIncomeYoy >= 0
+                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+              }`}>
+                {netIncomeYoy >= 0 ? '+' : ''}{netIncomeYoy}% YoY
+              </span>
+            )}
           </div>
           <div className="text-base sm:text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
             {fmtCompact(latest.netIncome, sym)}
@@ -391,8 +438,19 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
         </div>
 
         <div className="p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
-            {latest.fiscalYear} Free Cash Flow
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+              {latest.fiscalYear} Free Cash Flow
+            </span>
+            {fcfYoy !== null && (
+              <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-mono font-semibold border whitespace-nowrap shrink-0 ${
+                fcfYoy >= 0
+                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+              }`}>
+                {fcfYoy >= 0 ? '+' : ''}{fcfYoy}% YoY
+              </span>
+            )}
           </div>
           <div className="text-base sm:text-lg font-bold font-mono text-sky-600 dark:text-sky-400 mt-1">
             {fmtCompact(latest.freeCashFlow, sym)}
@@ -403,7 +461,7 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
         </div>
 
         <div className="p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+          <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
             Profitability &amp; Leverage
           </div>
           <div className="text-base sm:text-lg font-bold font-mono text-amber-500 dark:text-amber-400 mt-1">
@@ -427,12 +485,12 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
           </div>
           <AnimateInView minHeightClass="h-52" className="h-52 touch-pan-y">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={incomeBarData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <BarChart data={incomeBarData} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
                 <XAxis dataKey="year" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <YAxis orientation="right" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${sym}${v}${incomeUnit}`} />
-                <Tooltip contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} formatter={(v: any) => `${sym}${Number(v).toFixed(2)}${incomeUnit}`} />
-                <Legend wrapperStyle={{ fontSize: '10px', fontFamily: 'monospace' }} />
+                <YAxis orientation="right" width={48} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${sym}${v}${incomeUnit}`} />
+                <Tooltip cursor={barCursor} wrapperStyle={tooltipWrapper} contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} formatter={(v: any) => `${sym}${Number(v).toFixed(2)}${incomeUnit}`} />
+                <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '10px', fontFamily: 'monospace' }} />
                 <Bar dataKey="Revenue" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} />
                 <Bar dataKey="Operating Inc" fill="#8b5cf6" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} />
                 <Bar dataKey="Net Income" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} />
@@ -455,8 +513,8 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
                 <PolarGrid stroke={isDark ? '#1e222d' : '#e2e8f0'} />
                 <PolarAngleAxis dataKey="metric" tick={{ fontSize: 10, fill: '#94a3b8' }} />
                 <PolarRadiusAxis tick={{ fontSize: 8, fill: '#64748b' }} axisLine={false} />
-                <Tooltip contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} formatter={(v: any) => `${Number(v).toFixed(1)}%`} />
-                <Legend wrapperStyle={{ fontSize: '10px', fontFamily: 'monospace' }} />
+                <Tooltip cursor={false} wrapperStyle={tooltipWrapper} contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} formatter={(v: any) => `${Number(v).toFixed(1)}%`} />
+                <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '10px', fontFamily: 'monospace' }} />
                 <Radar name={latestRadarYear} dataKey="Latest" stroke="#0ea5e9" fill="#0ea5e9" fillOpacity={0.35} isAnimationActive />
                 <Radar name={radarPeriod === 'quarterly' ? 'Period Avg' : '4Y Avg'} dataKey="Avg" stroke="#10b981" fill="#10b981" fillOpacity={0.18} isAnimationActive />
               </RadarChart>
@@ -474,12 +532,12 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
           </div>
           <AnimateInView minHeightClass="h-52" className="h-52 touch-pan-y">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={cashFlowData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <ComposedChart data={cashFlowData} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
                 <XAxis dataKey="year" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                <YAxis orientation="right" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${sym}${v}${cashFlowUnit}`} />
-                <Tooltip contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} formatter={(v: any) => `${sym}${Number(v).toFixed(2)}${cashFlowUnit}`} />
-                <Legend wrapperStyle={{ fontSize: '10px', fontFamily: 'monospace' }} />
+                <YAxis orientation="right" width={48} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${sym}${v}${cashFlowUnit}`} />
+                <Tooltip cursor={barCursor} wrapperStyle={tooltipWrapper} contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} formatter={(v: any) => `${sym}${Number(v).toFixed(2)}${cashFlowUnit}`} />
+                <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '10px', fontFamily: 'monospace' }} />
                 <Bar dataKey="Operating CF" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} />
                 <Bar dataKey="CapEx" fill="#f59e0b" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} />
                 <Line type="linear" dataKey="Free Cash Flow" stroke="#10b981" strokeWidth={2.2} dot={{ r: 3.5 }} isAnimationActive />
@@ -514,18 +572,18 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
                       <Cell key={idx} fill={entry.color} stroke="none" />
                     ))}
                   </Pie>
-                  <Tooltip contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} formatter={(v: any) => fmtCompact(Number(v), sym)} />
-                  <Legend wrapperStyle={{ fontSize: '10px', fontFamily: 'monospace' }} />
+                  <Tooltip cursor={false} wrapperStyle={tooltipWrapper} contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} formatter={(v: any) => fmtCompact(Number(v), sym)} />
+                  <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '10px', fontFamily: 'monospace' }} />
                 </PieChart>
               </ResponsiveContainer>
             </AnimateInView>
             <AnimateInView minHeightClass="h-52" className="h-52 touch-pan-y">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={balanceBarData} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+                <BarChart data={balanceBarData} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
                   <XAxis dataKey="year" tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-                  <YAxis orientation="right" tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${sym}${v}${balanceUnit}`} />
-                  <Tooltip contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} formatter={(v: any) => `${sym}${Number(v).toFixed(2)}${balanceUnit}`} />
+                  <YAxis orientation="right" width={42} tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${sym}${v}${balanceUnit}`} />
+                  <Tooltip cursor={barCursor} wrapperStyle={tooltipWrapper} contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} formatter={(v: any) => `${sym}${Number(v).toFixed(2)}${balanceUnit}`} />
                   <Bar dataKey="Cash" fill="#10b981" radius={[3, 3, 0, 0]} isAnimationActive />
                   <Bar dataKey="Debt" fill="#f43f5e" radius={[3, 3, 0, 0]} isAnimationActive />
                 </BarChart>
@@ -544,7 +602,30 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
                 Income Statement Sankey ({activeSankeyYear.fiscalYear})
               </div>
               <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">
-                Revenue breakdown into costs, operating expenses, taxes, and net profit
+                {(() => {
+                  const revTotal = sankeyData.nodes[0]?.amount || 0;
+                  if (hoveredSankeyNode !== null && sankeyData.nodes[hoveredSankeyNode]) {
+                    const n = sankeyData.nodes[hoveredSankeyNode];
+                    const share = revTotal > 0 ? ((n.amount / revTotal) * 100).toFixed(1) : '0.0';
+                    return (
+                      <span className="text-sky-600 dark:text-sky-400 font-semibold">
+                        {n.name}: {fmtCompact(n.amount, sym)} ({share}% of Revenue)
+                      </span>
+                    );
+                  }
+                  if (hoveredSankeyLink !== null && sankeyData.links[hoveredSankeyLink]) {
+                    const l = sankeyData.links[hoveredSankeyLink];
+                    const src = sankeyData.nodes[l.source]?.name;
+                    const tgt = sankeyData.nodes[l.target]?.name;
+                    const share = revTotal > 0 ? ((l.value / revTotal) * 100).toFixed(1) : '0.0';
+                    return (
+                      <span className="text-sky-600 dark:text-sky-400 font-semibold">
+                        {src} → {tgt}: {fmtCompact(l.value, sym)} ({share}% of Revenue)
+                      </span>
+                    );
+                  }
+                  return 'Hover or tap any node or flow to inspect breakdown';
+                })()}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -556,26 +637,19 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
                 }}
                 visible={hasQuarterly}
               />
-              <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5 text-[10px] font-mono">
-                {sankeySeries.map((y) => (
-                  <button
-                    key={y.fiscalYear}
-                    type="button"
-                    onClick={() => setSankeyYear(y.fiscalYear)}
-                    className={`px-2 py-0.5 rounded-md transition cursor-pointer ${
-                      activeSankeyYear.fiscalYear === y.fiscalYear
-                        ? 'bg-white dark:bg-[#202738] text-sky-600 dark:text-sky-400 font-semibold shadow-xs'
-                        : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                    }`}
-                  >
-                    {y.fiscalYear}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                size="xs"
+                scrollable
+                value={activeSankeyYear.fiscalYear}
+                onChange={setSankeyYear}
+                options={sankeySeries.map((y) => ({ id: y.fiscalYear, label: y.fiscalYear }))}
+              />
             </div>
           </div>
 
-          <AnimateInView minHeightClass="h-64 sm:h-72" className="h-64 sm:h-72 touch-pan-y">
+          <div className="overflow-x-auto no-scrollbar">
+            <div className="min-w-[540px] sm:min-w-0">
+              <AnimateInView minHeightClass="h-64 sm:h-72" className="h-64 sm:h-72 touch-pan-y">
             <ResponsiveContainer width="100%" height="100%">
               <Sankey
                 data={sankeyData}
@@ -585,14 +659,25 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
                 link={(linkProps: any) => {
                   const { sourceX, targetX, sourceY, targetY, sourceControlX, targetControlX, linkWidth, payload, index } = linkProps;
                   const linkColor = payload?.color || '#0ea5e9';
+                  const rawLink = sankeyData.links[index];
+                  const isConnectedToNode =
+                    hoveredSankeyNode !== null &&
+                    rawLink &&
+                    (rawLink.source === hoveredSankeyNode || rawLink.target === hoveredSankeyNode);
+                  const isLinkHovered = hoveredSankeyLink === index;
+                  const hasHover = hoveredSankeyNode !== null || hoveredSankeyLink !== null;
+                  const opacity = hasHover ? (isLinkHovered || isConnectedToNode ? 0.68 : 0.08) : 0.32;
                   return (
                     <path
                       key={`link-${index}`}
                       d={`M${sourceX},${sourceY} C${sourceControlX},${sourceY} ${targetControlX},${targetY} ${targetX},${targetY}`}
                       fill="none"
                       stroke={linkColor}
-                      strokeOpacity={0.32}
+                      strokeOpacity={opacity}
                       strokeWidth={Math.max(1, linkWidth)}
+                      className="transition-all duration-150 cursor-pointer"
+                      onMouseEnter={() => setHoveredSankeyLink(index)}
+                      onMouseLeave={() => setHoveredSankeyLink(null)}
                     />
                   );
                 }}
@@ -600,10 +685,31 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
                   const { x, y, width, height, index, payload } = nodeProps;
                   const nodeColor = payload?.color || '#0ea5e9';
                   const amount = typeof payload?.amount === 'number' ? payload.amount : payload?.value ?? 0;
-                  const isLeft = x < 40;
-                  const labelX = isLeft ? x + width + 8 : x + width + 8;
+                  const labelX = x + width + 8;
+                  const isConnectedToLink =
+                    hoveredSankeyLink !== null &&
+                    sankeyData.links[hoveredSankeyLink] &&
+                    (sankeyData.links[hoveredSankeyLink].source === index ||
+                      sankeyData.links[hoveredSankeyLink].target === index);
+                  const isSelfHovered = hoveredSankeyNode === index;
+                  const isNeighbor =
+                    hoveredSankeyNode !== null &&
+                    sankeyData.links.some(
+                      (l) =>
+                        (l.source === hoveredSankeyNode && l.target === index) ||
+                        (l.target === hoveredSankeyNode && l.source === index)
+                    );
+                  const hasHover = hoveredSankeyNode !== null || hoveredSankeyLink !== null;
+                  const nodeOpacity = hasHover ? (isSelfHovered || isNeighbor || isConnectedToLink ? 1 : 0.28) : 1;
                   return (
-                    <g key={`node-${index}`}>
+                    <g
+                      key={`node-${index}`}
+                      style={{ opacity: nodeOpacity }}
+                      className="transition-opacity duration-150 cursor-pointer"
+                      onMouseEnter={() => setHoveredSankeyNode(index)}
+                      onMouseLeave={() => setHoveredSankeyNode(null)}
+                      onClick={() => setHoveredSankeyNode((prev) => (prev === index ? null : index))}
+                    >
                       <rect x={x} y={y} width={width} height={Math.max(4, height)} rx={3} fill={nodeColor} />
                       <text
                         x={labelX}
@@ -638,39 +744,31 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
                 />
               </Sankey>
             </ResponsiveContainer>
-          </AnimateInView>
+              </AnimateInView>
+            </div>
+          </div>
         </div>
       )}
 
       {/* 4-Year Financial Statements Table */}
       <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
         <div className="p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-900 dark:text-white">
             Financial Statements
           </div>
           <div className="flex flex-wrap items-center gap-2 max-w-full">
-            <PeriodToggle value={stmtPeriod} onChange={setStmtPeriod} visible={hasQuarterly} />
-            <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto max-w-full no-scrollbar gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5 text-[11px] font-mono">
-              {([
+            <PeriodToggle value={stmtPeriod} onChange={setStmtPeriod} visible={hasQuarterly} size="sm" />
+            <SegmentedControl
+              scrollable
+              value={stmtTab}
+              onChange={setStmtTab}
+              options={[
                 { id: 'income', label: 'Income' },
                 { id: 'balance', label: 'Balance Sheet' },
                 { id: 'cashflow', label: 'Cash Flow' },
                 { id: 'ratios', label: 'Margins & Ratios' }
-              ] as const).map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setStmtTab(t.id)}
-                  className={`px-2.5 py-1 rounded-md shrink-0 whitespace-nowrap transition cursor-pointer ${
-                    stmtTab === t.id
-                      ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                      : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
+              ]}
+            />
           </div>
         </div>
 

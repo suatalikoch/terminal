@@ -9,6 +9,8 @@ import { TablePagination } from './TablePagination';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
+import { RoundedBarCursor } from './RoundedBarCursor';
+import { SegmentedControl } from './SegmentedControl';
 
 interface DividendsViewProps {
   currency: string;
@@ -226,29 +228,20 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
             </button>
 
             {settingsOpen && (
-              <div className="absolute right-0 mt-2 w-60 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200 dark:border-[#242838] shadow-2xl p-3.5 z-40 space-y-3.5">
+              <div className="absolute right-0 mt-2 w-60 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3.5 z-30 space-y-3.5 animate-apple-pop origin-top-right">
                 <div className="space-y-1.5">
                   <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Bar Layout
                   </div>
-                  <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-[#141720] p-0.5 rounded-lg">
-                    {([
+                  <SegmentedControl
+                    fullWidth
+                    value={barLayout}
+                    onChange={setBarLayout}
+                    options={[
                       { id: 'GROUPED', label: 'Grouped' },
                       { id: 'STACKED', label: 'Stacked' }
-                    ] as const).map((m) => (
-                      <button
-                        key={m.id}
-                        onClick={() => setBarLayout(m.id)}
-                        className={`py-1 rounded-md text-[11px] transition cursor-pointer ${
-                          barLayout === m.id
-                            ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                            : 'text-slate-600 dark:text-zinc-400'
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
+                    ]}
+                  />
                 </div>
 
                 <div className="pt-2.5 border-t border-slate-100 dark:border-[#1e222d] space-y-2">
@@ -285,18 +278,18 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
         </div>
         <AnimateInView minHeightClass="h-48 sm:h-60" className="h-48 sm:h-60 touch-pan-y">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={calData?.monthlyForecast || []}>
+            <BarChart data={calData?.monthlyForecast || []} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
               {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
               <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-              <YAxis orientation="right" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
+              <YAxis orientation="right" width={40} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
               <Tooltip
                 position={isMobile ? { y: 4 } : undefined}
                 wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
-                cursor={{ fill: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.04)' }}
+                cursor={<RoundedBarCursor isDark={isDark} />}
                 content={({ active, payload, label }) => {
                   if (!active || !payload || !payload.length) return null;
                   return (
-                    <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/95 dark:bg-[#12141a]/95 backdrop-blur-md border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100">
+                    <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100">
                       <div className="text-[10px] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
                         {label}
                       </div>

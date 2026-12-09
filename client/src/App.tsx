@@ -8,9 +8,7 @@ import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { PrivacyProvider, usePrivacy } from './context/PrivacyContext';
 import { ContextMenuProvider, useContextMenu } from './context/ContextMenuContext';
 import { Sidebar, MobileBottomNav, NavTab, TerminalWorkspace } from './components/Sidebar';
-import type { FinanceTab } from './components/FinancesView';
-import type { CryptoTab } from './components/CryptoView';
-import type { RealEstateTab } from './components/RealEstateView';
+import type { FinanceTab, CryptoTab, RealEstateTab } from './utils/workspaceStats';
 import { TopBar } from './components/TopBar';
 import { CommandPalette } from './components/CommandPalette';
 import { LandingPage } from './components/LandingPage';
@@ -95,6 +93,7 @@ function TerminalApp() {
   const [swipeBackX, setSwipeBackX] = useState(0);
   const swipeBackStartRef = useRef<{ x: number; y: number } | null>(null);
   const swipeBackXRef = useRef(0);
+  const scrollPositionsRef = useRef<Record<string, number>>({});
   const { toggleTheme, resolvedTheme } = useTheme();
 
   useEffect(() => {
@@ -510,6 +509,19 @@ function TerminalApp() {
     }
   }, [exited, handleResumeSession]);
 
+  const currentViewKey = selectedStockStack.length > 0
+    ? `stock:${selectedStockStack[selectedStockStack.length - 1].ticker}`
+    : activeTab;
+
+  useEffect(() => {
+    if (websitePage !== null || exited) return;
+    const savedY = scrollPositionsRef.current[currentViewKey] ?? 0;
+    const raf = requestAnimationFrame(() => {
+      window.scrollTo({ top: savedY, behavior: 'instant' as ScrollBehavior });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [currentViewKey, websitePage, exited]);
+
   if (websitePage === 'home') {
     return <LandingPage onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
   }
@@ -558,6 +570,12 @@ function TerminalApp() {
   }
 
   const handleSelectTab = (tab: NavTab) => {
+    if (tab === activeTab && selectedStockStack.length === 0 && selectedPieId === null) {
+      scrollPositionsRef.current[tab] = 0;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    scrollPositionsRef.current[currentViewKey] = window.scrollY;
     setSelectedStockStack([]);
     setSelectedPieId(null);
     setActiveTab(tab);
@@ -670,22 +688,51 @@ function TerminalApp() {
                 </div>
               }
             >
-              <SettingsView onCacheCleared={() => loadPortfolio(true)} />
+              <div key="settings" className="animate-apple-view">
+                <SettingsView onCacheCleared={() => loadPortfolio(true)} />
+              </div>
             </Suspense>
           ) : loading || !summary ? (
-            <div className="h-72 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
-              <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
-              <span>Initializing Terminal...</span>
+            <div className="space-y-4 animate-pulse">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-2.5">
+                    <div className="h-3 w-24 rounded bg-slate-200 dark:bg-[#1e222d]" />
+                    <div className="h-7 w-32 rounded bg-slate-200 dark:bg-[#1e222d]" />
+                    <div className="h-3 w-20 rounded bg-slate-100 dark:bg-[#161a24]" />
+                  </div>
+                ))}
+              </div>
+              <div className="p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="h-4 w-56 rounded bg-slate-200 dark:bg-[#1e222d]" />
+                  <div className="h-7 w-48 rounded-lg bg-slate-100 dark:bg-[#161a24]" />
+                </div>
+                <div className="h-56 rounded-lg bg-slate-100/80 dark:bg-[#141720]" />
+              </div>
+              <div className="p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-3">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <div key={i} className="h-10 rounded-lg bg-slate-100/70 dark:bg-[#141720]" />
+                ))}
+              </div>
             </div>
           ) : (
             <Suspense
               fallback={
-                <div className="h-72 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
-                  <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
-                  <span>Loading view...</span>
+                <div className="space-y-4 animate-pulse">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    {[0, 1, 2, 3].map((i) => (
+                      <div key={i} className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-2">
+                        <div className="h-3 w-20 rounded bg-slate-200 dark:bg-[#1e222d]" />
+                        <div className="h-6 w-28 rounded bg-slate-200 dark:bg-[#1e222d]" />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="h-64 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]" />
                 </div>
               }
             >
+              <div key={currentStock ? `stock:${currentStock.ticker}` : activeTab} className="animate-apple-view">
               {currentStock ? (
                 <StockDetailView
                   ticker={currentStock.ticker}
@@ -821,6 +868,7 @@ function TerminalApp() {
                   )}
                 </>
               )}
+              </div>
             </Suspense>
           )}
         </main>

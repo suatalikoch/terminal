@@ -17,6 +17,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { hapticSelection, hapticTap } from '../utils/haptics';
+import { SegmentedControl } from './SegmentedControl';
 
 interface PerformanceChartProps {
   summary: PortfolioSummary;
@@ -221,7 +222,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
       : 'text-rose-600 dark:text-rose-400';
 
     return (
-      <div className="p-3.5 rounded-xl border text-xs font-mono shadow-xl space-y-1.5 min-w-[230px] bg-white/97 dark:bg-[#12141a]/97 backdrop-blur-md border-slate-200 dark:border-[#242838] text-slate-900 dark:text-zinc-100">
+      <div className="p-3.5 rounded-xl border text-xs font-mono shadow-xl space-y-1.5 min-w-[230px] bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100">
         {/* Header */}
         <div className="text-[10px] text-slate-500 dark:text-zinc-400 border-b border-slate-200/80 dark:border-zinc-800 pb-1.5 flex justify-between items-center">
           <span className="font-semibold text-slate-800 dark:text-zinc-200">{point.date}</span>
@@ -420,26 +421,17 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
         </div>
 
         <div className="flex items-center justify-between sm:justify-end space-x-2 min-w-0">
-          <div className="flex items-center gap-1 overflow-x-auto max-w-full bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
-            {RANGES.map((r) => (
-              <button
-                key={r}
-                onClick={() => {
-                  hapticSelection();
-                  setRange(r);
-                }}
-                className={`px-2 sm:px-2.5 py-1 rounded-md text-[11px] font-mono transition active:scale-95 cursor-pointer shrink-0 ${
-                  range === r
-                    ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                }`}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            scrollable
+            value={range}
+            onChange={(r) => {
+              hapticSelection();
+              setRange(r);
+            }}
+            options={RANGES.map((r) => ({ id: r, label: r }))}
+          />
 
-          <div className="relative" ref={menuRef}>
+          <div className="relative shrink-0" ref={menuRef}>
             <button
               onClick={() => {
                 hapticTap();
@@ -456,33 +448,20 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
             </button>
 
             {settingsOpen && (
-              <div className="absolute right-0 mt-2 w-64 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200 dark:border-[#242838] shadow-2xl p-3.5 z-40 space-y-3.5">
+              <div className="absolute right-0 mt-2 w-64 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3.5 z-30 space-y-3.5 animate-apple-pop origin-top-right">
                 <div className="space-y-1.5">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
                     Y-Axis Display
                   </div>
-                  <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-[#141720] p-0.5 rounded-lg">
-                    <button
-                      onClick={() => setDisplayMode('VALUE')}
-                      className={`py-1 rounded-md text-[11px] transition cursor-pointer ${
-                        displayMode === 'VALUE'
-                          ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                          : 'text-slate-600 dark:text-zinc-400'
-                      }`}
-                    >
-                      Valuation ({curr.trim()})
-                    </button>
-                    <button
-                      onClick={() => setDisplayMode('PERCENT')}
-                      className={`py-1 rounded-md text-[11px] transition cursor-pointer ${
-                        displayMode === 'PERCENT'
-                          ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                          : 'text-slate-600 dark:text-zinc-400'
-                      }`}
-                    >
-                      % Return
-                    </button>
-                  </div>
+                  <SegmentedControl
+                    fullWidth
+                    value={displayMode}
+                    onChange={setDisplayMode}
+                    options={[
+                      { id: 'VALUE', label: `Valuation (${curr.trim()})` },
+                      { id: 'PERCENT', label: '% Return' }
+                    ]}
+                  />
                 </div>
 
                 <div className="pt-2.5 border-t border-slate-100 dark:border-[#1e222d] space-y-1.5">
@@ -670,9 +649,16 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
       {/* Chart Canvas */}
       <div className="sm:h-72 w-full touch-pan-y">
         {loading ? (
-          <div className="h-52 sm:h-full flex items-center justify-center space-x-2 text-slate-500 dark:text-zinc-400 text-xs font-mono">
-            <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
-            <span>Loading {range} market series...</span>
+          <div className="h-52 sm:h-full w-full rounded-lg bg-slate-100/70 dark:bg-[#141720] animate-pulse p-4 flex flex-col justify-between">
+            <div className="flex justify-between">
+              <div className="h-3 w-24 rounded bg-slate-200 dark:bg-[#1e222d]" />
+              <div className="h-3 w-12 rounded bg-slate-200 dark:bg-[#1e222d]" />
+            </div>
+            <div className="flex items-end gap-2 h-32">
+              {[35, 55, 42, 68, 52, 74, 62, 85, 78, 92, 84, 96].map((h, i) => (
+                <div key={i} className="flex-1 rounded-t bg-slate-200/80 dark:bg-[#1e222d]" style={{ height: `${h}%` }} />
+              ))}
+            </div>
           </div>
         ) : !data?.points?.length ? (
           <div className="h-52 sm:h-full flex flex-col items-center justify-center text-center space-y-1.5 text-slate-500 dark:text-zinc-400 text-xs font-mono border border-dashed border-slate-200 dark:border-[#1e222d] rounded-lg">
@@ -686,7 +672,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
               <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={data?.points || []}
-                margin={{ top: 10, right: 10, left: 4, bottom: 0 }}
+                margin={{ top: 10, right: 0, left: 0, bottom: 0 }}
               >
                 <defs>
                   <linearGradient id="portGradient" x1="0" y1="0" x2="0" y2="1">
@@ -778,7 +764,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
                   tick={{ fontSize: 10, fill: axisColor }}
                   tickLine={false}
                   axisLine={false}
-                  width={62}
+                  width={42}
                   tickFormatter={(v) =>
                     displayMode === 'PERCENT'
                       ? `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`

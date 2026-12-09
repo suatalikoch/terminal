@@ -18,6 +18,7 @@ import { ApiService } from '../services/api';
 import { HoldingLogo } from './HoldingLogo';
 import { hapticSelection, hapticTap } from '../utils/haptics';
 import { TablePagination } from './TablePagination';
+import { SegmentedControl } from './SegmentedControl';
 import { useContextMenu } from '../context/ContextMenuContext';
 
 interface OrdersViewProps {
@@ -162,24 +163,21 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
             />
           </div>
 
-          <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar gap-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
-            {(['ALL', 'BUY', 'SELL', 'PENDING', 'CANCELLED'] as const).map((s) => (
-              <button
-                key={s}
-                onClick={() => {
-                  hapticSelection();
-                  setOrderFilter(s);
-                }}
-                className={`px-2.5 py-1 rounded-md text-[11px] shrink-0 whitespace-nowrap transition active:scale-95 cursor-pointer ${
-                  orderFilter === s
-                    ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                }`}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            scrollable
+            value={orderFilter}
+            onChange={(s) => {
+              hapticSelection();
+              setOrderFilter(s);
+            }}
+            options={[
+              { id: 'ALL', label: 'All' },
+              { id: 'BUY', label: 'Buy' },
+              { id: 'SELL', label: 'Sell' },
+              { id: 'PENDING', label: 'Pending' },
+              { id: 'CANCELLED', label: 'Cancelled' }
+            ]}
+          />
         </div>
       </div>
 

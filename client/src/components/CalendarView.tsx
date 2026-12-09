@@ -3,6 +3,7 @@ import { CalendarDays, Coins, Landmark, RefreshCw, TrendingUp, Settings, Chevron
 import { ApiService } from '../services/api';
 import { UnifiedCalendarEvent } from '../types';
 import { HoldingLogo } from './HoldingLogo';
+import { SegmentedControl } from './SegmentedControl';
 
 interface CalendarViewProps {
   currency: string;
@@ -168,21 +169,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
         </div>
 
         <div className="flex items-center space-x-2">
-          <div className="bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5 flex items-center space-x-0.5">
-            {FILTERS.map((f) => (
-              <button
-                key={f.id}
-                onClick={() => setFilter(f.id)}
-                className={`rounded-md px-2.5 py-1 text-[11px] transition cursor-pointer ${
-                  filter === f.id
-                    ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            scrollable
+            value={filter}
+            onChange={setFilter}
+            options={FILTERS}
+          />
 
           <button
             onClick={loadEvents}
@@ -207,40 +199,22 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
             </button>
 
             {settingsOpen && (
-              <div className="absolute right-0 mt-2 w-52 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200 dark:border-[#242838] shadow-2xl p-3 z-40 space-y-2">
+              <div className="absolute right-0 mt-2 w-52 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3 z-30 space-y-2 animate-apple-pop origin-top-right">
                 <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                   Calendar View Mode
                 </div>
-                <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-[#141720] p-0.5 rounded-lg">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewMode('TIMELINE');
-                      setSettingsOpen(false);
-                    }}
-                    className={`py-1.5 rounded-md text-[11px] font-mono transition cursor-pointer ${
-                      viewMode === 'TIMELINE'
-                        ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                        : 'text-slate-600 dark:text-zinc-400'
-                    }`}
-                  >
-                    Timeline
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewMode('MONTH');
-                      setSettingsOpen(false);
-                    }}
-                    className={`py-1.5 rounded-md text-[11px] font-mono transition cursor-pointer ${
-                      viewMode === 'MONTH'
-                        ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                        : 'text-slate-600 dark:text-zinc-400'
-                    }`}
-                  >
-                    Month Grid
-                  </button>
-                </div>
+                <SegmentedControl
+                  fullWidth
+                  value={viewMode}
+                  onChange={(m) => {
+                    setViewMode(m);
+                    setSettingsOpen(false);
+                  }}
+                  options={[
+                    { id: 'TIMELINE', label: 'Timeline' },
+                    { id: 'MONTH', label: 'Month Grid' }
+                  ]}
+                />
               </div>
             )}
           </div>
