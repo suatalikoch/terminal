@@ -496,7 +496,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
     <div className="space-y-4">
       {/* Mobile-Only Apple Stocks Floating Circular Controls */}
       {/* Mobile-Only iOS 26 Single Navigation Bar (replaces TopBar on StockDetailView) */}
-      <div className="md:hidden sticky top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex items-center justify-between gap-2 pointer-events-none">
+      <div className="md:hidden -mt-3 sm:-mt-6 sticky top-0 z-30 ios-safe-topbar flex items-center justify-between gap-2 pointer-events-none">
         <button
           type="button"
           onClick={() => {
@@ -511,7 +511,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
         </button>
 
         {scrolledPastHero && displayHeroPrice > 0 && (
-          <div className="pointer-events-auto relative px-3.5 py-2 rounded-full shadow-[0_8px_24px_-6px_rgba(0,0,0,0.28)] flex items-center space-x-2 min-w-0 animate-apple-pop">
+          <div className="pointer-events-auto relative h-12 px-4 rounded-full shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] flex items-center space-x-2 min-w-0 animate-apple-pop">
             <LiquidGlassLayer variant="dock" className="rounded-full" />
             <span className="relative z-10 text-xs font-bold text-slate-900 dark:text-white tracking-tight truncate">{ticker}</span>
             <span className="relative z-10 text-xs font-mono font-semibold text-slate-900 dark:text-zinc-100 tabular-nums shrink-0">

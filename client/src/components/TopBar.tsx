@@ -95,7 +95,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           { id: 'export', label: 'Export Portfolio CSV', icon: <Download className="w-3.5 h-3.5" />, disabled: !hasData, onClick: onExportCsv }
         ])
       }
-      className={`sticky top-0 z-40 h-16 md:h-14 ios-safe-topbar px-3 sm:px-6 ${hideOnMobile ? 'hidden md:flex' : 'flex'} items-center justify-between gap-2 bg-transparent md:bg-white md:dark:bg-[#0b0c10] md:border-b md:border-slate-200 md:dark:border-[#1e222d] pointer-events-none md:pointer-events-auto`}
+      className={`sticky top-0 z-40 ios-safe-topbar md:h-14 px-3 sm:px-6 ${hideOnMobile ? 'hidden md:flex' : 'flex'} items-center justify-between gap-2 bg-transparent md:bg-white md:dark:bg-[#0b0c10] md:border-b md:border-slate-200 md:dark:border-[#1e222d] pointer-events-none md:pointer-events-auto`}
     >
       {/* Left: Floating Liquid Glass Workspace Pill (mobile) + Title */}
       <div className="flex-1 flex items-center space-x-2.5 min-w-0">

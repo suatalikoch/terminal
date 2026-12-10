@@ -405,11 +405,11 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 
 /* Top safe-area inset for edge-to-edge mobile (Android & iOS); evaluates to 0px on desktop */
 .ios-safe-topbar {
-  height: calc(3.5rem + env(safe-area-inset-top));
+  height: calc(4rem + env(safe-area-inset-top));
   padding-top: env(safe-area-inset-top);
 }
 .ios-sticky-subbar {
-  top: calc(3.5rem + env(safe-area-inset-top));
+  top: calc(4rem + env(safe-area-inset-top));
 }
 
 /* Extra top safe-area breathing room strictly on iOS mobile */

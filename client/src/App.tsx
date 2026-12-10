@@ -1178,7 +1178,7 @@ function TerminalApp() {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           aria-label="Scroll to top"
-          className="md:hidden fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 h-11 w-11 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_10px_28px_-6px_rgba(0,0,0,0.32)] cursor-pointer active:scale-[0.92] transition-transform animate-apple-pop overflow-hidden"
+          className="md:hidden fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 h-12 w-12 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] cursor-pointer active:scale-[0.92] transition-transform animate-apple-pop overflow-hidden"
         >
           <LiquidGlassLayer variant="dock" className="rounded-full" />
           <ArrowUp className="relative z-10 w-5 h-5" />

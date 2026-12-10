@@ -9,19 +9,46 @@ interface NewsTickerReelProps {
 
 export const NewsTickerReel: React.FC<NewsTickerReelProps> = React.memo(({ onSelectStock }) => {
   const [articles, setArticles] = useState<NewsArticle[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
     Promise.all([
       ApiService.getStockNews().catch(() => ({ articles: [] })),
       ApiService.getMacroNews().catch(() => ({ articles: [] }))
-    ]).then(([stockRes, macroRes]) => {
-      const combined = [...(stockRes.articles || []).slice(0, 12), ...(macroRes.articles || []).slice(0, 10)];
-      combined.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
-      setArticles(combined);
-    });
+    ])
+      .then(([stockRes, macroRes]) => {
+        if (cancelled) return;
+        const combined = [...(stockRes.articles || []).slice(0, 12), ...(macroRes.articles || []).slice(0, 10)];
+        combined.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+        setArticles(combined);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  if (articles.length === 0) return null;
+  if (articles.length === 0) {
+    if (!loading) return null;
+    return (
+      <div className="h-9 flex items-center rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+        <div className="z-10 shrink-0 self-stretch px-3 bg-slate-50 dark:bg-[#0d0f14] border-r border-slate-200 dark:border-[#1e222d] flex items-center space-x-1.5">
+          <Radio className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+          <span className="text-[0.625rem] leading-none font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-zinc-200">
+            NEWS
+          </span>
+        </div>
+        <div className="flex-1 px-3 flex items-center space-x-3 overflow-hidden">
+          <div className="h-2.5 w-36 rounded-full bg-slate-200/70 dark:bg-[#1a1e28] animate-pulse shrink-0" />
+          <div className="h-2.5 w-52 rounded-full bg-slate-200/50 dark:bg-[#1a1e28]/70 animate-pulse shrink-0" />
+          <div className="hidden sm:block h-2.5 w-40 rounded-full bg-slate-200/40 dark:bg-[#1a1e28]/50 animate-pulse shrink-0" />
+        </div>
+      </div>
+    );
+  }
 
   const renderItem = (a: NewsArticle, idx: number, prefix: string) => {
     const isBull = a.sentiment === 'BULLISH';
@@ -78,7 +105,7 @@ export const NewsTickerReel: React.FC<NewsTickerReelProps> = React.memo(({ onSel
   };
 
   return (
-    <div className="group relative flex items-center rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+    <div className="group relative h-9 flex items-center rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
       {/* NEWS Label */}
       <div className="z-10 shrink-0 self-stretch px-3 bg-slate-50 dark:bg-[#0d0f14] border-r border-slate-200 dark:border-[#1e222d] flex items-center space-x-1.5">
         <Radio className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
