@@ -527,21 +527,146 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => {
-            hapticTap();
-            setMoreMenuView('menu');
-            setAlertTargetInput(curMktPrice > 0 ? curMktPrice.toFixed(2) : '');
-            setMoreMenuOpen(true);
-          }}
-          title="Stock Actions"
-          aria-label="Stock Actions"
-          className="pointer-events-auto relative h-12 w-12 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] cursor-pointer active:scale-[0.94] transition-transform"
-        >
-          <LiquidGlassLayer variant="dock" className="rounded-full" />
-          <MoreHorizontal className="relative z-10 w-5 h-5" />
-        </button>
+        <div className="relative pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              setMoreMenuView('menu');
+              setAlertTargetInput(curMktPrice > 0 ? curMktPrice.toFixed(2) : '');
+              setMoreMenuOpen((p) => !p);
+            }}
+            title="Stock Actions"
+            aria-label="Stock Actions"
+            className="relative h-12 w-12 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] cursor-pointer active:scale-[0.94] transition-transform"
+          >
+            <LiquidGlassLayer variant="dock" className="rounded-full" />
+            <MoreHorizontal className={`relative z-10 w-5 h-5 transition-transform duration-200 ${moreMenuOpen ? 'rotate-90 scale-90' : ''}`} />
+          </button>
+
+          {moreMenuOpen && (
+            <>
+              <div
+                aria-hidden="true"
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  setMoreMenuView('menu');
+                }}
+                className="fixed inset-0 z-40 animate-apple-fade"
+              />
+              <div
+                role="menu"
+                className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-transparent shadow-[0_20px_50px_-10px_rgba(0,0,0,0.55)] overflow-hidden origin-top-right animate-apple-menu z-50"
+              >
+                <LiquidGlassLayer variant="dock" className="rounded-2xl" />
+                <div className="relative z-10">
+                  {moreMenuView === 'menu' ? (
+                    <div key="menu" className="divide-y divide-slate-200/50 dark:divide-white/[0.10] animate-apple-slide-back">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticTap();
+                          const next = toggleWatchlistTicker(ticker);
+                          setWatched(next);
+                          setMoreMenuOpen(false);
+                          showStatusToast(next ? `${ticker} added to Watchlist` : `${ticker} removed from Watchlist`);
+                        }}
+                        className="w-full px-4 py-3 flex items-center justify-between text-left text-[0.8125rem] font-medium text-slate-900 dark:text-white active:bg-black/5 dark:active:bg-white/10 active:scale-[0.98] transition cursor-pointer"
+                      >
+                        <span>{watched ? 'Remove from Watchlist' : 'Add to Watchlist'}</span>
+                        <Star className={`w-4 h-4 transition-transform ${watched ? 'text-amber-500 fill-current scale-110' : 'text-slate-500 dark:text-zinc-400'}`} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticTap();
+                          setAlertTargetInput(curMktPrice > 0 ? curMktPrice.toFixed(2) : '');
+                          setMoreMenuView('alert');
+                        }}
+                        className="w-full px-4 py-3 flex items-center justify-between text-left text-[0.8125rem] font-medium text-slate-900 dark:text-white active:bg-black/5 dark:active:bg-white/10 active:scale-[0.98] transition cursor-pointer"
+                      >
+                        <span>Set Price Alert</span>
+                        <Bell className="w-4 h-4 text-sky-500" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          hapticTap();
+                          navigator.clipboard?.writeText(ticker);
+                          setMoreMenuOpen(false);
+                          showStatusToast(`Copied ${ticker}`);
+                        }}
+                        className="w-full px-4 py-3 flex items-center justify-between text-left text-[0.8125rem] font-medium text-slate-900 dark:text-white active:bg-black/5 dark:active:bg-white/10 active:scale-[0.98] transition cursor-pointer"
+                      >
+                        <span>Copy Ticker ({ticker})</span>
+                        <Copy className="w-4 h-4 text-slate-500 dark:text-zinc-400" />
+                      </button>
+                    </div>
+                  ) : (
+                    <form
+                      key="alert"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const target = Number(alertTargetInput);
+                        if (!target || target <= 0) return;
+                        hapticTap();
+                        addPriceAlert({
+                          ticker,
+                          name: meta?.name || ticker,
+                          assetType: 'STOCK',
+                          condition: alertCondition,
+                          targetPrice: target,
+                          currency: mktCurr || currency
+                        });
+                        setMoreMenuOpen(false);
+                        setMoreMenuView('menu');
+                        showStatusToast(`Alert set for ${ticker}`);
+                      }}
+                      className="p-3 space-y-2.5 animate-apple-slide-forward"
+                    >
+                      <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                        Price Alert &bull; {ticker}
+                      </div>
+                      <SegmentedControl
+                        value={alertCondition}
+                        onChange={setAlertCondition}
+                        options={[
+                          { id: 'BELOW', label: 'Below' },
+                          { id: 'ABOVE', label: 'Above' }
+                        ]}
+                      />
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        placeholder={`Target (${mktCurr || currency})`}
+                        value={alertTargetInput}
+                        onChange={(e) => setAlertTargetInput(e.target.value)}
+                        className="w-full rounded-xl px-3 py-2 text-xs font-mono border border-slate-200/70 dark:border-white/15 bg-white/70 dark:bg-black/30 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+                        required
+                      />
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setMoreMenuView('menu')}
+                          className="flex-1 py-2 rounded-xl bg-slate-900/10 dark:bg-white/10 text-slate-800 dark:text-zinc-200 text-xs font-semibold cursor-pointer"
+                        >
+                          Back
+                        </button>
+                        <button
+                          type="submit"
+                          className="flex-1 py-2 rounded-xl bg-sky-500 text-white text-xs font-semibold hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Desktop Back, Breadcrumb & Sticky Price Bar */}
@@ -1272,121 +1397,6 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
           )}
         </>
       )}
-
-      {/* Mobile iOS Liquid Glass ••• Action Sheet */}
-      <GlassPopover
-        open={moreMenuOpen}
-        onClose={() => {
-          setMoreMenuOpen(false);
-          setMoreMenuView('menu');
-        }}
-        title={moreMenuView === 'alert' ? `Price Alert • ${ticker}` : meta?.name || ticker}
-        widthClass="w-80"
-        className="p-3.5"
-      >
-        {moreMenuView === 'menu' ? (
-          <div className="divide-y divide-slate-200/60 dark:divide-white/[0.08] rounded-2xl overflow-hidden bg-white/60 dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/[0.08]">
-            <button
-              type="button"
-              onClick={() => {
-                hapticTap();
-                const next = toggleWatchlistTicker(ticker);
-                setWatched(next);
-                setMoreMenuOpen(false);
-                showStatusToast(next ? `${ticker} added to Watchlist` : `${ticker} removed from Watchlist`);
-              }}
-              className="w-full px-4 py-3.5 flex items-center justify-between text-left text-sm font-medium text-slate-900 dark:text-white active:bg-slate-100/70 dark:active:bg-white/10 cursor-pointer"
-            >
-              <span>{watched ? 'Remove from Watchlist' : 'Add to Watchlist'}</span>
-              <Star className={`w-4 h-4 ${watched ? 'text-amber-500 fill-current' : 'text-slate-400 dark:text-zinc-400'}`} />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                hapticTap();
-                setAlertTargetInput(curMktPrice > 0 ? curMktPrice.toFixed(2) : '');
-                setMoreMenuView('alert');
-              }}
-              className="w-full px-4 py-3.5 flex items-center justify-between text-left text-sm font-medium text-slate-900 dark:text-white active:bg-slate-100/70 dark:active:bg-white/10 cursor-pointer"
-            >
-              <span>Set Price Alert</span>
-              <Bell className="w-4 h-4 text-sky-500" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                hapticTap();
-                navigator.clipboard?.writeText(ticker);
-                setMoreMenuOpen(false);
-                showStatusToast(`Copied ${ticker}`);
-              }}
-              className="w-full px-4 py-3.5 flex items-center justify-between text-left text-sm font-medium text-slate-900 dark:text-white active:bg-slate-100/70 dark:active:bg-white/10 cursor-pointer"
-            >
-              <span>Copy Ticker ({ticker})</span>
-              <Copy className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
-            </button>
-          </div>
-        ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const target = Number(alertTargetInput);
-              if (!target || target <= 0) return;
-              hapticTap();
-              addPriceAlert({
-                ticker,
-                name: meta?.name || ticker,
-                assetType: 'STOCK',
-                condition: alertCondition,
-                targetPrice: target,
-                currency: mktCurr || currency
-              });
-              setMoreMenuOpen(false);
-              setMoreMenuView('menu');
-              showStatusToast(`Alert set for ${ticker}`);
-            }}
-            className="space-y-3"
-          >
-            <SegmentedControl
-              value={alertCondition}
-              onChange={setAlertCondition}
-              options={[
-                { id: 'BELOW', label: 'Drops Below' },
-                { id: 'ABOVE', label: 'Rises Above' }
-              ]}
-            />
-            <div>
-              <label className="block text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
-                Target Price ({mktCurr || currency})
-              </label>
-              <input
-                type="number"
-                step="any"
-                min="0"
-                value={alertTargetInput}
-                onChange={(e) => setAlertTargetInput(e.target.value)}
-                className="w-full rounded-xl px-3 py-2 text-sm font-mono border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
-                required
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setMoreMenuView('menu')}
-                className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-zinc-200 text-xs font-semibold cursor-pointer"
-              >
-                Back
-              </button>
-              <button
-                type="submit"
-                className="flex-2 py-2.5 rounded-xl bg-sky-500 text-white text-xs font-semibold hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
-              >
-                Save Alert
-              </button>
-            </div>
-          </form>
-        )}
-      </GlassPopover>
 
       <GlassPopover
         open={alertModalOpen}

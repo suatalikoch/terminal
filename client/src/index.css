@@ -201,6 +201,22 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   animation: applePopIn 210ms cubic-bezier(0.175, 0.885, 0.32, 1.1) both;
 }
 
+@keyframes appleMenuIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.68);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-apple-menu {
+  animation: appleMenuIn 260ms cubic-bezier(0.22, 1.22, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
 @keyframes appleModalIn {
   from {
     transform: translateY(-10px) scale(0.955);
@@ -377,6 +393,7 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   }
   .animate-sheet-up,
   .animate-apple-pop,
+  .animate-apple-menu,
   .animate-apple-modal,
   .animate-apple-fade,
   .animate-apple-view,

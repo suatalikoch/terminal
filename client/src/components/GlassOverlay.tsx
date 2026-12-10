@@ -36,7 +36,16 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
   const isMobile = useIsMobile();
   const [dragY, setDragY] = useState(0);
   const startYRef = useRef<number | null>(null);
+  const draggingRef = useRef(false);
   const desktopRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setDragY(0);
+      startYRef.current = null;
+      draggingRef.current = false;
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open || isMobile || !onClose) return;
@@ -70,65 +79,91 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
   if (!open) return null;
 
   if (isMobile) {
+    const startDrag = (clientY: number) => {
+      startYRef.current = clientY;
+      draggingRef.current = true;
+    };
+    const moveDrag = (clientY: number) => {
+      if (!draggingRef.current || startYRef.current === null) return;
+      const dy = Math.max(0, clientY - startYRef.current);
+      setDragY(dy);
+    };
+    const endDrag = () => {
+      if (!draggingRef.current) return;
+      draggingRef.current = false;
+      startYRef.current = null;
+      if (dragY > 64) {
+        setDragY(0);
+        onClose?.();
+      } else {
+        setDragY(0);
+      }
+    };
+
     const sheet = (
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="fixed inset-0 z-[80] flex flex-col justify-end"
+        className="fixed inset-0 z-[80] flex flex-col justify-end px-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]"
         onClick={(e) => {
           e.stopPropagation();
           onClose?.();
         }}
       >
-        {/* Figure & Ground Dimmed Backdrop */}
-        <div aria-hidden="true" className="absolute inset-0 bg-black/55 dark:bg-black/68 animate-apple-fade" />
+        {/* Figure & Ground Dimmed Backdrop (keeps background visible enough for real Liquid Glass refraction) */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-black/30 dark:bg-black/45 animate-apple-fade"
+          style={dragY > 0 ? { opacity: Math.max(0.2, 1 - dragY / 280) } : undefined}
+        />
 
-        {/* iOS 26 Liquid Glass Bottom Sheet */}
+        {/* iOS 26 Floating Liquid Glass Sheet */}
         <div
           onClick={(e) => e.stopPropagation()}
-          onTouchStart={(e) => {
-            startYRef.current = e.touches[0].clientY;
-          }}
-          onTouchMove={(e) => {
-            if (startYRef.current === null) return;
-            const dy = Math.max(0, e.touches[0].clientY - startYRef.current);
-            setDragY(dy);
-          }}
-          onTouchEnd={() => {
-            if (dragY > 70) {
-              setDragY(0);
-              startYRef.current = null;
-              onClose?.();
-            } else {
-              setDragY(0);
-              startYRef.current = null;
-            }
-          }}
           style={{
             transform: dragY > 0 ? `translate3d(0, ${dragY}px, 0)` : undefined,
             transition: dragY > 0 ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
-          className="relative w-full rounded-t-[28px] bg-transparent shadow-[0_-16px_48px_-8px_rgba(0,0,0,0.5)] overflow-hidden animate-sheet-up max-h-[82dvh] flex flex-col"
+          className="relative w-full rounded-[32px] bg-transparent shadow-[0_18px_50px_-10px_rgba(0,0,0,0.55)] overflow-hidden animate-sheet-up max-h-[82dvh] flex flex-col"
         >
-          <LiquidGlassLayer variant="modal" className="rounded-t-[28px]" />
-          <div className="relative z-10 px-4 pt-2.5 pb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col min-h-0">
-            {/* iOS Grabber Handle */}
-            <div className="w-9 h-1 rounded-full bg-slate-400/50 dark:bg-white/25 mx-auto mb-3 shrink-0" />
+          <LiquidGlassLayer variant="dock" className="rounded-[32px]" />
+          <div className="relative z-10 px-4 pt-2 pb-4 flex flex-col min-h-0">
+            {/* Interactive iOS Grabber Handle + Draggable Header */}
+            <div
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {
+                  // ignore
+                }
+                startDrag(e.clientY);
+              }}
+              onPointerMove={(e) => moveDrag(e.clientY)}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              className="touch-none select-none cursor-grab active:cursor-grabbing shrink-0"
+            >
+              <div className="py-1.5 flex justify-center">
+                <div className="w-10 h-1.5 rounded-full bg-slate-500/45 dark:bg-white/35" />
+              </div>
 
-            {/* Sheet Header */}
-            <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200/60 dark:border-white/10 shrink-0">
-              <h3 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">{title}</h3>
-              {onClose && (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Close"
-                  className="h-8 w-8 rounded-full bg-slate-900/10 dark:bg-white/10 text-slate-700 dark:text-zinc-200 flex items-center justify-center cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
+              {/* Sheet Header */}
+              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200/50 dark:border-white/10">
+                <h3 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">{title}</h3>
+                {onClose && (
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={onClose}
+                    aria-label="Close"
+                    className="h-8 w-8 rounded-full bg-slate-900/10 dark:bg-white/10 text-slate-700 dark:text-zinc-200 flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Sheet Body */}

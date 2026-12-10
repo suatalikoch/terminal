@@ -76,6 +76,26 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
   const [showBars, setShowBars] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pieSettingsOpen, setPieSettingsOpen] = useState(false);
+  const [scrolledPastHero, setScrolledPastHero] = useState(false);
+  const heroRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!selectedPieId) {
+      setScrolledPastHero(false);
+      return;
+    }
+    const onScroll = () => {
+      if (heroRef.current) {
+        const rect = heroRef.current.getBoundingClientRect();
+        setScrolledPastHero(rect.bottom < 96);
+      } else {
+        setScrolledPastHero(window.scrollY > 110);
+      }
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [selectedPieId]);
   const isMobile = useIsMobile();
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
@@ -163,6 +183,25 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
             <ArrowLeft className="relative z-10 w-5 h-5" />
           </button>
 
+          {scrolledPastHero && (
+            <div className="pointer-events-auto relative h-12 px-4 rounded-full shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] flex items-center space-x-2 min-w-0 animate-apple-pop">
+              <LiquidGlassLayer variant="dock" className="rounded-full" />
+              <span className="relative z-10 text-xs font-bold text-slate-900 dark:text-white tracking-tight truncate">
+                {selectedPie.name}
+              </span>
+              <span className="relative z-10 text-xs font-mono font-semibold text-slate-900 dark:text-zinc-100 tabular-nums privacy-mask shrink-0">
+                {fmt(selectedPie.value)}
+              </span>
+              <span
+                className={`relative z-10 text-[0.625rem] font-mono font-semibold shrink-0 ${
+                  isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {isPos ? '+' : ''}{selectedPie.yield}%
+              </span>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() => {
@@ -178,7 +217,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
         </div>
 
         {/* Mobile-Only Apple Stocks Pie Hero Header + Half-Card Peek KPI Strip */}
-        <div className="md:hidden px-1 space-y-3">
+        <div ref={heroRef} className="md:hidden px-1 space-y-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-[1.5rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">

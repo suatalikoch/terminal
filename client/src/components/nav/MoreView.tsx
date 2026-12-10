@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Activity,
   Building2,
-  Check,
   ChevronRight,
   Coins,
   ExternalLink,
@@ -70,12 +69,40 @@ export const MoreView: React.FC<MoreViewProps> = ({
         <div className="px-2 text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
           Workspaces
         </div>
-        <div className="flex flex-nowrap overflow-x-auto no-scrollbar apple-scroll-peek gap-2.5 -mx-3 px-3 pr-10 snap-x">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar apple-scroll-peek gap-2.5 -mx-3 px-3 pr-10 py-1 -my-1 snap-x">
           {([
-            { id: 'investing', label: 'Investing', sub: 'Stocks & ETFs', icon: Activity, activeRing: 'ring-2 ring-sky-500', badgeCls: 'bg-sky-500' },
-            { id: 'finances', label: 'Finances', sub: 'Household & Debt', icon: Wallet, activeRing: 'ring-2 ring-emerald-500', badgeCls: 'bg-emerald-500' },
-            { id: 'crypto', label: 'Crypto', sub: 'Coins & Staking', icon: Coins, activeRing: 'ring-2 ring-amber-500', badgeCls: 'bg-amber-500' },
-            { id: 'realestate', label: 'Real Estate', sub: 'Map & Equity', icon: Building2, activeRing: 'ring-2 ring-indigo-500', badgeCls: 'bg-indigo-500' }
+            {
+              id: 'investing',
+              label: 'Investing',
+              sub: 'Stocks & ETFs',
+              icon: Activity,
+              activeCls: 'border-sky-500 bg-sky-50/70 dark:bg-sky-500/10 ring-1 ring-sky-500/40',
+              badgeCls: 'bg-sky-500'
+            },
+            {
+              id: 'finances',
+              label: 'Finances',
+              sub: 'Household & Debt',
+              icon: Wallet,
+              activeCls: 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-500/10 ring-1 ring-emerald-500/40',
+              badgeCls: 'bg-emerald-500'
+            },
+            {
+              id: 'crypto',
+              label: 'Crypto',
+              sub: 'Coins & Staking',
+              icon: Coins,
+              activeCls: 'border-amber-500 bg-amber-50/70 dark:bg-amber-500/10 ring-1 ring-amber-500/40',
+              badgeCls: 'bg-amber-500'
+            },
+            {
+              id: 'realestate',
+              label: 'Real Estate',
+              sub: 'Map & Equity',
+              icon: Building2,
+              activeCls: 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-500/10 ring-1 ring-indigo-500/40',
+              badgeCls: 'bg-indigo-500'
+            }
           ] as const).map((ws) => {
             const Icon = ws.icon;
             const isCur = workspace === ws.id;
@@ -88,8 +115,10 @@ export const MoreView: React.FC<MoreViewProps> = ({
                   onSwitchWorkspace(ws.id);
                   onCloseMore();
                 }}
-                className={`w-[44vw] min-w-[152px] shrink-0 snap-start flex items-center gap-2.5 p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] text-left cursor-pointer active:scale-[0.98] transition ${
-                  isCur ? ws.activeRing : ''
+                className={`w-[44vw] min-w-[152px] shrink-0 snap-start flex items-center gap-2.5 p-3 rounded-2xl border text-left cursor-pointer active:scale-[0.98] transition ${
+                  isCur
+                    ? ws.activeCls
+                    : 'bg-white dark:bg-[#101217] border-slate-200/80 dark:border-[#1e222d]'
                 }`}
               >
                 <div className={`w-8 h-8 rounded-xl ${ws.badgeCls} text-white flex items-center justify-center shrink-0`}>
@@ -139,7 +168,6 @@ export const MoreView: React.FC<MoreViewProps> = ({
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {active && <Check className="w-4 h-4 text-sky-500" />}
                       <ChevronRight className="w-4 h-4 text-slate-300 dark:text-zinc-600" />
                     </div>
                   </button>
