@@ -15,6 +15,7 @@ import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { PrivacyProvider, usePrivacy } from './context/PrivacyContext';
 import { ContextMenuProvider, useContextMenu } from './context/ContextMenuContext';
 import { Sidebar, MobileBottomNav, MOBILE_WORKSPACE_TABS, NavTab, TerminalWorkspace } from './components/Sidebar';
+import { MoreView } from './components/nav/MoreView';
 import type { FinanceTab, CryptoTab, RealEstateTab } from './utils/workspaceStats';
 import { TopBar } from './components/TopBar';
 import { CommandPalette } from './components/CommandPalette';
@@ -142,7 +143,7 @@ function TerminalApp() {
 
   // Compute directional slide whenever stack depth or tab index changes
   const curDepth = selectedStockStack.length;
-  const curTabIdx = VALID_TABS.indexOf(activeTab);
+  const curTabIdx = mobileMenuOpen ? VALID_TABS.length : VALID_TABS.indexOf(activeTab);
   if (curDepth !== prevDepthRef.current) {
     navDirectionRef.current = curDepth > prevDepthRef.current ? 'forward' : 'back';
     prevDepthRef.current = curDepth;
@@ -706,9 +707,11 @@ function TerminalApp() {
     }
   }, [biometricLocked, websitePage, handleBiometricUnlock]);
 
-  const currentViewKey = selectedStockStack.length > 0
-    ? `stock:${selectedStockStack[selectedStockStack.length - 1].ticker}`
-    : activeTab;
+  const currentViewKey = mobileMenuOpen
+    ? 'more'
+    : selectedStockStack.length > 0
+      ? `stock:${selectedStockStack[selectedStockStack.length - 1].ticker}`
+      : activeTab;
 
   useEffect(() => {
     if (websitePage !== null || biometricLocked) return;
@@ -915,7 +918,18 @@ function TerminalApp() {
             </div>
           )}
 
-          {activeTab === 'settings' ? (
+          {mobileMenuOpen && currentStock === null ? (
+            <div key="more" className={`md:hidden ${viewAnimClass}`}>
+              <MoreView
+                workspace={workspace}
+                onSwitchWorkspace={handleSwitchWorkspace}
+                activeTab={activeTab}
+                onSelectTab={handleSelectTab}
+                onCloseMore={() => setMobileMenuOpen(false)}
+                onGoHome={() => setWebsitePage('home')}
+              />
+            </div>
+          ) : activeTab === 'settings' ? (
             <Suspense
               fallback={
                 <div className="h-72 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
