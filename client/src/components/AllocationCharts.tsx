@@ -3,6 +3,7 @@ import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
 import { Eye, Copy } from 'lucide-react';
 import { PortfolioSummary } from '../types';
 import { useTheme } from '../context/ThemeContext';
+import { LiquidGlassChartTooltip } from './LiquidGlass';
 import { usePrivacy } from '../context/PrivacyContext';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -67,28 +68,14 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = React.memo(({ s
                   ))}
                 </Pie>
                 <Tooltip
-                  formatter={(value) => fmt(Number(value ?? 0))}
                   wrapperStyle={{ zIndex: 20, pointerEvents: 'none' }}
-                  contentStyle={{
-                    backgroundColor: isDark ? 'rgba(14, 18, 27, 0.75)' : 'rgba(255, 255, 255, 0.75)',
-                    backdropFilter: 'blur(12px) saturate(150%)',
-                    WebkitBackdropFilter: 'blur(12px) saturate(150%)',
-                    borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.7)',
-                    borderRadius: '12px',
-                    fontSize: '12px',
-                    color: isDark ? '#f4f4f5' : '#0f172a',
-                    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
-                  }}
-                  itemStyle={{
-                    color: isDark ? '#f4f4f5' : '#0f172a',
-                    fontFamily: 'monospace'
-                  }}
+                  content={(p: any) => <LiquidGlassChartTooltip {...p} valueFormatter={(v) => fmt(v)} />}
                 />
               </PieChart>
             </ResponsiveContainer>
             {activeSector && (
               <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center text-center px-2">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 max-w-[92px] truncate">
+                <span className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 max-w-24 truncate">
                   {activeSector.name}
                 </span>
                 <span className="text-sm font-bold font-mono text-slate-900 dark:text-white">
@@ -121,7 +108,7 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = React.memo(({ s
           <h2 className="text-xs sm:text-sm font-semibold tracking-tight uppercase text-slate-900 dark:text-white mb-3">
             Asset Class & Concentration
           </h2>
-          <AnimateInView minHeightClass="min-h-[60px]" className="space-y-2.5">
+          <AnimateInView minHeightClass="min-h-[60px]" className="space-y-3">
             {summary.assetClasses.map((ac) => (
               <div key={ac.name} className="space-y-1">
                 <div className="flex justify-between text-xs">
@@ -137,20 +124,20 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = React.memo(({ s
         </div>
 
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] space-y-2">
-          <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+          <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
             Top Holdings Weight
           </div>
           <div className="grid grid-cols-3 gap-2 font-mono text-center">
             <div>
-              <div className="text-[10px] text-slate-500 dark:text-zinc-500">Top 3</div>
+              <div className="text-[0.625rem] text-slate-500 dark:text-zinc-500">Top 3</div>
               <div className="text-xs font-bold text-slate-900 dark:text-white">{summary.topHoldingsConcentration.top3}%</div>
             </div>
             <div>
-              <div className="text-[10px] text-slate-500 dark:text-zinc-500">Top 5</div>
+              <div className="text-[0.625rem] text-slate-500 dark:text-zinc-500">Top 5</div>
               <div className="text-xs font-bold text-slate-900 dark:text-white">{summary.topHoldingsConcentration.top5}%</div>
             </div>
             <div>
-              <div className="text-[10px] text-slate-500 dark:text-zinc-500">Top 10</div>
+              <div className="text-[0.625rem] text-slate-500 dark:text-zinc-500">Top 10</div>
               <div className="text-xs font-bold text-slate-900 dark:text-white">{summary.topHoldingsConcentration.top10}%</div>
             </div>
           </div>

@@ -3,6 +3,9 @@ import { LayoutGrid, Settings, RefreshCw } from 'lucide-react';
 import { EnrichedPosition } from '../types';
 import { HoldingLogo } from './HoldingLogo';
 import { ApiService } from '../services/api';
+import { LiquidGlassLayer } from './LiquidGlass';
+import { SegmentedControl } from './SegmentedControl';
+import { GlassPopover } from './GlassOverlay';
 
 interface PortfolioHeatmapProps {
   positions: EnrichedPosition[];
@@ -240,7 +243,7 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
   if (!positions || positions.length === 0) return null;
 
   return (
-    <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3.5 relative">
+    <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4 relative">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center space-x-2">
@@ -253,7 +256,7 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
 
         <div className="flex items-center space-x-3">
           {/* Subtle Apple semantic scale */}
-          <div className="hidden sm:flex items-center space-x-2 text-[10px] font-mono text-slate-500 dark:text-zinc-400">
+          <div className="hidden sm:flex items-center space-x-2 text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400">
             <span>Loss</span>
             <div className="flex items-center space-x-1">
               <span className="w-3.5 h-2.5 rounded-xs bg-rose-500/30 border border-rose-500/40" />
@@ -279,10 +282,16 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
               <Settings className="w-4 h-4" />
             </button>
 
-            {settingsOpen && (
-              <div className="absolute right-0 mt-2 w-60 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3 z-30 space-y-3 animate-apple-pop origin-top-right">
+            <GlassPopover
+              open={settingsOpen}
+              onClose={() => setSettingsOpen(false)}
+              title="Heatmap Settings"
+              widthClass="w-60"
+              className="p-3"
+              contentClassName="space-y-3"
+            >
                 <div className="space-y-1.5">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Performance Horizon
                   </div>
                   <div className="grid grid-cols-2 gap-1">
@@ -306,31 +315,22 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
                 </div>
 
                 <div className="pt-2 border-t border-slate-100 dark:border-[#1e222d] space-y-1.5">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Tile Sizing
                   </div>
-                  <div className="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-[#141720] p-0.5 rounded-lg">
-                    {([
+                  <SegmentedControl
+                    fullWidth
+                    size="xs"
+                    value={sizing}
+                    onChange={setSizing}
+                    options={[
                       { id: 'VALUE', label: 'Value' },
                       { id: 'PERFORMANCE', label: 'Move %' },
                       { id: 'EQUAL', label: 'Equal' }
-                    ] as const).map((opt) => (
-                      <button
-                        key={opt.id}
-                        onClick={() => setSizing(opt.id)}
-                        className={`py-1 rounded-md text-[11px] transition cursor-pointer ${
-                          sizing === opt.id
-                            ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                            : 'text-slate-600 dark:text-zinc-400'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
+                    ]}
+                  />
                 </div>
-              </div>
-            )}
+            </GlassPopover>
           </div>
         </div>
       </div>
@@ -362,7 +362,7 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
               className="absolute p-0.5 sm:p-1"
             >
               <div className="w-full h-full rounded-lg bg-white/70 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1e222d] flex flex-col overflow-hidden p-0.5 sm:p-1">
-                <div className="px-1 sm:px-1.5 pb-0.5 sm:pb-1 text-[8px] sm:text-[9px] font-mono font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate shrink-0">
+                <div className="px-1 sm:px-1.5 pb-0.5 sm:pb-1 text-[0.625rem] sm:text-[0.625rem] font-mono font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate shrink-0">
                   {sector}
                 </div>
 
@@ -412,7 +412,7 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
                           {!isTiny && (
                             <div
                               className={`font-bold tracking-tight leading-tight truncate max-w-full ${
-                                isLarge ? 'text-xs sm:text-sm' : isMedium ? 'text-[11px]' : 'text-[9px]'
+                                isLarge ? 'text-xs sm:text-sm' : isMedium ? 'text-[0.6875rem]' : 'text-[0.625rem]'
                               }`}
                             >
                               {cleanSym === 'FB' ? 'META' : cleanSym}
@@ -422,7 +422,7 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
                           {isMedium && (
                             <div
                               className={`font-mono font-semibold leading-tight mt-0.5 ${
-                                isLarge ? 'text-[11px]' : 'text-[9px]'
+                                isLarge ? 'text-[0.6875rem]' : 'text-[0.625rem]'
                               } ${
                                 gain ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'
                               }`}
@@ -433,7 +433,7 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
                           )}
 
                           {isLarge && (
-                            <div className="text-[10px] font-mono text-slate-600 dark:text-zinc-400 mt-0.5 privacy-mask">
+                            <div className="text-[0.625rem] font-mono text-slate-600 dark:text-zinc-400 mt-0.5 privacy-mask">
                               {pos.weight}% &bull; {fmt(pos.value)}
                             </div>
                           )}
@@ -454,13 +454,15 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
               left: pointer.x + 240 > pointer.w ? Math.max(8, pointer.x - 230) : pointer.x + 14,
               top: pointer.y + 135 > pointer.h ? Math.max(8, pointer.y - 125) : Math.max(8, pointer.y + 14)
             }}
-            className="pointer-events-none absolute z-30 p-3 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100 shadow-xl min-w-[210px] space-y-1.5 text-xs font-mono"
+            className="pointer-events-none absolute z-20 p-3 rounded-2xl bg-transparent text-slate-900 dark:text-zinc-100 shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] min-w-[210px] text-xs font-mono overflow-hidden"
           >
+            <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
+            <div className="relative z-10 space-y-1.5">
             <div className="flex items-center space-x-2 border-b border-slate-200/80 dark:border-zinc-800 pb-1.5">
               <HoldingLogo ticker={hovered.ticker} logoUrl={hovered.logoUrl} name={hovered.name} />
               <div className="min-w-0 font-sans">
-                <div className="font-semibold text-slate-900 dark:text-white truncate max-w-[160px]">{hovered.name}</div>
-                <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">
+                <div className="font-semibold text-slate-900 dark:text-white truncate max-w-40">{hovered.name}</div>
+                <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400">
                   {hovered.ticker} &bull; {hovered.sector}
                 </div>
               </div>
@@ -486,6 +488,7 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
                 {getDisplayReturn(hovered) >= 0 ? '+' : ''}
                 {getDisplayReturn(hovered)}%
               </span>
+            </div>
             </div>
           </div>
         )}

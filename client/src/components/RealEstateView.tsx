@@ -28,6 +28,10 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { AnimateInView } from './AnimateInView';
 import { RoundedBarCursor } from './RoundedBarCursor';
+import { LiquidGlassChartTooltip, LiquidGlassLayer } from './LiquidGlass';
+import { GlassPopover } from './GlassOverlay';
+import { SwipeToDeleteRow } from './AppleMotion';
+import { hapticTap } from '../utils/haptics';
 
 import {
   RealEstateTab,
@@ -53,6 +57,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const [mapFullscreen, setMapFullscreen] = useState(false);
+  const [addPropOpen, setAddPropOpen] = useState(false);
   const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
   const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
   const fmtDec = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -178,7 +183,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
         center: [centerLat, centerLng],
         zoom: properties.length > 1 ? 6 : 11,
         zoomControl: false,
-        attributionControl: false
+        attributionControl: true
       });
       L.control.zoom({ position: 'bottomright' }).addTo(map);
       mapInstanceRef.current = map;
@@ -266,12 +271,25 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
     setGeocoding(true);
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(location.trim())}`
+        `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&q=${encodeURIComponent(location.trim())}`
       );
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
-        setLat(Number(data[0].lat).toFixed(4));
-        setLng(Number(data[0].lon).toFixed(4));
+        const hit = data[0];
+        setLat(Number(hit.lat).toFixed(4));
+        setLng(Number(hit.lon).toFixed(4));
+        // Shrink the task: auto-fill normalized City, Country & default property label from postcode/address
+        const addr = hit.address || {};
+        const city = addr.city || addr.town || addr.village || addr.municipality || addr.suburb || '';
+        const country = addr.country || '';
+        const formattedLoc = [city, country].filter(Boolean).join(', ');
+        if (formattedLoc) {
+          setLocation(formattedLoc);
+        }
+        if (!name.trim()) {
+          const autoName = addr.road || addr.neighbourhood || city || hit.display_name?.split(',')[0] || '';
+          if (autoName) setName(autoName);
+        }
       }
     } catch {
       // ignore geocode failure
@@ -346,56 +364,92 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
     const isNetPos = metrics.netMonthlyCashFlow >= 0;
     return (
       <div className="space-y-4">
-        {/* KPI Row */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {/* Mobile-Only Apple Maps Real Estate Hero + Half-Card Peek Strip */}
+        <div className="md:hidden px-1 pt-1 space-y-3">
+          <div>
+            <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+              Real Estate
+            </h1>
+            <div className="text-[2rem] leading-none font-bold font-mono tracking-tight text-slate-900 dark:text-white tabular-nums privacy-mask mt-2">
+              {fmt(metrics.totalEquity)}
+            </div>
+            <div className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-1 privacy-mask">
+              Net Equity &bull; {properties.length} {properties.length === 1 ? 'property' : 'properties'} &bull; {metrics.avgCapRate.toFixed(1)}% cap
+            </div>
+          </div>
+
+          <div className="apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Total Value</div>
+              <div className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums privacy-mask">
+                {fmt(metrics.totalValue)}
+              </div>
+            </div>
+            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Monthly Cash Flow</div>
+              <div className={`text-base font-bold font-mono mt-1 tabular-nums privacy-mask ${isNetPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                {isNetPos ? '+' : ''}{fmtDec(metrics.netMonthlyCashFlow)}
+              </div>
+            </div>
+            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Mortgage Debt</div>
+              <div className="text-base font-bold font-mono text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums privacy-mask">
+                {fmt(metrics.totalMortgage)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Desktop KPI Row (Unchanged) */}
+        <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
               <span>Total Property Value</span>
               <Building2 className="w-3.5 h-3.5 text-indigo-500" />
             </div>
             <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1.5 privacy-mask">
               {fmt(metrics.totalValue)}
             </div>
-            <div className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
+            <div className="text-[0.6875rem] font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
               {metrics.totalAppreciationPct >= 0 ? '+' : ''}{metrics.totalAppreciationPct.toFixed(1)}% vs purchase
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
               <span>Net Property Equity</span>
               <Home className="w-3.5 h-3.5 text-indigo-500" />
             </div>
             <div className="text-xl font-bold font-mono text-indigo-600 dark:text-indigo-400 mt-1.5 privacy-mask">
               {fmt(metrics.totalEquity)}
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5 privacy-mask">
+            <div className="text-[0.6875rem] font-mono text-slate-400 mt-0.5 privacy-mask">
               Debt: {fmt(metrics.totalMortgage)}
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
               <span>Monthly Net Cash Flow</span>
               <Wallet className="w-3.5 h-3.5 text-emerald-500" />
             </div>
             <div className={`text-xl font-bold font-mono mt-1.5 privacy-mask ${isNetPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
               {isNetPos ? '+' : ''}{fmtDec(metrics.netMonthlyCashFlow)}
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5 privacy-mask">
+            <div className="text-[0.6875rem] font-mono text-slate-400 mt-0.5 privacy-mask">
               Rent: {fmt(metrics.totalRent)}/mo
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
               <span>Portfolio Cap Rate</span>
               <Percent className="w-3.5 h-3.5 text-amber-500" />
             </div>
             <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1.5">
               {metrics.avgCapRate.toFixed(2)}%
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5">{properties.length} owned properties</div>
+            <div className="text-[0.6875rem] font-mono text-slate-400 mt-0.5">{properties.length} owned properties</div>
           </div>
         </div>
 
@@ -420,7 +474,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
                 </h2>
               </div>
               <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
-                <div className="hidden sm:flex items-center space-x-3 text-[10px] font-mono text-slate-500 dark:text-zinc-400">
+                <div className="hidden sm:flex items-center space-x-3 text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400">
                   <span className="flex items-center space-x-1"><span className="w-2 h-2 rounded-full bg-indigo-500" /><span>Primary</span></span>
                   <span className="flex items-center space-x-1"><span className="w-2 h-2 rounded-full bg-emerald-500" /><span>Rental</span></span>
                   <span className="flex items-center space-x-1"><span className="w-2 h-2 rounded-full bg-amber-500" /><span>Commercial</span></span>
@@ -456,7 +510,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-slate-900 dark:text-white truncate">{p.name}</div>
-                    <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 flex items-center space-x-1 mt-0.5">
+                    <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 flex items-center space-x-1 mt-0.5">
                       <MapPin className="w-3 h-3 text-indigo-500 shrink-0" />
                       <span className="truncate">{p.location}</span>
                     </div>
@@ -486,16 +540,115 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
   if (activeTab === 're_properties') {
     return (
       <div className="space-y-4">
+        {/* Mobile-Only iOS Large Title + Floating Liquid Glass + Button */}
+        <div className="md:hidden px-1 pt-1 flex items-end justify-between gap-3">
+          <div>
+            <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+              Properties
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+              {metrics.enriched.length} assets &bull; Swipe left to delete
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              setAddPropOpen(true);
+            }}
+            aria-label="Add Property"
+            className="relative h-10 w-10 rounded-full flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden shrink-0"
+          >
+            <LiquidGlassLayer variant="dock" className="rounded-full" />
+            <Plus className="relative z-10 w-5 h-5" />
+          </button>
+        </div>
+
+        <GlassPopover
+          open={addPropOpen}
+          onClose={() => setAddPropOpen(false)}
+          title="Add Real Estate Asset"
+          contentClassName="space-y-3 max-h-[65dvh] overflow-y-auto"
+        >
+          <form
+            onSubmit={(e) => {
+              handleAddProperty(e);
+              setAddPropOpen(false);
+            }}
+            className="space-y-2.5"
+          >
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Property name (e.g. Beach Apartment)"
+              className="w-full px-3 py-2.5 rounded-xl text-xs border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+              required
+            />
+            <input
+              type="text"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="City / Address"
+              className="w-full px-3 py-2.5 rounded-xl text-xs border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+              required
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                min="0"
+                value={currentValue}
+                onChange={(e) => setCurrentValue(e.target.value)}
+                placeholder={`Value (${curr.trim()})`}
+                className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+                required
+              />
+              <input
+                type="number"
+                min="0"
+                value={mortgageBalance}
+                onChange={(e) => setMortgageBalance(e.target.value)}
+                placeholder={`Mortgage (${curr.trim()})`}
+                className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                min="0"
+                value={monthlyRent}
+                onChange={(e) => setMonthlyRent(e.target.value)}
+                placeholder={`Rent/mo (${curr.trim()})`}
+                className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+              />
+              <input
+                type="number"
+                min="0"
+                value={monthlyExpenses}
+                onChange={(e) => setMonthlyExpenses(e.target.value)}
+                placeholder={`Expenses/mo (${curr.trim()})`}
+                className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-indigo-500 text-white text-sm font-semibold active:scale-[0.98] transition cursor-pointer"
+            >
+              Add Property
+            </button>
+          </form>
+        </GlassPopover>
+
         <form
           onSubmit={handleAddProperty}
-          className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3"
+          className="hidden md:block p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3"
         >
           <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white flex items-center space-x-2">
             <Plus className="w-4 h-4 text-indigo-500" />
             <span>Add Real Estate Asset</span>
           </h3>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <input
               type="text"
               value={name}
@@ -635,40 +788,32 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
             </button>
           </div>
 
-          {/* Mobile Card List */}
+          {/* Mobile Card List (iOS Swipe-to-Delete) */}
           <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
             {metrics.enriched.map((p) => (
-              <div key={p.id} className="p-3 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{p.name}</div>
-                  <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
-                    {p.location} &bull; {p.areaSqm} m² &bull; Eq <span className="text-indigo-500 privacy-mask">{fmt(p.equity)}</span>
+              <SwipeToDeleteRow key={p.id} onDelete={() => setProperties((prev) => prev.filter((item) => item.id !== p.id))}>
+                <div className="px-3.5 py-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[0.8125rem] font-semibold text-slate-900 dark:text-white truncate">{p.name}</div>
+                    <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                      {p.location} &bull; Eq <span className="text-indigo-500 privacy-mask">{fmt(p.equity)}</span>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <div className="text-right font-mono">
-                    <div className="text-xs font-bold text-slate-900 dark:text-white privacy-mask">{fmt(p.currentValue)}</div>
-                    <div className={`text-[10px] font-semibold privacy-mask ${p.netMonthly >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                  <div className="text-right font-mono shrink-0">
+                    <div className="text-[0.8125rem] font-bold text-slate-900 dark:text-white tabular-nums privacy-mask">{fmt(p.currentValue)}</div>
+                    <div className={`text-[0.6875rem] font-semibold tabular-nums privacy-mask ${p.netMonthly >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
                       {p.netMonthly >= 0 ? '+' : ''}{fmt(p.netMonthly)}/mo
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setProperties((prev) => prev.filter((item) => item.id !== p.id))}
-                    className="p-1.5 text-slate-400 hover:text-rose-500 transition cursor-pointer"
-                    title="Delete property"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
                 </div>
-              </div>
+              </SwipeToDeleteRow>
             ))}
           </div>
 
           <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] font-mono uppercase border-b border-slate-200 dark:border-[#1e222d]">
+                <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] font-mono uppercase border-b border-slate-200 dark:border-[#1e222d]">
                   <th className="py-2.5 px-4">Property</th>
                   <th className="py-2.5 px-4">Location</th>
                   <th className="py-2.5 px-4 text-right">Area</th>
@@ -733,19 +878,9 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
               <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
               <Tooltip
-                formatter={(val) => fmtDec(Number(val ?? 0))}
+                wrapperStyle={{ pointerEvents: 'none', zIndex: 20 }}
                 cursor={<RoundedBarCursor isDark={isDark} />}
-                contentStyle={{
-                  backgroundColor: isDark ? 'rgba(14, 18, 27, 0.75)' : 'rgba(255, 255, 255, 0.75)',
-                  backdropFilter: 'blur(12px) saturate(150%)',
-                  WebkitBackdropFilter: 'blur(12px) saturate(150%)',
-                  border: isDark ? '1px solid #242838' : '1px solid rgba(226, 232, 240, 0.7)',
-                  color: isDark ? '#f4f4f5' : '#0f172a',
-                  borderRadius: '10px',
-                  fontSize: '12px',
-                  fontFamily: 'monospace',
-                  boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
-                }}
+                content={(p: any) => <LiquidGlassChartTooltip {...p} valueFormatter={(v) => fmtDec(v)} />}
               />
               <Bar dataKey="rent" name="Gross Rent" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
               <Bar dataKey="costs" name="Mortgage + Expenses" fill="#6366f1" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
@@ -754,7 +889,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
         </AnimateInView>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {metrics.enriched.map((p) => (
           <div key={p.id} className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-2">
             <div className="flex items-center justify-between">
@@ -765,15 +900,15 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
             </div>
             <div className="grid grid-cols-3 gap-2 text-xs font-mono pt-2 border-t border-slate-100 dark:border-[#1e222d]">
               <div>
-                <div className="text-[10px] text-slate-400">Rent</div>
+                <div className="text-[0.625rem] text-slate-400">Rent</div>
                 <div className="font-bold text-emerald-600 dark:text-emerald-400 privacy-mask">{fmt(p.monthlyRent)}</div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-400">Costs</div>
+                <div className="text-[0.625rem] text-slate-400">Costs</div>
                 <div className="font-bold text-rose-500 privacy-mask">{fmt(p.monthlyMortgage + p.monthlyExpenses)}</div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-400">Annual NOI</div>
+                <div className="text-[0.625rem] text-slate-400">Annual NOI</div>
                 <div className="font-bold text-slate-900 dark:text-white privacy-mask">{fmt(p.noiAnnual)}</div>
               </div>
             </div>

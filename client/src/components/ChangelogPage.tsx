@@ -52,7 +52,7 @@ export const ChangelogPage: React.FC<ChangelogPageProps> = ({ onNavigatePage, on
       <div className="max-w-4xl mx-auto px-4 sm:px-8 py-10 sm:py-14">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
           <div>
-            <div className="text-[11px] font-mono uppercase tracking-wider text-sky-600 dark:text-sky-400">
+            <div className="text-[0.6875rem] font-mono uppercase tracking-wider text-sky-600 dark:text-sky-400">
               Release Notes
             </div>
             <h1 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -84,7 +84,7 @@ export const ChangelogPage: React.FC<ChangelogPageProps> = ({ onNavigatePage, on
                     {release.version}
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold uppercase ${
+                    className={`px-2 py-0.5 rounded-md text-[0.625rem] font-mono font-semibold uppercase ${
                       release.tag === 'Latest'
                         ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                         : 'bg-slate-100 dark:bg-[#141824] text-slate-600 dark:text-zinc-400'
@@ -93,7 +93,7 @@ export const ChangelogPage: React.FC<ChangelogPageProps> = ({ onNavigatePage, on
                     {release.tag}
                   </span>
                 </div>
-                <span className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">
+                <span className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">
                   {release.date}
                 </span>
               </div>

@@ -10,6 +10,8 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
 import { RoundedBarCursor } from './RoundedBarCursor';
 import { SegmentedControl } from './SegmentedControl';
+import { LiquidGlassLayer } from './LiquidGlass';
+import { GlassPopover } from './GlassOverlay';
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -35,6 +37,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
     return localStorage.getItem('p212_pnl_contrib_mode') === 'PERCENT' ? 'PERCENT' : 'AMOUNT';
   });
   const [pnlSettingsOpen, setPnlSettingsOpen] = useState(false);
+  const [mobileSection, setMobileSection] = useState<'SUMMARY' | 'RETURNS' | 'HOLDINGS'>('SUMMARY');
   const pnlMenuRef = useRef<HTMLDivElement>(null);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
@@ -252,49 +255,122 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
 
   return (
     <div className="space-y-4">
-      {/* Top Risk & Performance Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+      {/* Mobile-Only iOS Large Title */}
+      <div className="md:hidden px-1 pt-1">
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+          Risk &amp; Analytics
+        </h1>
+        <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+          Diversification {metrics.divScore}/100 &bull; {summary.positions.length} holdings
+        </p>
+      </div>
+
+      {/* Mobile-Only Horizontal Half-Card Peek Strip (Law of Closure) */}
+      <div className="md:hidden apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+        <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+          <div className="flex items-center justify-between text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+            <span>Diversification</span>
+            <ShieldAlert className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+          </div>
+          <div className="text-lg font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 tabular-nums">
+            {metrics.divScore}<span className="text-xs font-normal text-slate-400">/100</span>
+          </div>
+          <div className="text-[0.625rem] text-slate-400 mt-0.5 truncate">{summary.positions.length} active holdings</div>
+        </div>
+
+        <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+          <div className="flex items-center justify-between text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+            <span>Top 5 Weight</span>
+            <Layers className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+          </div>
+          <div className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
+            {summary.topHoldingsConcentration.top5.toFixed(1)}%
+          </div>
+          <div className="text-[0.625rem] text-slate-400 mt-0.5 truncate">Top 3: {summary.topHoldingsConcentration.top3.toFixed(1)}%</div>
+        </div>
+
+        <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+          <div className="flex items-center justify-between text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+            <span>Win Rate</span>
+            <Award className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+          </div>
+          <div className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+            {metrics.winRate}%
+          </div>
+          <div className="text-[0.625rem] text-slate-400 mt-0.5 truncate">{metrics.winnersCount}W / {metrics.losersCount}L</div>
+        </div>
+
+        <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+          <div className="flex items-center justify-between text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+            <span>Avg W / L</span>
+            <TrendingUp className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+          </div>
+          <div className="text-sm font-bold font-mono mt-1.5 flex items-center space-x-1 tabular-nums">
+            <span className="text-emerald-600 dark:text-emerald-400">+{metrics.avgWinnerPct}%</span>
+            <span className="text-slate-400 text-xs">/</span>
+            <span className="text-rose-500">{metrics.avgLoserPct}%</span>
+          </div>
+          <div className="text-[0.625rem] text-slate-400 mt-0.5 truncate">Total {summary.totalReturnPercent >= 0 ? '+' : ''}{summary.totalReturnPercent}%</div>
+        </div>
+      </div>
+
+      {/* Mobile-Only Apple Health Segmented Sub-View Switcher */}
+      <div className="md:hidden">
+        <SegmentedControl
+          fullWidth
+          value={mobileSection}
+          onChange={setMobileSection}
+          options={[
+            { id: 'SUMMARY', label: 'Summary' },
+            { id: 'RETURNS', label: 'Returns' },
+            { id: 'HOLDINGS', label: 'Holdings' }
+          ]}
+        />
+      </div>
+
+      {/* Desktop Top Risk & Performance Metrics (Unchanged) */}
+      <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center justify-between gap-1 text-[0.625rem] sm:text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
             <span className="truncate">Diversification Score</span>
             <ShieldAlert className="w-3.5 h-3.5 text-sky-500 shrink-0" />
           </div>
           <div className="text-base sm:text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 truncate">
             {metrics.divScore} / 100
           </div>
-          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">
+          <div className="text-[0.625rem] sm:text-[0.6875rem] text-slate-400 mt-0.5 truncate">
             {summary.positions.length} active holdings
           </div>
         </div>
 
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center justify-between gap-1 text-[0.625rem] sm:text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
             <span className="truncate">Top 5 Concentration</span>
             <Layers className="w-3.5 h-3.5 text-amber-500 shrink-0" />
           </div>
           <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 truncate">
             {summary.topHoldingsConcentration.top5.toFixed(1)}%
           </div>
-          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">
+          <div className="text-[0.625rem] sm:text-[0.6875rem] text-slate-400 mt-0.5 truncate">
             Top 3: {summary.topHoldingsConcentration.top3.toFixed(1)}% &bull; Top 10: {summary.topHoldingsConcentration.top10.toFixed(1)}%
           </div>
         </div>
 
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center justify-between gap-1 text-[0.625rem] sm:text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
             <span className="truncate">Position Win Rate</span>
             <Award className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
           </div>
           <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 truncate">
             {metrics.winRate}%
           </div>
-          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">
+          <div className="text-[0.625rem] sm:text-[0.6875rem] text-slate-400 mt-0.5 truncate">
             {metrics.winnersCount} winners / {metrics.losersCount} losers
           </div>
         </div>
 
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center justify-between gap-1 text-[0.625rem] sm:text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
             <span className="truncate">Avg Winner vs Loser</span>
             <TrendingUp className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
           </div>
@@ -303,14 +379,14 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
             <span className="text-slate-400 text-xs">/</span>
             <span className="text-rose-500">{metrics.avgLoserPct}%</span>
           </div>
-          <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 truncate">
+          <div className="text-[0.625rem] sm:text-[0.6875rem] text-slate-400 mt-0.5 truncate">
             Total Return: {summary.totalReturnPercent >= 0 ? '+' : ''}{summary.totalReturnPercent}%
           </div>
         </div>
       </div>
 
       {/* P&L Contribution Chart + Currency Exposure */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className={`${mobileSection === 'SUMMARY' ? 'grid' : 'hidden md:grid'} grid-cols-1 lg:grid-cols-3 gap-4`}>
         <div className="lg:col-span-2 p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
@@ -330,43 +406,31 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                 <Settings className="w-3.5 h-3.5" />
               </button>
 
-              {pnlSettingsOpen && (
-                <div className="absolute right-0 mt-1.5 w-48 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3 z-30 space-y-2 animate-apple-pop origin-top-right">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+              <GlassPopover
+                open={pnlSettingsOpen}
+                onClose={() => setPnlSettingsOpen(false)}
+                title="P&L Display"
+                widthClass="w-48"
+                className="p-3"
+                contentClassName="space-y-2"
+              >
+                  <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Metric Display
                   </div>
-                  <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-[#141720] p-0.5 rounded-lg">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPnlMode('AMOUNT');
-                        setPnlSettingsOpen(false);
-                      }}
-                      className={`py-1 rounded-md text-[11px] font-mono transition cursor-pointer ${
-                        pnlMode === 'AMOUNT'
-                          ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                          : 'text-slate-600 dark:text-zinc-400'
-                      }`}
-                    >
-                      Amount ({curr.trim()})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPnlMode('PERCENT');
-                        setPnlSettingsOpen(false);
-                      }}
-                      className={`py-1 rounded-md text-[11px] font-mono transition cursor-pointer ${
-                        pnlMode === 'PERCENT'
-                          ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                          : 'text-slate-600 dark:text-zinc-400'
-                      }`}
-                    >
-                      Return %
-                    </button>
-                  </div>
-                </div>
-              )}
+                  <SegmentedControl
+                    fullWidth
+                    size="xs"
+                    value={pnlMode}
+                    onChange={(m) => {
+                      setPnlMode(m);
+                      setPnlSettingsOpen(false);
+                    }}
+                    options={[
+                      { id: 'AMOUNT', label: `Amount (${curr.trim()})` },
+                      { id: 'PERCENT', label: 'Return %' }
+                    ]}
+                  />
+              </GlassPopover>
             </div>
           </div>
           <AnimateInView minHeightClass="h-48 sm:h-64" className="h-48 sm:h-64 touch-pan-y">
@@ -393,10 +457,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                     const pt = payload[0].payload;
                     const val = pnlMode === 'PERCENT' ? pt.returnPercent : pt.ppl;
                     return (
-                      <div className="p-2.5 rounded-lg border text-xs font-mono shadow-lg bg-white/95 dark:bg-[#12141a]/95 border-slate-200 dark:border-[#242838]">
-                        <div className="font-semibold text-slate-900 dark:text-white">{pt.name} ({pt.ticker})</div>
-                        <div className={`mt-0.5 font-semibold privacy-mask ${val >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                          {pt.ppl >= 0 ? '+' : ''}{fmt(pt.ppl)} ({pt.returnPercent >= 0 ? '+' : ''}{pt.returnPercent}%)
+                      <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] overflow-hidden">
+                        <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
+                        <div className="relative z-10">
+                          <div className="font-semibold text-slate-900 dark:text-white">{pt.name} ({pt.ticker})</div>
+                          <div className={`mt-0.5 font-semibold privacy-mask ${val >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                            {pt.ppl >= 0 ? '+' : ''}{fmt(pt.ppl)} ({pt.returnPercent >= 0 ? '+' : ''}{pt.returnPercent}%)
+                          </div>
                         </div>
                       </div>
                     );
@@ -423,7 +490,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
           <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
             Currency Exposure
           </h2>
-          <div className="space-y-2.5 pt-1">
+          <div className="space-y-3 pt-1">
             {metrics.currencyBreakdown.map((c) => (
               <div key={c.code} className="space-y-1">
                 <div className="flex justify-between text-xs font-mono">
@@ -443,7 +510,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
 
       {/* Monthly Returns Matrix */}
       {monthlyMatrix.length > 0 && (
-        <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+        <div className={`${mobileSection === 'RETURNS' ? 'block' : 'hidden md:block'} rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs`}>
           <div className="p-4 border-b border-slate-200 dark:border-[#1e222d] flex items-center space-x-2">
             <Calendar className="w-4 h-4 text-sky-500" />
             <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
@@ -451,9 +518,9 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
             </h2>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-center border-collapse text-[11px] font-mono">
+            <table className="w-full text-center border-collapse text-[0.6875rem] font-mono">
               <thead>
-                <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
+                <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] uppercase border-b border-slate-200 dark:border-[#1e222d]">
                   <th className="py-2.5 px-3 text-left">Year</th>
                   {MONTH_LABELS.map((m) => (
                     <th key={m} className="py-2.5 px-2">{m}</th>
@@ -499,13 +566,13 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
       )}
 
       {/* Concentration & Risk Breakdown Table */}
-      <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+      <div className={`${mobileSection === 'HOLDINGS' ? 'block' : 'hidden md:block'} rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs`}>
         <div className="p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="flex items-center space-x-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-900 dark:text-white">
               Holdings Concentration &amp; Return
             </h2>
-            <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+            <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
               {tableHoldings.length}
             </span>
           </div>
@@ -541,27 +608,27 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
               <div
                 key={p.ticker}
                 onClick={() => onSelectStock(p.ticker)}
-                className="p-3 flex items-center justify-between gap-2.5 active:bg-slate-50 dark:active:bg-[#141720] cursor-pointer transition"
+                className="p-3 flex items-center justify-between gap-3 active:bg-slate-50 dark:active:bg-[#141720] cursor-pointer transition"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <HoldingLogo ticker={p.ticker} name={p.name} logoUrl={p.logoUrl} />
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{p.name}</div>
-                    <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate">
+                    <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 truncate">
                       {p.ticker} &bull; {p.sector || 'Other'} &bull; <span className="text-sky-600 dark:text-sky-400 font-semibold">{p.weight}%</span>
                     </div>
                   </div>
                 </div>
                 <div className="text-right font-mono shrink-0">
                   <div className="text-xs font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(p.value)}</div>
-                  <div className={`text-[10px] font-semibold privacy-mask ${p.ppl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                  <div className={`text-[0.625rem] font-semibold privacy-mask ${p.ppl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
                     {p.ppl >= 0 ? '+' : ''}{fmt(p.ppl)} ({p.returnPercent >= 0 ? '+' : ''}{p.returnPercent}%)
                   </div>
                 </div>
               </div>
             ))
           ) : (
-            <div className="py-8 px-4 text-center space-y-2.5">
+            <div className="py-8 px-4 text-center space-y-3">
               <div className="text-xs text-slate-400">No matching holdings found.</div>
               {(search || pnlFilter !== 'ALL') && (
                 <button
@@ -570,7 +637,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                     setSearch('');
                     setPnlFilter('ALL');
                   }}
-                  className="px-3 py-1 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-[#1a1e28] text-sky-600 dark:text-sky-400 hover:bg-slate-200 dark:hover:bg-[#242838] transition cursor-pointer"
+                  className="px-3 py-1 rounded-lg text-[0.6875rem] font-medium bg-slate-100 dark:bg-[#1a1e28] text-sky-600 dark:text-sky-400 hover:bg-slate-200 dark:hover:bg-[#242838] transition cursor-pointer"
                 >
                   Reset Filters
                 </button>
@@ -582,7 +649,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
         <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
-              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
+              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] uppercase border-b border-slate-200 dark:border-[#1e222d]">
                 <th onClick={() => handleSort('name')} className="py-2.5 px-4 cursor-pointer hover:text-slate-900 dark:hover:text-white">
                   <div className="flex items-center space-x-1">
                     <span>Asset</span>
@@ -628,7 +695,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                         <HoldingLogo ticker={p.ticker} name={p.name} logoUrl={p.logoUrl} />
                         <div>
                           <div className="font-semibold text-slate-900 dark:text-white">{p.name}</div>
-                          <div className="text-[10px] text-slate-400">{p.ticker}</div>
+                          <div className="text-[0.625rem] text-slate-400">{p.ticker}</div>
                         </div>
                       </div>
                     </td>
@@ -643,7 +710,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
               ) : (
                 <tr>
                   <td colSpan={5} className="py-8 text-center">
-                    <div className="space-y-2.5">
+                    <div className="space-y-3">
                       <div className="text-xs font-sans text-slate-400">No matching holdings found.</div>
                       {(search || pnlFilter !== 'ALL') && (
                         <button
@@ -652,7 +719,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                             setSearch('');
                             setPnlFilter('ALL');
                           }}
-                          className="px-3 py-1 rounded-lg text-[11px] font-sans font-medium bg-slate-100 dark:bg-[#1a1e28] text-sky-600 dark:text-sky-400 hover:bg-slate-200 dark:hover:bg-[#242838] transition cursor-pointer"
+                          className="px-3 py-1 rounded-lg text-[0.6875rem] font-sans font-medium bg-slate-100 dark:bg-[#1a1e28] text-sky-600 dark:text-sky-400 hover:bg-slate-200 dark:hover:bg-[#242838] transition cursor-pointer"
                         >
                           Reset Filters
                         </button>
@@ -686,14 +753,14 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                 Daily Portfolio Snapshots ({snapshots.length})
               </h3>
             </div>
-            <span className="text-[10px] text-slate-500 dark:text-zinc-400">
+            <span className="text-[0.625rem] text-slate-500 dark:text-zinc-400">
               Persisted daily in SQLite
             </span>
           </div>
           <div className="overflow-x-auto max-h-72 overflow-y-auto">
             <table className="w-full text-left border-collapse text-xs font-mono">
               <thead>
-                <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
+                <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] uppercase border-b border-slate-200 dark:border-[#1e222d]">
                   <th className="py-2.5 px-4">Date</th>
                   <th className="py-2.5 px-4 text-right">Total Value</th>
                   <th className="py-2.5 px-4 text-right">Day Change</th>

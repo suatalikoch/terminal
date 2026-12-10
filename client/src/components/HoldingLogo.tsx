@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useConsent } from '../context/ConsentContext';
 
 interface HoldingLogoProps {
   ticker: string;
@@ -7,6 +8,7 @@ interface HoldingLogoProps {
 }
 
 export const HoldingLogo: React.FC<HoldingLogoProps> = ({ ticker, logoUrl, name }) => {
+  const { consent } = useConsent();
   const cleanFull = ticker
     .replace(/_US_EQ$/i, '')
     .replace(/_EU_EQ$/i, '')
@@ -15,10 +17,13 @@ export const HoldingLogo: React.FC<HoldingLogoProps> = ({ ticker, logoUrl, name 
     .toUpperCase();
   const cleanSymbol = cleanFull === 'FB' ? 'META' : cleanFull;
 
-  const candidates = [
-    logoUrl,
-    `https://financialmodelingprep.com/image-stock/${encodeURIComponent(cleanSymbol)}.png`
-  ].filter((u): u is string => Boolean(u));
+  // Respect GDPR third-party embed consent: only request external stock logos after opt-in
+  const candidates = consent.thirdPartyEmbeds
+    ? [
+        logoUrl,
+        `https://financialmodelingprep.com/image-stock/${encodeURIComponent(cleanSymbol)}.png`
+      ].filter((u): u is string => Boolean(u))
+    : [];
 
   const [srcIdx, setSrcIdx] = useState(0);
 
@@ -30,7 +35,7 @@ export const HoldingLogo: React.FC<HoldingLogoProps> = ({ ticker, logoUrl, name 
 
   if (!currentSrc) {
     return (
-      <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] flex items-center justify-center text-[10px] font-mono font-bold text-sky-600 dark:text-sky-400 shrink-0">
+      <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] flex items-center justify-center text-[0.625rem] font-mono font-bold text-sky-600 dark:text-sky-400 shrink-0">
         {cleanSymbol.slice(0, 4)}
       </div>
     );

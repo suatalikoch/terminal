@@ -13,7 +13,6 @@ import {
   LogOut,
   Folder,
   FolderOpen,
-  ChevronDown,
   ChevronRight,
   GripVertical,
   RotateCcw,
@@ -39,6 +38,7 @@ import {
   ChevronsUpDown,
   Check,
   Menu,
+  Search,
   X
 } from 'lucide-react';
 import { PortfolioSummary } from '../types';
@@ -49,6 +49,8 @@ import {
   loadRealEstateSummaryStats
 } from '../utils/workspaceStats';
 import { hapticSelection, hapticTap, hapticImpact } from '../utils/haptics';
+import { LiquidGlassLayer } from './LiquidGlass';
+import { ExpandingSection } from './AppleMotion';
 
 export type TerminalWorkspace = 'investing' | 'finances' | 'crypto' | 'realestate';
 
@@ -87,8 +89,8 @@ export interface UserProfile {
 }
 
 const DEFAULT_PROFILE: UserProfile = {
-  name: 'Suat Alikoch',
-  email: 'suat.alikoch@gmail.com',
+  name: 'Portfolio Owner',
+  email: 'local@workspace',
   avatarUrl: ''
 };
 
@@ -137,33 +139,29 @@ const REAL_ESTATE_GROUPS: SidebarFolderGroup[] = [
   { id: 're-grp-main', name: 'Real Estate & Map', open: true, items: ['re_overview', 're_properties', 're_cashflow'] }
 ];
 
-const MOBILE_WORKSPACE_TABS: Record<
+export const MOBILE_WORKSPACE_TABS: Record<
   TerminalWorkspace,
   Array<{ id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }>
 > = {
   investing: [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'analytics', label: 'Risk', icon: BarChart3 },
-    { id: 'pies', label: 'Pies', icon: PieChart },
-    { id: 'macro', label: 'Macro', icon: Landmark }
+    { id: 'pies', label: 'Pies', icon: PieChart }
   ],
   finances: [
     { id: 'fin_overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'fin_transactions', label: 'Ledger', icon: Receipt },
-    { id: 'fin_household', label: 'Bills', icon: Home },
-    { id: 'fin_debt', label: 'Debt', icon: CreditCard }
+    { id: 'fin_household', label: 'Bills', icon: Home }
   ],
   crypto: [
     { id: 'crypto_overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'crypto_holdings', label: 'Holdings', icon: Coins },
-    { id: 'crypto_staking', label: 'Staking', icon: Activity },
-    { id: 'settings', label: 'Settings', icon: Settings }
+    { id: 'crypto_staking', label: 'Staking', icon: Activity }
   ],
   realestate: [
     { id: 're_overview', label: 'Map', icon: MapPin },
     { id: 're_properties', label: 'Assets', icon: Building2 },
-    { id: 're_cashflow', label: 'Cashflow', icon: TrendingUp },
-    { id: 'settings', label: 'Settings', icon: Settings }
+    { id: 're_cashflow', label: 'Cashflow', icon: TrendingUp }
   ]
 };
 
@@ -174,8 +172,11 @@ interface MobileBottomNavProps {
   onSelectTab: (tab: NavTab) => void;
   drawerOpen: boolean;
   onSetDrawerOpen: (open: boolean) => void;
+  onOpenSearch: () => void;
   onExit: () => void;
   onGoHome?: () => void;
+  swipeProgress?: number;
+  onPopToRoot?: () => void;
 }
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
@@ -185,16 +186,20 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   onSelectTab,
   drawerOpen,
   onSetDrawerOpen,
+  onOpenSearch,
   onExit,
-  onGoHome
+  onGoHome,
+  swipeProgress = 0,
+  onPopToRoot
 }) => {
   const primaryTabs = MOBILE_WORKSPACE_TABS[workspace];
+  const moreSlotIdx = primaryTabs.length; // 3 (4th slot inside the 4-tab pill)
   const navRef = useRef<HTMLElement | null>(null);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [pillRect, setPillRect] = useState<{ left: number; width: number } | null>(null);
   const [dragState, setDragState] = useState<{ leftPx: number; pillWidth: number; hoverIdx: number } | null>(null);
   const [tapAnimating, setTapAnimating] = useState(false);
-  const prevSlotIdxRef = useRef<number>(drawerOpen ? 4 : primaryTabs.findIndex((t) => t.id === activeTab));
+  const prevSlotIdxRef = useRef<number>(drawerOpen ? moreSlotIdx : primaryTabs.findIndex((t) => t.id === activeTab));
   const tapTimerRef = useRef<number | null>(null);
   const dragMetaRef = useRef<{
     startX: number;
@@ -206,15 +211,6 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   } | null>(null);
   const suppressClickRef = useRef(false);
 
-  const activePillBg =
-    workspace === 'finances'
-      ? 'bg-emerald-500/12 dark:bg-emerald-400/15'
-      : workspace === 'crypto'
-        ? 'bg-amber-500/12 dark:bg-amber-400/15'
-        : workspace === 'realestate'
-          ? 'bg-indigo-500/12 dark:bg-indigo-400/15'
-          : 'bg-sky-500/12 dark:bg-sky-400/15';
-
   const activeTextCls =
     workspace === 'finances'
       ? 'text-emerald-600 dark:text-emerald-400'
@@ -224,7 +220,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           ? 'text-indigo-600 dark:text-indigo-400'
           : 'text-sky-600 dark:text-sky-400';
 
-  const activeSlotIdx = drawerOpen ? 4 : primaryTabs.findIndex((t) => t.id === activeTab);
+  const activeSlotIdx = drawerOpen ? moreSlotIdx : primaryTabs.findIndex((t) => t.id === activeTab);
   const highlightedIdx = dragState ? dragState.hoverIdx : activeSlotIdx;
 
   useEffect(() => {
@@ -262,8 +258,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   }, [activeSlotIdx]);
 
   const computeDragPos = (clientX: number, rectLeft: number, rectWidth: number) => {
-    const slotCount = 5;
-    const pillWidth = buttonRefs.current[0]?.offsetWidth || Math.max(44, (rectWidth - 20) / slotCount);
+    const slotCount = primaryTabs.length + 1; // 4 slots inside pill
+    const pillWidth = buttonRefs.current[0]?.offsetWidth || Math.max(44, (rectWidth - 16) / slotCount);
     const relX = Math.min(rectWidth - 6, Math.max(6, clientX - rectLeft));
     const hoverIdx = Math.min(slotCount - 1, Math.max(0, Math.floor((relX / rectWidth) * slotCount)));
     const leftPx = Math.min(rectWidth - pillWidth - 6, Math.max(6, relX - pillWidth / 2));
@@ -335,7 +331,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
     if (commit && meta?.moved) {
       const targetIdx = currentDrag ? currentDrag.hoverIdx : meta.lastIdx;
-      if (targetIdx === 4) {
+      if (targetIdx === moreSlotIdx) {
         hapticTap();
         onSetDrawerOpen(!drawerOpen);
       } else if (primaryTabs[targetIdx]) {
@@ -357,53 +353,46 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     }
   };
 
-  const allWorkspaceTabs: NavTab[] =
+  const workspaceGroups: SidebarFolderGroup[] =
     workspace === 'finances'
-      ? FINANCE_GROUPS.flatMap((g) => g.items)
+      ? FINANCE_GROUPS
       : workspace === 'crypto'
-        ? CRYPTO_GROUPS.flatMap((g) => g.items)
+        ? CRYPTO_GROUPS
         : workspace === 'realestate'
-          ? REAL_ESTATE_GROUPS.flatMap((g) => g.items)
-          : DEFAULT_GROUPS.flatMap((g) => g.items);
+          ? REAL_ESTATE_GROUPS
+          : DEFAULT_GROUPS;
+
+  const groupAccentBg = (groupId: string) => {
+    if (groupId.includes('fin')) return 'bg-emerald-500';
+    if (groupId.includes('cry')) return 'bg-amber-500';
+    if (groupId.includes('re-')) return 'bg-indigo-500';
+    if (groupId.includes('activity')) return 'bg-emerald-500';
+    if (groupId.includes('intel')) return 'bg-amber-500';
+    if (groupId.includes('tools')) return 'bg-indigo-500';
+    return 'bg-sky-500';
+  };
 
   return (
     <>
-      {/* Pure-SVG Optical Refraction Filter (no feImage/feBlend so Chromium GPU backdrop-filter applies it cleanly) */}
-      <svg aria-hidden="true" className="fixed w-0 h-0 pointer-events-none overflow-hidden">
-        <defs>
-          <filter id="liquid-glass-refract" x="-15%" y="-15%" width="130%" height="130%">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.012 0.028"
-              numOctaves="1"
-              seed="7"
-              result="wave"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="wave"
-              scale="24"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-        </defs>
-      </svg>
-      {/* Full-Page Mobile Workspaces & All Tabs View */}
+      {/* Full-Page Mobile iOS Inset-Grouped More Drawer */}
       {drawerOpen && (
-        <div className="md:hidden fixed inset-x-0 top-14 ios-sticky-subbar bottom-0 z-30 overflow-y-auto bg-[#f8fafc]/80 dark:bg-[#08090c]/78 backdrop-blur-xl backdrop-saturate-150 p-3 pb-[calc(6rem+env(safe-area-inset-bottom))] space-y-4 animate-sheet-up">
-          <div className="p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-3">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+        <div className="md:hidden fixed inset-0 z-30 overflow-y-auto bg-[#f2f2f7] dark:bg-[#08090c] px-4 pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] space-y-5 animate-sheet-up">
+          {/* iOS Large Title */}
+          <h2 className="text-[1.75rem] font-bold tracking-tight text-slate-900 dark:text-white px-0.5 leading-none">
+            More
+          </h2>
+
+          {/* Horizontal Workspace Switcher (Half-Card Peek) */}
+          <div className="space-y-1.5">
+            <div className="px-2 text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
               Workspaces
             </div>
-
-            {/* 4 Workspace Switcher Cards */}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-nowrap overflow-x-auto no-scrollbar apple-scroll-peek gap-2.5 -mx-4 px-4 pr-10 snap-x">
               {([
-                { id: 'investing', label: 'Investing', sub: 'Stocks & ETFs', icon: Activity, activeCls: 'bg-sky-50 border-sky-300 text-sky-700 dark:bg-[#161c2c] dark:border-sky-700/60 dark:text-sky-400', badgeCls: 'bg-sky-500' },
-                { id: 'finances', label: 'Finances', sub: 'Household & Debt', icon: Wallet, activeCls: 'bg-emerald-50 border-emerald-300 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-700/60 dark:text-emerald-400', badgeCls: 'bg-emerald-500' },
-                { id: 'crypto', label: 'Crypto', sub: 'Coins & Staking', icon: Coins, activeCls: 'bg-amber-50 border-amber-300 text-amber-700 dark:bg-amber-950/50 dark:border-amber-700/60 dark:text-amber-400', badgeCls: 'bg-amber-500' },
-                { id: 'realestate', label: 'Real Estate', sub: 'Map & Equity', icon: Building2, activeCls: 'bg-indigo-50 border-indigo-300 text-indigo-700 dark:bg-indigo-950/50 dark:border-indigo-700/60 dark:text-indigo-400', badgeCls: 'bg-indigo-500' }
+                { id: 'investing', label: 'Investing', sub: 'Stocks & ETFs', icon: Activity, activeRing: 'ring-2 ring-sky-500', badgeCls: 'bg-sky-500' },
+                { id: 'finances', label: 'Finances', sub: 'Household & Debt', icon: Wallet, activeRing: 'ring-2 ring-emerald-500', badgeCls: 'bg-emerald-500' },
+                { id: 'crypto', label: 'Crypto', sub: 'Coins & Staking', icon: Coins, activeRing: 'ring-2 ring-amber-500', badgeCls: 'bg-amber-500' },
+                { id: 'realestate', label: 'Real Estate', sub: 'Map & Equity', icon: Building2, activeRing: 'ring-2 ring-indigo-500', badgeCls: 'bg-indigo-500' }
               ] as const).map((ws) => {
                 const Icon = ws.icon;
                 const isCur = workspace === ws.id;
@@ -416,18 +405,16 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                       onSwitchWorkspace(ws.id);
                       onSetDrawerOpen(false);
                     }}
-                    className={`flex items-center space-x-2.5 p-2.5 rounded-xl border text-left transition active:scale-[0.97] active:opacity-80 cursor-pointer ${
-                      isCur
-                        ? ws.activeCls
-                        : 'bg-slate-50 dark:bg-[#141720] border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200'
+                    className={`w-[44vw] min-w-[152px] shrink-0 snap-start flex items-center gap-2.5 p-3 rounded-2xl bg-white dark:bg-[#12141a] border border-slate-200/80 dark:border-white/[0.08] text-left cursor-pointer ${
+                      isCur ? ws.activeRing : ''
                     }`}
                   >
-                    <div className={`w-7 h-7 rounded-lg ${ws.badgeCls} text-white flex items-center justify-center shrink-0`}>
-                      <Icon className="w-3.5 h-3.5" />
+                    <div className={`w-8 h-8 rounded-xl ${ws.badgeCls} text-white flex items-center justify-center shrink-0`}>
+                      <Icon className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate">{ws.label}</div>
-                      <div className="text-[10px] opacity-70 truncate">{ws.sub}</div>
+                      <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{ws.label}</div>
+                      <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400 truncate">{ws.sub}</div>
                     </div>
                   </button>
                 );
@@ -435,43 +422,57 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             </div>
           </div>
 
-          {/* All Tabs in Current Workspace */}
-          <div className="p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-2.5">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-              All {workspace === 'realestate' ? 'Real Estate' : workspace} Tabs
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {allWorkspaceTabs.map((tabId) => {
-                const meta = TAB_META[tabId as Exclude<NavTab, 'settings'>];
-                if (!meta) return null;
-                const Icon = meta.icon;
-                const active = activeTab === tabId;
-                return (
-                  <button
-                    key={tabId}
-                    type="button"
-                    onClick={() => {
-                      hapticSelection();
-                      onSelectTab(tabId);
-                      onSetDrawerOpen(false);
-                    }}
-                    className={`flex items-center space-x-2 px-3 py-2.5 rounded-xl text-xs font-medium border transition active:scale-[0.97] active:opacity-80 cursor-pointer ${
-                      active
-                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-[#202738] dark:text-white dark:border-[#2c3650]'
-                        : 'bg-slate-50 dark:bg-[#141720] border-slate-200/80 dark:border-[#1e222d] text-slate-700 dark:text-zinc-300'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{meta.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          {/* iOS Inset-Grouped Sections for Current Workspace */}
+          {workspaceGroups.map((group) => {
+            const iconBg = groupAccentBg(group.id);
+            return (
+              <div key={group.id} className="space-y-1.5">
+                <div className="px-2 text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  {group.name}
+                </div>
+                <div className="rounded-2xl bg-white dark:bg-[#12141a] border border-slate-200/80 dark:border-white/[0.08] overflow-hidden divide-y divide-slate-100 dark:divide-white/[0.06]">
+                  {group.items.map((tabId) => {
+                    const meta = TAB_META[tabId as Exclude<NavTab, 'settings'>];
+                    if (!meta) return null;
+                    const Icon = meta.icon;
+                    const active = activeTab === tabId;
+                    return (
+                      <button
+                        key={tabId}
+                        type="button"
+                        onClick={() => {
+                          hapticSelection();
+                          onSelectTab(tabId);
+                          onSetDrawerOpen(false);
+                        }}
+                        className="w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left active:bg-slate-100 dark:active:bg-white/[0.06] cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`w-7 h-7 rounded-lg ${iconBg} text-white flex items-center justify-center shrink-0`}>
+                            <Icon className="w-3.5 h-3.5" />
+                          </span>
+                          <span className={`text-sm truncate ${active ? 'font-semibold text-sky-600 dark:text-sky-400' : 'font-medium text-slate-900 dark:text-white'}`}>
+                            {meta.label}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {active && <Check className="w-4 h-4 text-sky-500" />}
+                          <ChevronRight className="w-4 h-4 text-slate-300 dark:text-zinc-600" />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
 
-          {/* Quick Actions */}
-          <div className="p-3.5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-            <div className="grid grid-cols-3 gap-2">
+          {/* iOS Inset-Grouped Preferences & Account */}
+          <div className="space-y-1.5">
+            <div className="px-2 text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+              System
+            </div>
+            <div className="rounded-2xl bg-white dark:bg-[#12141a] border border-slate-200/80 dark:border-white/[0.08] overflow-hidden divide-y divide-slate-100 dark:divide-white/[0.06]">
               <button
                 type="button"
                 onClick={() => {
@@ -479,10 +480,15 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                   onSelectTab('settings');
                   onSetDrawerOpen(false);
                 }}
-                className="py-2.5 rounded-xl bg-slate-100 dark:bg-[#141824] text-xs font-medium text-slate-700 dark:text-zinc-200 flex items-center justify-center space-x-1.5 active:scale-95 transition cursor-pointer"
+                className="w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left active:bg-slate-100 dark:active:bg-white/[0.06] cursor-pointer"
               >
-                <Settings className="w-3.5 h-3.5" />
-                <span>Settings</span>
+                <div className="flex items-center gap-3">
+                  <span className="w-7 h-7 rounded-lg bg-slate-500 text-white flex items-center justify-center shrink-0">
+                    <Settings className="w-3.5 h-3.5" />
+                  </span>
+                  <span className="text-sm font-medium text-slate-900 dark:text-white">Terminal Settings</span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-300 dark:text-zinc-600" />
               </button>
               {onGoHome && (
                 <button
@@ -492,10 +498,15 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                     onSetDrawerOpen(false);
                     onGoHome();
                   }}
-                  className="py-2.5 rounded-xl bg-slate-100 dark:bg-[#141824] text-xs font-medium text-slate-700 dark:text-zinc-200 flex items-center justify-center space-x-1.5 active:scale-95 transition cursor-pointer"
+                  className="w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left active:bg-slate-100 dark:active:bg-white/[0.06] cursor-pointer"
                 >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Home</span>
+                  <div className="flex items-center gap-3">
+                    <span className="w-7 h-7 rounded-lg bg-sky-500 text-white flex items-center justify-center shrink-0">
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </span>
+                    <span className="text-sm font-medium text-slate-900 dark:text-white">Back to Website</span>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-300 dark:text-zinc-600" />
                 </button>
               )}
               <button
@@ -505,125 +516,166 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                   onSetDrawerOpen(false);
                   onExit();
                 }}
-                className="py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center justify-center space-x-1.5 active:scale-95 transition cursor-pointer"
+                className="w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left active:bg-rose-50 dark:active:bg-rose-950/30 cursor-pointer"
               >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Lock</span>
+                <div className="flex items-center gap-3">
+                  <span className="w-7 h-7 rounded-lg bg-rose-500 text-white flex items-center justify-center shrink-0">
+                    <LogOut className="w-3.5 h-3.5" />
+                  </span>
+                  <span className="text-sm font-medium text-rose-600 dark:text-rose-400">Lock Session</span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-rose-300 dark:text-rose-800" />
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* iPhone-style Floating Glass Pill Bottom Navigation */}
-      <nav
-        ref={navRef}
-        onContextMenu={(e) => e.preventDefault()}
-        onPointerDown={handleNavPointerDown}
-        onPointerMove={handleNavPointerMove}
-        onPointerUp={() => finishDrag(true)}
-        onPointerCancel={() => finishDrag(false)}
-        className="md:hidden fixed bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-14px))] left-3 right-3 max-w-[calc(100vw-24px)] sm:max-w-md mx-auto z-50 rounded-full bg-white/38 dark:bg-[#0e121b]/42 backdrop-blur-[6px] backdrop-saturate-150 border border-slate-200/70 dark:border-white/15 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] px-1.5 py-1.5 flex items-center justify-around gap-0.5 overflow-visible touch-none select-none"
-      >
-        {/* Sliding Liquid-Glass Lens Indicator (100% GPU translate3d + scale) */}
-        {(dragState || (activeSlotIdx >= 0 && pillRect)) && (
-          <div
-            aria-hidden="true"
-            style={{
-              left: 0,
-              width: `${dragState ? dragState.pillWidth : pillRect!.width}px`,
-              ...(dragState
-                ? {
-                    transform: `translate3d(${dragState.leftPx}px, 0, 0) scale(1.36, 1.62)`,
-                    transition: 'none'
-                  }
-                : {
-                    transform: `translate3d(${pillRect!.left}px, 0, 0) scale(${tapAnimating ? '1.32, 1.56' : '1, 1'})`,
-                    transition: 'transform 340ms cubic-bezier(0.32, 0.72, 0, 1)'
-                  }),
-              backdropFilter:
-                typeof CSS !== 'undefined' && CSS.supports('backdrop-filter', 'url(#liquid-glass-refract)')
-                  ? 'url(#liquid-glass-refract) blur(2px) saturate(1.9) contrast(1.06) brightness(1.07)'
-                  : 'blur(8px) saturate(1.9) contrast(1.06) brightness(1.07)',
-              WebkitBackdropFilter: 'blur(8px) saturate(1.9) contrast(1.06) brightness(1.07)'
-            }}
-            className={`pointer-events-none absolute top-1.5 bottom-1.5 rounded-full z-0 overflow-hidden will-change-transform shadow-[0_10px_28px_-6px_rgba(0,0,0,0.42),inset_0_1.5px_2px_rgba(255,255,255,0.85),inset_0_-2px_5px_rgba(0,0,0,0.16)] ${activePillBg}`}
-          >
-            {/* Fresnel rainbow dispersion rim (subtle prismatic catchlight on curved edges) */}
-            <div
-              className="absolute inset-0 rounded-full opacity-70 dark:opacity-55"
-              style={{
-                padding: '1px',
-                background:
-                  'conic-gradient(from 210deg at 50% 50%, rgba(255,255,255,0.92) 0deg, rgba(125,211,252,0.65) 45deg, rgba(196,181,253,0.5) 95deg, rgba(255,255,255,0.12) 165deg, rgba(251,191,36,0.4) 225deg, rgba(110,231,183,0.5) 285deg, rgba(255,255,255,0.92) 360deg)',
-                WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-                WebkitMaskComposite: 'xor',
-                maskComposite: 'exclude'
-              }}
-            />
-            {/* Curved lens top specular arc */}
-            <div
-              className="absolute inset-0 rounded-full"
-              style={{
-                background:
-                  'radial-gradient(120% 55% at 50% 0%, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.12) 45%, transparent 70%)'
-              }}
-            />
-          </div>
-        )}
+      {/* iOS 26 Liquid Glass 4-Tab Pill + Detached Circular Search Button */}
+      <div className="md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 right-3 sm:max-w-md mx-auto z-50 flex items-center gap-2.5">
+        <nav
+          ref={navRef}
+          onContextMenu={(e) => e.preventDefault()}
+          onPointerDown={handleNavPointerDown}
+          onPointerMove={handleNavPointerMove}
+          onPointerUp={() => finishDrag(true)}
+          onPointerCancel={() => finishDrag(false)}
+          className="relative flex-1 min-w-0 rounded-full bg-transparent shadow-[0_14px_36px_-8px_rgba(0,0,0,0.34)] px-1.5 py-1.5 flex items-center justify-around gap-0.5 overflow-visible touch-none select-none"
+        >
+          <LiquidGlassLayer
+            variant="dock"
+            workspace={workspace}
+            energy={dragState ? 0.55 : 0}
+            className="rounded-full"
+          />
+          {/* Sliding Liquid-Glass Optical Lens Indicator */}
+          {(dragState || (activeSlotIdx >= 0 && pillRect)) && (() => {
+            const isScreenSwiping = !dragState && Math.abs(swipeProgress) > 0.01 && pillRect !== null;
+            const navW = navRef.current?.offsetWidth ?? 0;
+            const swipedLeft = isScreenSwiping
+              ? Math.max(
+                  6,
+                  Math.min(
+                    Math.max(6, navW - pillRect!.width - 6),
+                    pillRect!.left + swipeProgress * pillRect!.width
+                  )
+                )
+              : pillRect?.left ?? 0;
+            const swipeScaleX = isScreenSwiping ? 1 + Math.min(0.16, Math.abs(swipeProgress) * 0.16) : tapAnimating ? 1.22 : 1;
+            const swipeScaleY = isScreenSwiping ? 1 + Math.min(0.24, Math.abs(swipeProgress) * 0.24) : tapAnimating ? 1.42 : 1;
+            const lensEnergy = dragState ? 1 : isScreenSwiping ? Math.min(0.85, Math.abs(swipeProgress)) : tapAnimating ? 0.75 : 0;
 
-        {primaryTabs.map(({ id, label, icon: Icon }, idx) => {
-          const active = activeTab === id;
-          const highlighted = highlightedIdx === idx;
-          return (
-            <button
-              key={id}
-              ref={(el) => {
-                buttonRefs.current[idx] = el;
-              }}
-              onClick={() => {
-                if (suppressClickRef.current) return;
-                if (active) {
-                  hapticTap();
-                  onSetDrawerOpen(false);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                } else {
-                  hapticSelection();
-                  onSetDrawerOpen(false);
-                  onSelectTab(id);
-                }
-              }}
-              className={`relative z-10 flex flex-col items-center justify-center py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-200 active:scale-95 select-none cursor-pointer ${
-                highlighted
-                  ? `${activeTextCls} scale-[1.03]`
-                  : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span className={`text-[10px] mt-0.5 leading-none truncate max-w-full ${highlighted ? 'font-semibold' : 'font-medium'}`}>{label}</span>
-            </button>
-          );
-        })}
+            return (
+              <div
+                aria-hidden="true"
+                style={{
+                  left: 0,
+                  width: `${dragState ? dragState.pillWidth : pillRect!.width}px`,
+                  ...(dragState
+                    ? {
+                        transform: `translate3d(${dragState.leftPx}px, 0, 0) scale(1.26, 1.48)`,
+                        transition: 'none'
+                      }
+                    : isScreenSwiping
+                      ? {
+                          transform: `translate3d(${swipedLeft}px, 0, 0) scale(${swipeScaleX}, ${swipeScaleY})`,
+                          transition: 'none'
+                        }
+                      : {
+                          transform: `translate3d(${pillRect!.left}px, 0, 0) scale(${swipeScaleX}, ${swipeScaleY})`,
+                          transition: 'transform 340ms cubic-bezier(0.32, 0.72, 0, 1)'
+                        })
+                }}
+                className="pointer-events-none absolute top-1.5 bottom-1.5 rounded-full z-[1] overflow-hidden will-change-transform shadow-[0_8px_24px_-6px_rgba(0,0,0,0.38)]"
+              >
+                <LiquidGlassLayer
+                  variant="lens"
+                  workspace={workspace}
+                  energy={lensEnergy}
+                  className="rounded-full"
+                />
+              </div>
+            );
+          })()}
+
+          {primaryTabs.map(({ id, label, icon: Icon }, idx) => {
+            const active = activeTab === id;
+            const highlighted = highlightedIdx === idx;
+            return (
+              <button
+                key={id}
+                ref={(el) => {
+                  buttonRefs.current[idx] = el;
+                }}
+                onClick={() => {
+                  if (suppressClickRef.current) return;
+                  if (active) {
+                    hapticTap();
+                    onSetDrawerOpen(false);
+                    if (onPopToRoot) {
+                      onPopToRoot();
+                    }
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  } else {
+                    hapticSelection();
+                    onSetDrawerOpen(false);
+                    onSelectTab(id);
+                  }
+                }}
+                className={`relative z-10 flex flex-col items-center justify-center py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-200 active:scale-95 select-none cursor-pointer ${
+                  highlighted
+                    ? `${activeTextCls} scale-[1.03]`
+                    : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className={`text-[0.625rem] mt-0.5 leading-none truncate max-w-full ${highlighted ? 'font-semibold' : 'font-medium'}`}>{label}</span>
+              </button>
+            );
+          })}
+
+          {/* 4th Tab: More (replaces Macro; opens Workspaces & All Tabs drawer) */}
+          <button
+            type="button"
+            ref={(el) => {
+              buttonRefs.current[moreSlotIdx] = el;
+            }}
+            onClick={() => {
+              if (suppressClickRef.current) return;
+              hapticTap();
+              onSetDrawerOpen(!drawerOpen);
+            }}
+            className={`relative z-10 flex flex-col items-center justify-center py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-200 active:scale-95 select-none cursor-pointer ${
+              highlightedIdx === moreSlotIdx
+                ? `${activeTextCls} scale-[1.03]`
+                : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
+            }`}
+          >
+            <Menu className="w-4 h-4 shrink-0" />
+            <span className={`text-[0.625rem] mt-0.5 leading-none truncate max-w-full ${highlightedIdx === moreSlotIdx ? 'font-semibold' : 'font-medium'}`}>More</span>
+          </button>
+        </nav>
+
+        {/* Detached 5th Circular Liquid Glass Search Button (Ticker & Command Search) */}
         <button
           type="button"
-          ref={(el) => {
-            buttonRefs.current[4] = el;
-          }}
           onClick={() => {
-            if (suppressClickRef.current) return;
             hapticTap();
-            onSetDrawerOpen(!drawerOpen);
+            onSetDrawerOpen(false);
+            onOpenSearch();
           }}
-          className={`relative z-10 flex flex-col items-center justify-center py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-200 active:scale-95 select-none cursor-pointer ${
-            highlightedIdx === 4
-              ? `${activeTextCls} scale-[1.03]`
-              : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
-          }`}
+          aria-label="Search tickers and views"
+          title="Search tickers"
+          className="relative h-[52px] w-[52px] shrink-0 rounded-full bg-transparent shadow-[0_14px_36px_-8px_rgba(0,0,0,0.34)] flex items-center justify-center text-slate-800 dark:text-white overflow-hidden select-none cursor-pointer"
         >
-          <Menu className="w-4 h-4 shrink-0" />
-          <span className={`text-[10px] mt-0.5 leading-none truncate max-w-full ${highlightedIdx === 4 ? 'font-semibold' : 'font-medium'}`}>More</span>
+          <LiquidGlassLayer
+            variant="dock"
+            workspace={workspace}
+            className="rounded-full"
+          />
+          <Search className="relative z-10 w-5 h-5" />
         </button>
-      </nav>
+      </div>
     </>
   );
 };
@@ -968,7 +1020,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           { id: 'lock', label: 'Lock Session', icon: <LogOut className="w-3.5 h-3.5" />, danger: true, onClick: onExit }
         ])
       }
-      className={`relative sticky top-0 h-screen shrink-0 hidden md:flex flex-col border-r border-slate-200 dark:border-[#1e222d] bg-white dark:bg-[#0b0c10] ${isResizing ? '' : 'transition-[width] duration-200'
+      className={`relative sticky top-0 h-dvh shrink-0 hidden md:flex flex-col border-r border-slate-200 dark:border-[#1e222d] bg-white dark:bg-[#0b0c10] ${isResizing ? '' : 'transition-[width] duration-200'
         }`}
     >
       {/* Top Logo / Workspace Switcher Header */}
@@ -1000,7 +1052,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-none">
                   Terminal
                 </div>
-                <div className={`text-[10px] font-mono uppercase tracking-wider mt-0.5 ${
+                <div className={`text-[0.625rem] font-mono uppercase tracking-wider mt-0.5 ${
                   workspace === 'finances'
                     ? 'text-emerald-600 dark:text-emerald-400'
                     : workspace === 'crypto'
@@ -1041,8 +1093,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {workspaceMenuOpen && (
-          <div className="absolute left-2 top-14 w-60 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-1.5 z-50 space-y-1 animate-apple-pop origin-top-left">
-            <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+          <div className="absolute left-2 top-14 w-60 rounded-2xl bg-transparent shadow-[0_20px_50px_-12px_rgba(0,0,0,0.5)] p-1.5 z-50 animate-apple-pop origin-top-left overflow-hidden">
+            <LiquidGlassLayer variant="popover" className="rounded-2xl" />
+            <div className="relative z-10 space-y-1">
+            <div className="px-2.5 py-1 text-[0.625rem] font-mono uppercase tracking-wider text-slate-400 dark:text-zinc-500">
               Switch Workspace
             </div>
 
@@ -1064,7 +1118,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold leading-tight">Terminal Investing</div>
-                  <div className="text-[10px] text-slate-400 dark:text-zinc-400 truncate">Stocks, ETFs, Pies &amp; Risk</div>
+                  <div className="text-[0.625rem] text-slate-400 dark:text-zinc-400 truncate">Stocks, ETFs, Pies &amp; Risk</div>
                 </div>
               </div>
               {workspace === 'investing' && <Check className="w-3.5 h-3.5 shrink-0" />}
@@ -1088,7 +1142,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold leading-tight">Terminal Finances</div>
-                  <div className="text-[10px] text-slate-400 dark:text-zinc-400 truncate">Household, Expenses &amp; Debt</div>
+                  <div className="text-[0.625rem] text-slate-400 dark:text-zinc-400 truncate">Household, Expenses &amp; Debt</div>
                 </div>
               </div>
               {workspace === 'finances' && <Check className="w-3.5 h-3.5 shrink-0" />}
@@ -1112,7 +1166,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold leading-tight">Terminal Crypto</div>
-                  <div className="text-[10px] text-slate-400 dark:text-zinc-400 truncate">Spot Coins, Wallets &amp; Staking</div>
+                  <div className="text-[0.625rem] text-slate-400 dark:text-zinc-400 truncate">Spot Coins, Wallets &amp; Staking</div>
                 </div>
               </div>
               {workspace === 'crypto' && <Check className="w-3.5 h-3.5 shrink-0" />}
@@ -1136,7 +1190,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold leading-tight">Terminal Real Estate</div>
-                  <div className="text-[10px] text-slate-400 dark:text-zinc-400 truncate">Property Map, Equity &amp; Rent</div>
+                  <div className="text-[0.625rem] text-slate-400 dark:text-zinc-400 truncate">Property Map, Equity &amp; Rent</div>
                 </div>
               </div>
               {workspace === 'realestate' && <Check className="w-3.5 h-3.5 shrink-0" />}
@@ -1151,13 +1205,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     setWorkspaceMenuOpen(false);
                     onGoHome();
                   }}
-                  className="w-full flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-[11px] font-mono text-slate-500 dark:text-zinc-400 hover:bg-slate-50 dark:hover:bg-[#1a1f2b] hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+                  className="w-full flex items-center space-x-2 px-2.5 py-1.5 rounded-lg text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 hover:bg-slate-50 dark:hover:bg-[#1a1f2b] hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   <span>Back to Landing Page</span>
                 </button>
               </>
             )}
+            </div>
           </div>
         )}
       </div>
@@ -1182,14 +1237,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="px-3 pt-3">
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] space-y-2">
               <div>
-                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                   Monthly Net Cash Flow
                 </div>
                 <div className={`text-base font-bold font-mono tabular-nums tracking-tight mt-0.5 privacy-mask ${isNetPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                   {isNetPos ? '+' : ''}{fmt(fin.monthlyNet)}
                 </div>
               </div>
-              <div className="pt-1.5 border-t border-slate-200/70 dark:border-[#1a1e28] flex items-center justify-between text-[11px] font-mono">
+              <div className="pt-1.5 border-t border-slate-200/70 dark:border-[#1a1e28] flex items-center justify-between text-[0.6875rem] font-mono">
                 <span className="text-emerald-600 dark:text-emerald-400 privacy-mask">+{fmt(fin.monthlyIncome)}</span>
                 <span className="text-rose-600 dark:text-rose-400 privacy-mask">-{fmt(fin.monthlyExpenses)}</span>
               </div>
@@ -1204,14 +1259,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="px-3 pt-3">
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] space-y-2">
               <div>
-                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                   Crypto Cost Basis
                 </div>
                 <div className="text-base font-bold font-mono tabular-nums tracking-tight text-amber-600 dark:text-amber-400 mt-0.5 privacy-mask">
                   {fmt(cry.totalCost)}
                 </div>
               </div>
-              <div className="pt-1.5 border-t border-slate-200/70 dark:border-[#1a1e28] flex items-center justify-between text-[11px] font-mono">
+              <div className="pt-1.5 border-t border-slate-200/70 dark:border-[#1a1e28] flex items-center justify-between text-[0.6875rem] font-mono">
                 <span className="text-slate-500 dark:text-zinc-400">Tracked Coins</span>
                 <span className="font-semibold text-slate-900 dark:text-white">{cry.count}</span>
               </div>
@@ -1226,14 +1281,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="px-3 pt-3">
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] space-y-2">
               <div>
-                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                   Property Value
                 </div>
                 <div className="text-base font-bold font-mono tabular-nums tracking-tight text-indigo-600 dark:text-indigo-400 mt-0.5 privacy-mask">
                   {fmt(re.totalValue)}
                 </div>
               </div>
-              <div className="pt-1.5 border-t border-slate-200/70 dark:border-[#1a1e28] flex items-center justify-between text-[11px] font-mono">
+              <div className="pt-1.5 border-t border-slate-200/70 dark:border-[#1a1e28] flex items-center justify-between text-[0.6875rem] font-mono">
                 <span className="text-slate-500 dark:text-zinc-400">{re.count} properties</span>
                 <span className="font-semibold text-emerald-600 dark:text-emerald-400 privacy-mask">Eq {fmt(re.totalEquity)}</span>
               </div>
@@ -1246,14 +1301,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="px-3 pt-3">
           <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] space-y-2">
             <div>
-              <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+              <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                 Total Portfolio
               </div>
               <div className="text-base font-bold font-mono tabular-nums tracking-tight text-slate-900 dark:text-white mt-0.5 privacy-mask">
                 {fmt(summary.totalValue)}
               </div>
             </div>
-            <div className="pt-1.5 border-t border-slate-200/70 dark:border-[#1a1e28] flex items-center justify-between text-[11px] font-mono">
+            <div className="pt-1.5 border-t border-slate-200/70 dark:border-[#1a1e28] flex items-center justify-between text-[0.6875rem] font-mono">
               <span className="text-slate-500 dark:text-zinc-400">Return</span>
               <span className={`font-semibold privacy-mask ${isGain ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                 {isGain ? '+' : ''}{fmt(summary.totalPpl)} ({isGain ? '+' : ''}{summary.totalReturnPercent}%)
@@ -1264,7 +1319,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       {/* Draggable & Collapsible Folder Groups */}
-      <nav className={`flex-1 overflow-y-auto ${collapsed ? 'p-2 space-y-1' : 'p-3 space-y-2.5'}`}>
+      <nav className={`flex-1 overflow-y-auto ${collapsed ? 'p-2 space-y-1' : 'p-3 space-y-3'}`}>
         {collapsed ? (
           (workspace === 'finances' ? FINANCE_GROUPS : workspace === 'crypto' ? CRYPTO_GROUPS : workspace === 'realestate' ? REAL_ESTATE_GROUPS : groups)
             .filter((g) => !g.hidden)
@@ -1341,7 +1396,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       { id: 'reset-layout', label: 'Reset Default Layout', icon: <RotateCcw className="w-3.5 h-3.5" />, onClick: resetSidebarLayout }
                     ])
                   }
-                  className="group flex items-center justify-between px-2 py-1.5 rounded-lg text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 hover:bg-slate-50 dark:hover:bg-[#141720] cursor-pointer select-none transition-colors"
+                  className="group flex items-center justify-between px-2 py-1.5 rounded-lg text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 hover:bg-slate-50 dark:hover:bg-[#141720] cursor-pointer select-none transition-colors"
                 >
                   <div className="flex items-center space-x-1.5 min-w-0 flex-1">
                     <GripVertical className="w-3 h-3 text-slate-300 dark:text-zinc-600 opacity-0 group-hover:opacity-100 transition-opacity cursor-grab shrink-0" />
@@ -1361,21 +1416,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           if (e.key === 'Enter') commitRenameGroup(group.id);
                           if (e.key === 'Escape') setEditingGroupId(null);
                         }}
-                        className="w-full bg-white dark:bg-[#141720] text-slate-900 dark:text-white border border-sky-500 rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider focus:outline-none"
+                        className="w-full bg-white dark:bg-[#141720] text-slate-900 dark:text-white border border-sky-500 rounded px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wider focus:outline-none"
                       />
                     ) : (
                       <span className="truncate">{group.name}</span>
                     )}
                   </div>
-                  {group.open ? (
-                    <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
-                  ) : (
-                    <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-70" />
-                  )}
+                  <ChevronRight
+                    className={`w-3.5 h-3.5 shrink-0 opacity-70 transition-transform duration-250 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                      group.open ? 'rotate-90' : 'rotate-0'
+                    }`}
+                  />
                 </div>
 
-                {/* Folder Items */}
-                {group.open && (
+                {/* Folder Items (In-place smooth expanding card section) */}
+                <ExpandingSection open={group.open}>
                   <div className="mt-1 pl-2 space-y-1 border-l border-slate-200/80 dark:border-[#1e222d] ml-3">
                     {visibleItems.map((tabId) => {
                       const meta = TAB_META[tabId as Exclude<NavTab, 'settings'>];
@@ -1435,12 +1490,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       );
                     })}
                     {visibleItems.length === 0 && (
-                      <div className="px-2.5 py-2 text-[10px] font-mono text-slate-400 dark:text-zinc-600 italic">
+                      <div className="px-2.5 py-2 text-[0.625rem] font-mono text-slate-400 dark:text-zinc-600 italic">
                         Drop tab here
                       </div>
                     )}
                   </div>
-                )}
+                </ExpandingSection>
               </div>
             );
           })
@@ -1470,7 +1525,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {!collapsed && (
             <div className="min-w-0 flex-1">
               <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{profile.name}</div>
-              <div className="text-[10px] text-slate-500 dark:text-zinc-400 truncate">{profile.email}</div>
+              <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400 truncate">{profile.email}</div>
             </div>
           )}
         </div>

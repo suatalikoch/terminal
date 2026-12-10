@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Eye, EyeOff, Sun, Moon, Search, FileText, Download, Bell, Settings, Activity, Wallet, Coins, Building2 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { usePrivacy } from '../context/PrivacyContext';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { NavTab, TerminalWorkspace } from './Sidebar';
 import { hapticTap } from '../utils/haptics';
+import { LiquidGlassLayer } from './LiquidGlass';
+import { AnimatedNumber, MorphIcon } from './AppleMotion';
 
 interface TopBarProps {
   workspace?: TerminalWorkspace;
@@ -65,6 +67,14 @@ export const TopBar: React.FC<TopBarProps> = ({
   const { resolvedTheme, toggleTheme } = useTheme();
   const { isPrivacyMode, togglePrivacyMode } = usePrivacy();
   const { openContextMenu } = useContextMenu();
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 44);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
 
   return (
@@ -80,9 +90,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           { id: 'export', label: 'Export Portfolio CSV', icon: <Download className="w-3.5 h-3.5" />, disabled: !hasData, onClick: onExportCsv }
         ])
       }
-      className="sticky top-0 z-40 h-14 ios-safe-topbar px-3 sm:px-6 flex items-center justify-between gap-2 bg-gradient-to-b from-[#f8fafc] from-0% via-white/65 via-45% to-white/28 to-100% dark:from-[#0e121b] dark:from-0% dark:via-[#0e121b]/65 dark:via-45% dark:to-[#0e121b]/28 dark:to-100% sm:bg-none sm:bg-white/80 sm:dark:bg-[#0b0c10]/80 backdrop-blur-[6px] backdrop-saturate-150 sm:backdrop-blur-md sm:backdrop-saturate-100 border-b border-slate-200/60 dark:border-white/[0.08] sm:border-slate-200/80 sm:dark:border-[#1e222d]"
+      className="sticky top-0 z-40 h-16 md:h-14 ios-safe-topbar px-3 sm:px-6 flex items-center justify-between gap-2 bg-transparent md:bg-white md:dark:bg-[#0b0c10] md:border-b md:border-slate-200 md:dark:border-[#1e222d] pointer-events-none md:pointer-events-auto"
     >
-      <div className="flex items-center space-x-2 min-w-0">
+      {/* Left: Floating Liquid Glass Workspace Pill (mobile) + Title */}
+      <div className="flex items-center space-x-2.5 min-w-0">
         {onOpenMobileMenu && (
           <button
             type="button"
@@ -90,36 +101,45 @@ export const TopBar: React.FC<TopBarProps> = ({
               hapticTap();
               onOpenMobileMenu();
             }}
-            className="md:hidden h-7 px-2 rounded-lg bg-slate-100 dark:bg-[#141824] border border-slate-200 dark:border-[#242838] inline-flex items-center space-x-1.5 text-[10px] font-mono uppercase tracking-wider shrink-0 transition active:scale-[0.96] active:opacity-80 select-none cursor-pointer"
+            aria-label="Switch workspace"
+            className="pointer-events-auto md:hidden relative h-12 px-4 rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] inline-flex items-center space-x-2 text-xs font-mono uppercase tracking-wider shrink-0 overflow-hidden select-none cursor-pointer"
           >
-            {workspace === 'finances' ? (
-              <Wallet className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-            ) : workspace === 'crypto' ? (
-              <Coins className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-            ) : workspace === 'realestate' ? (
-              <Building2 className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-            ) : (
-              <Activity className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-            )}
-            <span className="text-slate-700 dark:text-zinc-200 font-semibold">
-              {workspace === 'realestate' ? 'Real Estate' : workspace}
+            <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-full" />
+            <span className="relative z-10 inline-flex items-center space-x-2">
+              {workspace === 'finances' ? (
+                <Wallet className="w-4 h-4 text-emerald-500 shrink-0" />
+              ) : workspace === 'crypto' ? (
+                <Coins className="w-4 h-4 text-amber-500 shrink-0" />
+              ) : workspace === 'realestate' ? (
+                <Building2 className="w-4 h-4 text-indigo-500 shrink-0" />
+              ) : (
+                <Activity className="w-4 h-4 text-sky-500 shrink-0" />
+              )}
+              <span className="text-slate-900 dark:text-white font-semibold">
+                {workspace === 'realestate' ? 'Real Estate' : workspace}
+              </span>
             </span>
           </button>
         )}
-        <h1 className="hidden md:block text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white truncate min-w-0">
+        <h1
+          className={`text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white truncate min-w-0 drop-shadow-[0_1px_4px_rgba(255,255,255,0.6)] dark:drop-shadow-[0_1px_6px_rgba(0,0,0,0.75)] md:drop-shadow-none transition-all duration-200 ${
+            scrolled ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1 md:opacity-100 md:translate-y-0'
+          }`}
+        >
           {TAB_TITLES[activeTab]}
         </h1>
       </div>
 
-      <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
+      {/* Right: Mobile Floating Circular Liquid Glass Buttons + Classic Desktop Toolbar */}
+      <div className="pointer-events-auto flex items-center space-x-1.5 sm:space-x-2 shrink-0">
         <button
           onClick={onOpenCommand}
           title="Command Search (Ctrl+K / ⌘K)"
-          className="hidden md:inline-flex h-8 px-2.5 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white text-xs items-center space-x-2 transition active:scale-[0.98] cursor-pointer"
+          className="hidden md:inline-flex h-8 px-2.5 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white text-xs items-center space-x-2 cursor-pointer"
         >
           <Search className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Search...</span>
-          <kbd className="hidden md:inline-block px-1.5 py-0.2 rounded text-[10px] font-mono bg-slate-200/70 dark:bg-[#1e2333] text-slate-600 dark:text-zinc-400">
+          <kbd className="hidden md:inline-block px-1.5 py-0.5 rounded text-[0.625rem] font-mono bg-slate-200/70 dark:bg-[#1e2333] text-slate-600 dark:text-zinc-400">
             ⌘K
           </kbd>
         </button>
@@ -128,7 +148,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span className="hidden lg:inline-flex h-8 px-3 rounded-lg bg-slate-50 dark:bg-[#141824] border border-slate-200 dark:border-[#242838] items-center space-x-1 text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200">
             <span className="text-slate-500 dark:text-zinc-400 font-normal">Free Cash:</span>
             <span className="privacy-mask">
-              {curr}{freeCash.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <AnimatedNumber
+                value={freeCash}
+                format={(n) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              />
             </span>
           </span>
         )}
@@ -136,25 +159,39 @@ export const TopBar: React.FC<TopBarProps> = ({
         {portfolioYield !== undefined && (
           <span className="hidden md:inline-flex h-8 px-3 rounded-lg bg-slate-50 dark:bg-[#141824] border border-slate-200 dark:border-[#242838] items-center space-x-1 text-xs font-mono font-semibold">
             <span className="text-slate-500 dark:text-zinc-400 font-normal">Yield:</span>
-            <span className="text-amber-500 dark:text-amber-400">{portfolioYield}%</span>
+            <span className="text-amber-500 dark:text-amber-400">
+              <AnimatedNumber value={portfolioYield} format={(n) => `${n.toFixed(2)}%`} />
+            </span>
           </span>
         )}
+
         <button
           onClick={togglePrivacyMode}
           title={isPrivacyMode ? 'Disable Privacy Mask (Ctrl+H)' : 'Enable Privacy Mask (Ctrl+H)'}
-          className="hidden md:flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 transition active:scale-[0.98] cursor-pointer"
+          aria-label={isPrivacyMode ? 'Disable Privacy Mask' : 'Enable Privacy Mask'}
+          className="hidden md:flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 cursor-pointer"
         >
-          {isPrivacyMode ? <EyeOff className="w-4 h-4 text-sky-400" /> : <Eye className="w-4 h-4" />}
+          <MorphIcon
+            active={isPrivacyMode}
+            activeIcon={<EyeOff className="w-4 h-4 text-sky-400" />}
+            inactiveIcon={<Eye className="w-4 h-4" />}
+          />
         </button>
 
         <button
           onClick={toggleTheme}
           title="Toggle Theme"
-          className="hidden md:flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 transition active:scale-[0.98] cursor-pointer"
+          aria-label={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          className="hidden md:flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 cursor-pointer"
         >
-          {resolvedTheme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+          <MorphIcon
+            active={resolvedTheme === 'dark'}
+            activeIcon={<Sun className="w-4 h-4 text-amber-400" />}
+            inactiveIcon={<Moon className="w-4 h-4" />}
+          />
         </button>
 
+        {/* Mobile Detached Circular Liquid Glass Notifications & Settings Buttons (matching bottom Search button) */}
         <button
           type="button"
           onClick={() => {
@@ -163,13 +200,12 @@ export const TopBar: React.FC<TopBarProps> = ({
           }}
           title="Watchlist & Alerts"
           aria-label="Notifications"
-          className={`flex md:hidden h-8 w-8 items-center justify-center rounded-lg border transition active:scale-[0.94] active:opacity-80 cursor-pointer ${
-            activeTab === 'watchlist'
-              ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
-              : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300'
+          className={`flex md:hidden relative h-12 w-12 items-center justify-center rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] overflow-hidden cursor-pointer ${
+            activeTab === 'watchlist' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-800 dark:text-white'
           }`}
         >
-          <Bell className="w-4 h-4" />
+          <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-full" />
+          <Bell className="relative z-10 w-5 h-5" />
         </button>
 
         <button
@@ -180,20 +216,19 @@ export const TopBar: React.FC<TopBarProps> = ({
           }}
           title="Settings"
           aria-label="Settings"
-          className={`flex md:hidden h-8 w-8 items-center justify-center rounded-lg border transition active:scale-[0.94] active:opacity-80 cursor-pointer ${
-            activeTab === 'settings'
-              ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
-              : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300'
+          className={`flex md:hidden relative h-12 w-12 items-center justify-center rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] overflow-hidden cursor-pointer ${
+            activeTab === 'settings' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-800 dark:text-white'
           }`}
         >
-          <Settings className="w-4 h-4" />
+          <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-full" />
+          <Settings className="relative z-10 w-5 h-5" />
         </button>
 
         <button
           onClick={onPrintReport}
           disabled={!hasData}
           title="Print / Save PDF Report"
-          className="hidden sm:inline-flex h-8 px-3 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200 text-xs font-medium items-center transition active:scale-[0.98] cursor-pointer disabled:opacity-40"
+          className="hidden md:inline-flex h-8 px-3 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200 text-xs font-medium items-center cursor-pointer disabled:opacity-40"
         >
           Report
         </button>
@@ -202,7 +237,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onExportCsv}
           disabled={!hasData}
           title="Export Portfolio CSV"
-          className="hidden sm:inline-flex h-8 px-3 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200 text-xs font-medium items-center transition active:scale-[0.98] cursor-pointer disabled:opacity-40"
+          className="hidden md:inline-flex h-8 px-3 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200 text-xs font-medium items-center cursor-pointer disabled:opacity-40"
         >
           Export
         </button>

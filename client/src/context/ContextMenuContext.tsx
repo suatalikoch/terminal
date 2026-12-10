@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { Check } from 'lucide-react';
+import { LiquidGlassLayer } from '../components/LiquidGlass';
 
 export type ContextMenuItem =
   | {
@@ -92,11 +93,13 @@ export const ContextMenuProvider: React.FC<{ children: React.ReactNode }> = ({ c
           ref={menuRef}
           style={{ left: pos.left, top: pos.top }}
           onContextMenu={(e) => e.preventDefault()}
-          className="fixed z-[100] min-w-[215px] max-w-[270px] rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl py-1.5 text-xs select-none animate-apple-pop origin-top-left"
+          className="fixed z-[100] min-w-[215px] max-w-[270px] rounded-2xl bg-transparent shadow-[0_20px_50px_-12px_rgba(0,0,0,0.5)] py-1.5 text-xs select-none animate-apple-pop origin-top-left overflow-hidden"
         >
-          <div className="px-3 py-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500 border-b border-slate-200/70 dark:border-white/[0.08] mb-1 truncate">
+          <LiquidGlassLayer variant="popover" className="rounded-2xl" />
+          <div className="relative z-10 px-3 py-1.5 text-[0.625rem] font-mono font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400 border-b border-slate-200/60 dark:border-white/[0.08] mb-1 truncate">
             {menu.title}
           </div>
+          <div className="relative z-10">
           {menu.items.map((item, idx) => {
             if (item.type === 'separator') {
               return <div key={item.id || `sep-${idx}`} className="my-1 border-t border-slate-200/70 dark:border-white/[0.08]" />;
@@ -124,12 +127,13 @@ export const ContextMenuProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 <span className="flex items-center space-x-1.5 shrink-0">
                   {item.checked !== undefined && item.checked && <Check className="w-3.5 h-3.5 text-sky-500" />}
                   {item.shortcut && (
-                    <kbd className="text-[10px] font-mono text-slate-400 dark:text-zinc-500">{item.shortcut}</kbd>
+                    <kbd className="text-[0.625rem] font-mono text-slate-400 dark:text-zinc-500">{item.shortcut}</kbd>
                   )}
                 </span>
               </button>
             );
           })}
+          </div>
         </div>
       )}
     </ContextMenuContext.Provider>

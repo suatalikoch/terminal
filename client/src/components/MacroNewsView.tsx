@@ -4,6 +4,7 @@ import { ResponsiveContainer, AreaChart, Area, Tooltip as RechartsTooltip, XAxis
 import { MacroCategory, NewsArticle, FearGreedResponse } from '../types';
 import { ApiService } from '../services/api';
 import { SegmentedControl } from './SegmentedControl';
+import { MobileSkeleton } from './AppleMotion';
 
 type MacroFilter = 'ALL' | MacroCategory;
 
@@ -71,7 +72,7 @@ const FearGreedGauge: React.FC<{ score: number; rating: string }> = ({ score, ra
         <div className="text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-white leading-none">
           {clamped}
         </div>
-        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold border ${getFgBadgeClass(clamped)}`}>
+        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[0.6875rem] font-mono font-semibold border ${getFgBadgeClass(clamped)}`}>
           {rating}
         </span>
       </div>
@@ -85,6 +86,7 @@ export const MacroNewsView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [categoryFilter, setCategoryFilter] = useState<MacroFilter>('ALL');
   const [search, setSearch] = useState('');
+  const [showMobileIndicators, setShowMobileIndicators] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -110,15 +112,28 @@ export const MacroNewsView: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="p-12 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500">
-        <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
-        <span>Fetching macro, politics & central bank news...</span>
-      </div>
+      <>
+        <MobileSkeleton variant="chart" />
+        <div className="hidden md:flex p-12 items-center justify-center space-x-2 text-xs font-mono text-slate-500">
+          <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
+          <span>Fetching macro, politics & central bank news...</span>
+        </div>
+      </>
     );
   }
 
   return (
     <div className="space-y-4">
+      {/* Mobile-Only iOS Large Title */}
+      <div className="md:hidden px-1 pt-1">
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+          Macro &amp; Sentiment
+        </h1>
+        <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+          Fear &amp; Greed &bull; {filtered.length} global {filtered.length === 1 ? 'story' : 'stories'}
+        </p>
+      </div>
+
       {/* Fear & Greed Index Panel */}
       {fearGreed && (
         <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
@@ -128,17 +143,17 @@ export const MacroNewsView: React.FC = () => {
               <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
                 Market Sentiment — Fear &amp; Greed Index
               </h2>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-[#1a1e28] text-slate-500 dark:text-zinc-400">
+              <span className="text-[0.625rem] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-[#1a1e28] text-slate-500 dark:text-zinc-400">
                 {fearGreed.source === 'CNN' ? 'CNN Markets' : 'VIX + S&P 500 Composite'}
               </span>
             </div>
 
             {fearGreed.crypto && (
-              <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] text-[11px] font-mono">
+              <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] text-[0.6875rem] font-mono">
                 <Activity className="w-3.5 h-3.5 text-amber-500" />
                 <span className="text-slate-500 dark:text-zinc-400">Crypto F&amp;G:</span>
                 <span className="font-bold text-slate-900 dark:text-white">{fearGreed.crypto.score}</span>
-                <span className={`px-1.5 py-0.2 rounded text-[10px] border ${getFgBadgeClass(fearGreed.crypto.score)}`}>
+                <span className={`px-1.5 py-0.5 rounded text-[0.625rem] border ${getFgBadgeClass(fearGreed.crypto.score)}`}>
                   {fearGreed.crypto.rating}
                 </span>
               </div>
@@ -157,7 +172,7 @@ export const MacroNewsView: React.FC = () => {
                   { label: '1Y', val: fearGreed.previous1Year }
                 ].map((item) => (
                   <div key={item.label}>
-                    <div className="text-[9px] uppercase text-slate-400 dark:text-zinc-500">{item.label}</div>
+                    <div className="text-[0.625rem] uppercase text-slate-400 dark:text-zinc-500">{item.label}</div>
                     <div className="text-xs font-bold text-slate-800 dark:text-zinc-200">
                       {item.val !== null ? item.val : '—'}
                     </div>
@@ -168,7 +183,7 @@ export const MacroNewsView: React.FC = () => {
 
             {/* 45-Day Trend Sparkline */}
             <div className="lg:col-span-4 p-3 rounded-xl bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] flex flex-col justify-between h-full min-h-[190px]">
-              <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 mb-1">
+              <div className="flex items-center justify-between text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 mb-1">
                 <span>Recent Sentiment Trend</span>
                 <span>0–100 Scale</span>
               </div>
@@ -190,7 +205,7 @@ export const MacroNewsView: React.FC = () => {
                         WebkitBackdropFilter: 'blur(12px) saturate(150%)',
                         borderColor: 'rgba(255, 255, 255, 0.1)',
                         borderRadius: '10px',
-                        fontSize: '11px',
+                        fontSize: '0.6875rem',
                         fontFamily: 'monospace',
                         color: '#f4f4f5',
                         boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
@@ -212,22 +227,32 @@ export const MacroNewsView: React.FC = () => {
               </div>
             </div>
 
-            {/* 7 Market Sub-Indicators */}
-            <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+            {/* 7 Market Sub-Indicators (collapsible on mobile, always expanded on md+) */}
+            <div className="lg:col-span-4 space-y-2">
+              <button
+                type="button"
+                onClick={() => setShowMobileIndicators((p) => !p)}
+                className="md:hidden w-full py-2 px-3 rounded-xl bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] text-xs font-medium text-sky-600 dark:text-sky-400 flex items-center justify-between cursor-pointer"
+              >
+                <span>{showMobileIndicators ? 'Hide' : 'Show'} {Math.min(7, fearGreed.indicators.length)} Market Sub-Indicators</span>
+                <span className="font-mono text-[0.6875rem]">{showMobileIndicators ? '−' : '+'}</span>
+              </button>
+              <div className={`${showMobileIndicators ? 'grid' : 'hidden md:grid'} grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2`}>
               {fearGreed.indicators.slice(0, 7).map((ind) => (
                 <div
                   key={ind.name}
-                  className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] flex items-center justify-between gap-2 text-[11px] font-mono"
+                  className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] flex items-center justify-between gap-2 text-[0.6875rem] font-mono"
                 >
                   <span className="text-slate-600 dark:text-zinc-300 truncate">{ind.name}</span>
                   <div className="flex items-center space-x-2 shrink-0">
                     <span className="font-bold text-slate-900 dark:text-white">{ind.score}</span>
-                    <span className={`px-1.5 py-0.2 rounded text-[9px] border ${getFgBadgeClass(ind.score)}`}>
+                    <span className={`px-1.5 py-0.5 rounded text-[0.625rem] border ${getFgBadgeClass(ind.score)}`}>
                       {ind.rating}
                     </span>
                   </div>
                 </div>
               ))}
+              </div>
             </div>
           </div>
         </div>
@@ -239,7 +264,7 @@ export const MacroNewsView: React.FC = () => {
           <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
             Economics, Politics & Central Banks
           </h2>
-          <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+          <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
             {filtered.length}
           </span>
         </div>
@@ -272,7 +297,7 @@ export const MacroNewsView: React.FC = () => {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="p-10 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] text-center space-y-2.5">
+        <div className="p-10 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] text-center space-y-3">
           <div className="text-xs text-slate-400">No matching macro news articles found.</div>
           {(search || categoryFilter !== 'ALL') && (
             <button
@@ -281,14 +306,52 @@ export const MacroNewsView: React.FC = () => {
                 setSearch('');
                 setCategoryFilter('ALL');
               }}
-              className="px-3 py-1.5 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-[#1a1e28] text-sky-600 dark:text-sky-400 hover:bg-slate-200 dark:hover:bg-[#242838] transition cursor-pointer"
+              className="px-3 py-1.5 rounded-lg text-[0.6875rem] font-medium bg-slate-100 dark:bg-[#1a1e28] text-sky-600 dark:text-sky-400 hover:bg-slate-200 dark:hover:bg-[#242838] transition cursor-pointer"
             >
               Reset Filters
             </button>
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <>
+          {/* Mobile-Only Apple News Editorial Feed */}
+          <div className="md:hidden rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
+            {filtered.map((a) => {
+              const isBull = a.sentiment === 'BULLISH';
+              const isBear = a.sentiment === 'BEARISH';
+              const dotColor = isBull ? 'bg-emerald-500' : isBear ? 'bg-rose-500' : 'bg-slate-400';
+              const cat = a.category || 'MARKETS';
+              return (
+                <a
+                  key={a.id}
+                  href={a.link}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block p-4 space-y-2 active:bg-slate-50 dark:active:bg-[#141720] transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[0.6875rem]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`} />
+                      <span className="font-semibold text-slate-700 dark:text-zinc-300 truncate">{a.publisher}</span>
+                      <span className="text-slate-400 dark:text-zinc-500">&bull;</span>
+                      <span className="font-mono text-slate-400 dark:text-zinc-500 shrink-0">
+                        {new Date(a.publishedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                      </span>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full text-[0.625rem] font-mono font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 shrink-0">
+                      {CATEGORY_LABELS[cat].split(' ')[0]}
+                    </span>
+                  </div>
+                  <div className="text-[0.9375rem] font-bold text-slate-900 dark:text-white leading-snug tracking-tight">
+                    {a.title}
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+
+          {/* Desktop 2-Column Macro News Grid (Unchanged) */}
+          <div className="hidden md:grid grid-cols-1 md:grid-cols-2 gap-4">
           {filtered.map((a) => {
             const isBull = a.sentiment === 'BULLISH';
             const isBear = a.sentiment === 'BEARISH';
@@ -301,12 +364,12 @@ export const MacroNewsView: React.FC = () => {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center space-x-1.5">
-                      <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800/60">
+                      <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[0.625rem] font-mono font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800/60">
                         <Globe className="w-3 h-3" />
                         <span>{CATEGORY_LABELS[cat]}</span>
                       </span>
                       <span
-                        className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold border ${
+                        className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded-md text-[0.625rem] font-mono font-semibold border ${
                           isBull
                             ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/60 dark:border-emerald-800/60'
                             : isBear
@@ -319,7 +382,7 @@ export const MacroNewsView: React.FC = () => {
                       </span>
                     </div>
 
-                    <span className="text-[10px] font-mono text-slate-400 dark:text-zinc-500">
+                    <span className="text-[0.625rem] font-mono text-slate-400 dark:text-zinc-500">
                       {new Date(a.publishedAt).toLocaleDateString()}
                     </span>
                   </div>
@@ -334,7 +397,7 @@ export const MacroNewsView: React.FC = () => {
                   </a>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100 dark:border-[#1a1e28] flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-zinc-400">
+                <div className="pt-2 border-t border-slate-100 dark:border-[#1a1e28] flex items-center justify-between text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">
                   <span>{a.publisher}</span>
                   <a
                     href={a.link}
@@ -349,7 +412,8 @@ export const MacroNewsView: React.FC = () => {
               </div>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
     </div>
   );

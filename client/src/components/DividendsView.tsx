@@ -11,6 +11,9 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
 import { RoundedBarCursor } from './RoundedBarCursor';
 import { SegmentedControl } from './SegmentedControl';
+import { LiquidGlassLayer } from './LiquidGlass';
+import { GlassPopover } from './GlassOverlay';
+import { MobileSkeleton } from './AppleMotion';
 
 interface DividendsViewProps {
   currency: string;
@@ -149,10 +152,13 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
   const paginatedRecords = pageSize === 0 ? allRecords : allRecords.slice((safePage - 1) * effectiveSize, safePage * effectiveSize);
 
   return (
-      <div className="p-12 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500">
-        <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
-        <span>Loading dividend ledger...</span>
-      </div>
+      <>
+        <MobileSkeleton variant="chart" />
+        <div className="hidden md:flex p-12 items-center justify-center space-x-2 text-xs font-mono text-slate-500">
+          <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
+          <span>Loading dividend ledger...</span>
+        </div>
+      </>
     );
   }
 
@@ -163,32 +169,67 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
   const safePage = Math.min(page, totalPages);
   const paginatedRecords = pageSize === 0 ? allRecords : allRecords.slice((safePage - 1) * effectiveSize, safePage * effectiveSize);
 
+  // Apple Wallet-style monthly grouping for mobile payout ledger
+  const groupedMobileRecords: Array<{ key: string; label: string; total: number; items: typeof paginatedRecords }> = [];
+  {
+    const map = new Map<string, { key: string; label: string; total: number; items: typeof paginatedRecords }>();
+    for (const d of paginatedRecords) {
+      const dt = new Date(d.paidOn);
+      const valid = !Number.isNaN(dt.getTime());
+      const key = valid ? `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}` : 'unknown';
+      const label = valid
+        ? dt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+        : 'Other Payouts';
+      let g = map.get(key);
+      if (!g) {
+        g = { key, label, total: 0, items: [] };
+        map.set(key, g);
+        groupsPush(g);
+      }
+      g.total += Number(d.amount || 0);
+      g.items.push(d);
+    }
+    function groupsPush(g: { key: string; label: string; total: number; items: typeof paginatedRecords }) {
+      groupedMobileRecords.push(g);
+    }
+  }
+
   return (
     <div className="space-y-4">
+      {/* Mobile-Only iOS Large Title */}
+      <div className="md:hidden px-1 pt-1">
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+          Dividends
+        </h1>
+        <p className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
+          {fmt(calData?.projectedAnnual ?? 0)} / yr projected &bull; {calData?.portfolioYield ?? 0}% yield
+        </p>
+      </div>
+
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] min-w-0">
-          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Total Received</div>
+          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Total Received</div>
           <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 truncate privacy-mask">
             {fmt(divData?.totalDividendsReceived ?? 0)}
           </div>
-          <div className="text-[10px] sm:text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{divData?.count ?? 0} payouts</div>
+          <div className="text-[0.625rem] sm:text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{divData?.count ?? 0} payouts</div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] min-w-0">
-          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Projected Annual Income</div>
+          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Projected Annual Income</div>
           <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 truncate privacy-mask">
             {fmt(calData?.projectedAnnual ?? 0)}
           </div>
-          <div className="text-[10px] sm:text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">
+          <div className="text-[0.625rem] sm:text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">
             Avg {fmt(calData?.monthlyAverage ?? 0)} / mo
           </div>
         </div>
         <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] min-w-0">
-          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Effective Portfolio Yield</div>
+          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Effective Portfolio Yield</div>
           <div className="text-base sm:text-xl font-bold font-mono text-amber-500 dark:text-amber-400 mt-1 truncate">
             {calData?.portfolioYield ?? 0}%
           </div>
-          <div className="text-[10px] sm:text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">Weighted by market value</div>
+          <div className="text-[0.625rem] sm:text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">Weighted by market value</div>
         </div>
       </div>
 
@@ -227,10 +268,15 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
               <Settings className="w-4 h-4" />
             </button>
 
-            {settingsOpen && (
-              <div className="absolute right-0 mt-2 w-60 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3.5 z-30 space-y-3.5 animate-apple-pop origin-top-right">
+            <GlassPopover
+              open={settingsOpen}
+              onClose={() => setSettingsOpen(false)}
+              title="Dividends Chart Settings"
+              widthClass="w-60"
+              contentClassName="space-y-4"
+            >
                 <div className="space-y-1.5">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Bar Layout
                   </div>
                   <SegmentedControl
@@ -245,7 +291,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                 </div>
 
                 <div className="pt-2.5 border-t border-slate-100 dark:border-[#1e222d] space-y-2">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Series & Display
                   </div>
 
@@ -272,8 +318,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
+            </GlassPopover>
           </div>
         </div>
         <AnimateInView minHeightClass="h-48 sm:h-60" className="h-48 sm:h-60 touch-pan-y">
@@ -289,12 +334,14 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                 content={({ active, payload, label }) => {
                   if (!active || !payload || !payload.length) return null;
                   return (
-                    <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100">
-                      <div className="text-[10px] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
+                    <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] text-slate-900 dark:text-zinc-100 overflow-hidden">
+                      <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
+                      <div className="relative z-10 space-y-1">
+                      <div className="text-[0.625rem] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
                         {label}
                       </div>
                       {payload.map((entry: any) => (
-                        <div key={entry.dataKey} className="flex items-center justify-between space-x-4 text-[11px]">
+                        <div key={entry.dataKey} className="flex items-center justify-between space-x-4 text-[0.6875rem]">
                           <span className="flex items-center space-x-1.5 text-slate-500 dark:text-zinc-400">
                             <span className="w-2 h-2 rounded-xs inline-block" style={{ backgroundColor: entry.color }} />
                             <span>{entry.name}:</span>
@@ -304,6 +351,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                           </span>
                         </div>
                       ))}
+                      </div>
                     </div>
                   );
                 }}
@@ -351,39 +399,71 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
           <h3 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
             Dividend Payout Ledger
           </h3>
-          <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+          <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
             {totalItems}
           </span>
         </div>
-        {/* Mobile Card List */}
-        <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
-          {paginatedRecords.map((d) => (
-            <div
-              key={d.id}
-              onClick={() => onSelectStock?.(d.ticker)}
-              className="p-3 flex items-center justify-between gap-2.5 active:bg-slate-50 dark:active:bg-[#141720] transition-colors cursor-pointer"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <HoldingLogo ticker={d.ticker} logoUrl={d.logoUrl} name={d.name} />
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{d.name || d.ticker}</div>
-                  <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate">
-                    {new Date(d.paidOn).toLocaleDateString()} &bull; <span className="privacy-mask">{d.quantity}</span> sh
-                  </div>
+        {/* Mobile Apple Wallet-Style Month-Grouped Ledger */}
+        <div className="sm:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
+          {groupedMobileRecords.length === 0 ? (
+            <div className="py-8 text-center text-xs font-mono text-slate-400">
+              No dividend payouts recorded yet.
+            </div>
+          ) : (
+            groupedMobileRecords.map((group) => (
+              <div key={group.key} className="space-y-1.5">
+                <div className="px-1.5 flex items-center justify-between">
+                  <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+                    {group.label}
+                  </span>
+                  <span className="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums privacy-mask">
+                    +{fmt(group.total)}
+                  </span>
+                </div>
+                <div className="rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
+                  {group.items.map((d) => {
+                    const dt = new Date(d.paidOn);
+                    const shortDate = !Number.isNaN(dt.getTime())
+                      ? dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+                      : d.paidOn;
+                    return (
+                      <div
+                        key={d.id}
+                        onClick={() => onSelectStock?.(d.ticker)}
+                        className="px-3.5 py-3 flex items-center justify-between gap-3 active:bg-slate-50 dark:active:bg-[#141720] transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <HoldingLogo ticker={d.ticker} logoUrl={d.logoUrl} name={d.name} />
+                          <div className="min-w-0">
+                            <div className="text-[0.8125rem] font-semibold text-slate-900 dark:text-white truncate">
+                              {d.name || d.ticker}
+                            </div>
+                            <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                              {shortDate} &bull; <span className="privacy-mask">{d.quantity}</span> sh
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right font-mono shrink-0">
+                          <div className="text-[0.8125rem] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums privacy-mask">
+                            +{fmt(d.amount)}
+                          </div>
+                          <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400 tabular-nums">
+                            {fmt(d.grossAmountPerShare)}/sh
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-              <div className="text-right font-mono shrink-0">
-                <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400 privacy-mask">+{fmt(d.amount)}</div>
-                <div className="text-[10px] text-slate-500 dark:text-zinc-400">{fmt(d.grossAmountPerShare)}/sh</div>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
 
         <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] font-mono uppercase tracking-wider border-b border-slate-200 dark:border-[#1e222d]">
+              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] font-mono uppercase tracking-wider border-b border-slate-200 dark:border-[#1e222d]">
                 <th onClick={() => handleSort('paidOn')} className="py-2.5 px-3.5 cursor-pointer hover:text-slate-900 dark:hover:text-white">
                   <div className="flex items-center space-x-1">
                     <span>Date</span>
@@ -439,7 +519,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                       <HoldingLogo ticker={d.ticker} logoUrl={d.logoUrl} name={d.name} />
                       <div>
                         <div className="font-semibold text-slate-900 dark:text-white leading-tight">{d.name || d.ticker}</div>
-                        <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">{d.ticker}</div>
+                        <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">{d.ticker}</div>
                       </div>
                     </div>
                   </td>

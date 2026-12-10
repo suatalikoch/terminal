@@ -1,4 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { SwipeToDeleteRow } from './AppleMotion';
+import { LiquidGlassLayer } from './LiquidGlass';
+import { GlassPopover } from './GlassOverlay';
+import { hapticTap } from '../utils/haptics';
 import {
   ResponsiveContainer,
   BarChart,
@@ -38,6 +42,7 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { RoundedBarCursor } from './RoundedBarCursor';
 import { SegmentedControl } from './SegmentedControl';
+import { LiquidGlassChartTooltip } from './LiquidGlass';
 
 import {
   FinanceTab,
@@ -264,6 +269,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
 
   // Filters
   const [search, setSearch] = useState('');
+  const [txSheetOpen, setTxSheetOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'INCOME' | 'EXPENSE'>('ALL');
   const [scopeFilter, setScopeFilter] = useState<'ALL' | 'HOUSEHOLD' | 'PERSONAL'>('ALL');
 
@@ -444,10 +450,97 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
   };
 
   const renderAddTransactionForm = () => (
-    <form
-      onSubmit={handleAddTx}
-      className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3"
-    >
+    <>
+      <GlassPopover
+        open={txSheetOpen}
+        onClose={() => setTxSheetOpen(false)}
+        title="Add Income or Expense"
+        contentClassName="space-y-3"
+      >
+        <form
+          onSubmit={(e) => {
+            handleAddTx(e);
+            setTxSheetOpen(false);
+          }}
+          className="space-y-3"
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              value={txType}
+              onChange={(e) => {
+                const nextType = e.target.value as 'INCOME' | 'EXPENSE';
+                setTxType(nextType);
+                setTxCategory(nextType === 'INCOME' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]);
+              }}
+              className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+            >
+              <option value="EXPENSE">Expense</option>
+              <option value="INCOME">Income</option>
+            </select>
+            <select
+              value={txScope}
+              onChange={(e) => setTxScope(e.target.value as 'HOUSEHOLD' | 'PERSONAL')}
+              className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+            >
+              <option value="HOUSEHOLD">Household</option>
+              <option value="PERSONAL">Personal</option>
+            </select>
+          </div>
+          <select
+            value={txCategory}
+            onChange={(e) => setTxCategory(e.target.value)}
+            className="w-full px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+          >
+            {(txType === 'INCOME' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+          <input
+            type="text"
+            placeholder="Description (e.g. Monthly Rent, Groceries)"
+            value={txDesc}
+            onChange={(e) => setTxDesc(e.target.value)}
+            className="w-full px-3 py-2.5 rounded-xl text-sm border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="date"
+              value={txDate}
+              onChange={(e) => setTxDate(e.target.value)}
+              className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+            />
+            <input
+              type="number"
+              min={0}
+              step="any"
+              placeholder={`Amount (${curr.trim()})`}
+              value={txAmount}
+              onChange={(e) => setTxAmount(e.target.value)}
+              className="px-3 py-2.5 rounded-xl text-sm font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+          <label className="flex items-center space-x-2 text-xs text-slate-600 dark:text-zinc-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={txRecurring}
+              onChange={(e) => setTxRecurring(e.target.checked)}
+              className="h-4 w-4 rounded accent-emerald-500"
+            />
+            <span>Monthly recurring item</span>
+          </label>
+          <button
+            type="submit"
+            className="w-full py-2.5 rounded-xl bg-emerald-500 text-white text-sm font-semibold active:scale-[0.98] transition cursor-pointer"
+          >
+            Add Transaction
+          </button>
+        </form>
+      </GlassPopover>
+
+      <form
+        onSubmit={handleAddTx}
+        className="hidden md:block p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3"
+      >
       <div className="flex items-center justify-between">
         <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white flex items-center space-x-2">
           <Plus className="w-4 h-4 text-emerald-500" />
@@ -455,7 +548,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
         </h3>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
         <select
           value={txType}
           onChange={(e) => {
@@ -513,7 +606,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             type="date"
             value={txDate}
             onChange={(e) => setTxDate(e.target.value)}
-            className="flex-1 min-w-[132px] px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+            className="flex-1 min-w-32 px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
           />
           <button
             type="submit"
@@ -534,60 +627,111 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
         <span>Monthly recurring item (rent, salary, bills, subscriptions)</span>
       </label>
     </form>
+    </>
   );
 
   // ─── OVERVIEW TAB ──────────────────────────────────────────────────────────
   if (activeTab === 'fin_overview') {
     return (
       <div className="space-y-4">
-        {/* KPI Row */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        {/* Mobile-Only Apple Wallet Hero Header + Half-Card Peek Strip */}
+        <div className="md:hidden px-1 pt-1 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+                Finances
+              </h1>
+              <div className="text-[2rem] leading-none font-bold font-mono tracking-tight text-slate-900 dark:text-white tabular-nums privacy-mask mt-2">
+                {fmt(stats.netWorth)}
+              </div>
+              <div className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-1">
+                Total Net Worth &bull; <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{stats.savingsRate}% saved</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                hapticTap();
+                setTxSheetOpen(true);
+              }}
+              aria-label="Add Transaction"
+              className="relative h-10 w-10 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden shrink-0 mt-1"
+            >
+              <LiquidGlassLayer variant="dock" className="rounded-full" />
+              <Plus className="relative z-10 w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Monthly Income</div>
+              <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums privacy-mask">
+                {fmt(stats.monthIncome)}
+              </div>
+            </div>
+            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Monthly Expenses</div>
+              <div className="text-base font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 tabular-nums privacy-mask">
+                {fmt(stats.monthExpense)}
+              </div>
+            </div>
+            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Net Cash Flow</div>
+              <div className={`text-base font-bold font-mono mt-1 tabular-nums privacy-mask ${stats.netCashFlow >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                {stats.netCashFlow >= 0 ? '+' : ''}{fmt(stats.netCashFlow)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Desktop KPI Row (Unchanged) */}
+        <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-            <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between gap-1 text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
               <span className="truncate">Monthly Income</span>
               <TrendingUp className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
             </div>
             <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 sm:mt-1.5 truncate privacy-mask">
               {fmt(stats.monthIncome)}
             </div>
-            <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">{currentYm}</div>
+            <div className="text-[0.625rem] sm:text-[0.6875rem] font-mono text-slate-400 mt-0.5 truncate">{currentYm}</div>
           </div>
 
           <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-            <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between gap-1 text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
               <span className="truncate">Monthly Expenses</span>
               <TrendingDown className="w-3.5 h-3.5 text-rose-500 shrink-0" />
             </div>
             <div className="text-base sm:text-xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 sm:mt-1.5 truncate privacy-mask">
               {fmt(stats.monthExpense)}
             </div>
-            <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate privacy-mask">
+            <div className="text-[0.625rem] sm:text-[0.6875rem] font-mono text-slate-400 mt-0.5 truncate privacy-mask">
               Household: {fmt(stats.householdExpense)}
             </div>
           </div>
 
           <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-            <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between gap-1 text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
               <span className="truncate">Net Cash Flow</span>
               <Wallet className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
             </div>
             <div className={`text-base sm:text-xl font-bold font-mono mt-1 sm:mt-1.5 truncate privacy-mask ${stats.netCashFlow >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
               {stats.netCashFlow >= 0 ? '+' : ''}{fmt(stats.netCashFlow)}
             </div>
-            <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate">
+            <div className="text-[0.625rem] sm:text-[0.6875rem] font-mono text-slate-400 mt-0.5 truncate">
               Savings Rate: <span className="text-emerald-500 font-semibold">{stats.savingsRate}%</span>
             </div>
           </div>
 
           <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-            <div className="flex items-center justify-between gap-1 text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between gap-1 text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
               <span className="truncate">Total Net Worth</span>
               <PiggyBank className="w-3.5 h-3.5 text-amber-500 shrink-0" />
             </div>
             <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 sm:mt-1.5 truncate privacy-mask">
               {fmt(stats.netWorth)}
             </div>
-            <div className="text-[10px] sm:text-[11px] font-mono text-slate-400 mt-0.5 truncate privacy-mask">
+            <div className="text-[0.625rem] sm:text-[0.6875rem] font-mono text-slate-400 mt-0.5 truncate privacy-mask">
               Cash + Investing − Debt
             </div>
           </div>
@@ -606,19 +750,9 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                   <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
                   <Tooltip
-                    formatter={(val) => fmt(Number(val ?? 0))}
+                    wrapperStyle={{ pointerEvents: 'none', zIndex: 20 }}
                     cursor={<RoundedBarCursor isDark={isDark} />}
-                    contentStyle={{
-                      backgroundColor: isDark ? 'rgba(14, 18, 27, 0.75)' : 'rgba(255, 255, 255, 0.75)',
-                      backdropFilter: 'blur(12px) saturate(150%)',
-                      WebkitBackdropFilter: 'blur(12px) saturate(150%)',
-                      border: isDark ? '1px solid #242838' : '1px solid rgba(226, 232, 240, 0.7)',
-                      color: isDark ? '#f4f4f5' : '#0f172a',
-                      borderRadius: '10px',
-                      fontSize: '12px',
-                      fontFamily: 'monospace',
-                      boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
-                    }}
+                    content={(p: any) => <LiquidGlassChartTooltip {...p} valueFormatter={(v) => fmt(v)} />}
                   />
                   <Bar dataKey="income" name="Income" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
                   <Bar dataKey="expense" name="Expenses" fill="#f43f5e" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
@@ -655,7 +789,10 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                           <Cell key={c.name} fill={c.color} stroke="transparent" />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(val) => fmt(Number(val ?? 0))} />
+                      <Tooltip
+                        wrapperStyle={{ pointerEvents: 'none', zIndex: 20 }}
+                        content={(p: any) => <LiquidGlassChartTooltip {...p} valueFormatter={(v) => fmt(v)} />}
+                      />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
@@ -682,8 +819,50 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
 
   // ─── TRANSACTIONS LEDGER TAB ───────────────────────────────────────────────
   if (activeTab === 'fin_transactions') {
+    const groupedMobileTx: Array<{ key: string; label: string; items: typeof filteredTx }> = [];
+    {
+      const map = new Map<string, { key: string; label: string; items: typeof filteredTx }>();
+      for (const t of filteredTx) {
+        const dt = new Date(t.date);
+        const valid = !Number.isNaN(dt.getTime());
+        const key = valid ? `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}` : 'other';
+        const label = valid ? dt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'Other';
+        let g = map.get(key);
+        if (!g) {
+          g = { key, label, items: [] };
+          map.set(key, g);
+          groupedMobileTx.push(g);
+        }
+        g.items.push(t);
+      }
+    }
+
     return (
       <div className="space-y-4">
+        {/* Mobile-Only iOS Large Title + Floating Liquid Glass + Button */}
+        <div className="md:hidden px-1 pt-1 flex items-end justify-between gap-3">
+          <div>
+            <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+              Transactions
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+              {filteredTx.length} entries &bull; Swipe left to delete
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              setTxSheetOpen(true);
+            }}
+            aria-label="Add Transaction"
+            className="relative h-10 w-10 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden shrink-0"
+          >
+            <LiquidGlassLayer variant="dock" className="rounded-full" />
+            <Plus className="relative z-10 w-5 h-5" />
+          </button>
+        </div>
+
         {renderAddTransactionForm()}
 
         <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
@@ -734,45 +913,57 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             </div>
           </div>
 
-          {/* Mobile Card List */}
-          <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
-            {filteredTx.map((t) => (
-              <div key={t.id} className="p-3 flex items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="shrink-0 text-slate-600 dark:text-zinc-300">{getCategoryIcon(t.category)}</div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-xs font-medium text-slate-900 dark:text-white truncate">{t.description}</span>
-                      {t.recurring && (
-                        <Repeat className="w-3 h-3 text-emerald-500 shrink-0" />
-                      )}
-                    </div>
-                    <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
-                      {t.date} &bull; {t.category} &bull; {t.scope}
-                    </div>
+          {/* Mobile Apple Wallet Month-Grouped List (iOS Swipe-to-Delete) */}
+          <div className="sm:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
+            {groupedMobileTx.length === 0 ? (
+              <div className="py-8 text-center text-xs font-mono text-slate-400">
+                No matching transactions found.
+              </div>
+            ) : (
+              groupedMobileTx.map((group) => (
+                <div key={group.key} className="space-y-1.5">
+                  <div className="px-1.5 flex items-center justify-between">
+                    <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+                      {group.label}
+                    </span>
+                    <span className="text-[0.6875rem] font-mono text-slate-400 dark:text-zinc-500">
+                      {group.items.length}
+                    </span>
+                  </div>
+                  <div className="rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
+                    {group.items.map((t) => (
+                      <SwipeToDeleteRow key={t.id} onDelete={() => handleDeleteTx(t.id)}>
+                        <div className="px-3.5 py-3 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="shrink-0 text-slate-600 dark:text-zinc-300">{getCategoryIcon(t.category)}</div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="text-[0.8125rem] font-medium text-slate-900 dark:text-white truncate">{t.description}</span>
+                                {t.recurring && (
+                                  <Repeat className="w-3 h-3 text-emerald-500 shrink-0" />
+                                )}
+                              </div>
+                              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                                {t.date} &bull; {t.category}
+                              </div>
+                            </div>
+                          </div>
+                          <span className={`text-[0.8125rem] font-mono font-bold tabular-nums privacy-mask shrink-0 ${t.type === 'INCOME' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                            {t.type === 'INCOME' ? '+' : '-'}{fmt(t.amount)}
+                          </span>
+                        </div>
+                      </SwipeToDeleteRow>
+                    ))}
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span className={`text-xs font-mono font-bold privacy-mask ${t.type === 'INCOME' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                    {t.type === 'INCOME' ? '+' : '-'}{fmt(t.amount)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteTx(t.id)}
-                    className="p-1.5 text-slate-400 hover:text-rose-500 transition cursor-pointer"
-                    title="Delete entry"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
 
           <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] font-mono uppercase border-b border-slate-200 dark:border-[#1e222d]">
+                <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] font-mono uppercase border-b border-slate-200 dark:border-[#1e222d]">
                   <th className="py-2.5 px-4">Date</th>
                   <th className="py-2.5 px-4">Category</th>
                   <th className="py-2.5 px-4">Description</th>
@@ -795,14 +986,14 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                       <span className="inline-flex items-center space-x-1.5">
                         <span>{t.description}</span>
                         {t.recurring && (
-                          <span title="Recurring monthly" className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-mono bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+                          <span title="Recurring monthly" className="inline-flex items-center px-1.5 py-0.5 rounded text-[0.625rem] font-mono bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
                             <Repeat className="w-2.5 h-2.5 mr-0.5" /> Monthly
                           </span>
                         )}
                       </span>
                     </td>
                     <td className="py-2.5 px-4">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-mono ${
+                      <span className={`px-2 py-0.5 rounded text-[0.625rem] font-mono ${
                         t.scope === 'HOUSEHOLD'
                           ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400'
                           : 'bg-slate-100 text-slate-600 dark:bg-[#1a1e28] dark:text-zinc-300'
@@ -853,7 +1044,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {budgets.map((b, idx) => {
               const spent = stats.catMap.get(b.category) || 0;
               const pct = b.monthlyLimit > 0 ? Math.min(100, Math.round((spent / b.monthlyLimit) * 100)) : 0;
@@ -889,7 +1080,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                       style={{ width: `${pct}%`, backgroundColor: over ? '#f43f5e' : b.color }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[10px] font-mono">
+                  <div className="flex items-center justify-between text-[0.625rem] font-mono">
                     <span className={over ? 'text-rose-500 flex items-center space-x-1' : 'text-emerald-600 dark:text-emerald-400 flex items-center space-x-1'}>
                       {over ? <AlertTriangle className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
                       <span>{over ? `Over by ${fmt(spent - b.monthlyLimit)}` : `${fmt(b.monthlyLimit - spent)} remaining`}</span>
@@ -910,12 +1101,12 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
           {recurringBills.length === 0 ? (
             <p className="text-xs font-mono text-slate-400">No recurring bills added yet.</p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {recurringBills.map((bill) => (
                 <div key={bill.id} className="p-3 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] flex items-center justify-between text-xs">
                   <div className="min-w-0">
                     <div className="font-semibold text-slate-900 dark:text-white truncate">{bill.description}</div>
-                    <div className="text-[10px] font-mono text-slate-400">{bill.category}</div>
+                    <div className="text-[0.625rem] font-mono text-slate-400">{bill.category}</div>
                   </div>
                   <span className="font-mono font-bold text-rose-500 privacy-mask shrink-0 ml-2">{fmt(bill.amount)}/mo</span>
                 </div>
@@ -983,55 +1174,55 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
     return (
       <div className="space-y-4">
         {/* KPI Row */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
               <span>Total Debt Balance</span>
               <CreditCard className="w-3.5 h-3.5 text-rose-500" />
             </div>
             <div className="text-xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-1.5 privacy-mask">
               {fmt(totalDebtBalance)}
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+            <div className="text-[0.6875rem] font-mono text-slate-400 mt-0.5">
               Weighted APR: <span className="font-semibold text-slate-700 dark:text-zinc-300">{weightedApr}%</span>
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
               <span>Monthly Payment</span>
               <Wallet className="w-3.5 h-3.5 text-emerald-500" />
             </div>
             <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1.5 privacy-mask">
               {fmt(totalMinPayments + extraMonthly)}
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5 privacy-mask">
+            <div className="text-[0.6875rem] font-mono text-slate-400 mt-0.5 privacy-mask">
               Min {fmt(totalMinPayments)} + Extra {fmt(extraMonthly)}
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
               <span>Debt-Free Target</span>
               <Flame className="w-3.5 h-3.5 text-amber-500" />
             </div>
             <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1.5">
               {payoffLabel}
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+            <div className="text-[0.6875rem] font-mono text-slate-400 mt-0.5">
               {accelerated.months} mos ({monthsSaved} mos faster)
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
               <span>Interest Saved</span>
               <TrendingDown className="w-3.5 h-3.5 text-emerald-500" />
             </div>
             <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1.5 privacy-mask">
               {fmt(interestSaved)}
             </div>
-            <div className="text-[11px] font-mono text-slate-400 mt-0.5 privacy-mask">
+            <div className="text-[0.6875rem] font-mono text-slate-400 mt-0.5 privacy-mask">
               Total Interest: {fmt(accelerated.totalInterest)}
             </div>
           </div>
@@ -1045,32 +1236,18 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             </h2>
 
             <div className="space-y-1.5">
-              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Strategy</div>
-              <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-[#141720] p-0.5 rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => setDebtStrategy('AVALANCHE')}
-                  className={`py-1.5 rounded-md text-xs font-mono transition cursor-pointer ${
-                    debtStrategy === 'AVALANCHE'
-                      ? 'bg-white dark:bg-[#202738] text-emerald-600 dark:text-emerald-400 font-semibold shadow-xs'
-                      : 'text-slate-600 dark:text-zinc-400'
-                  }`}
-                >
-                  Avalanche (APR)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDebtStrategy('SNOWBALL')}
-                  className={`py-1.5 rounded-md text-xs font-mono transition cursor-pointer ${
-                    debtStrategy === 'SNOWBALL'
-                      ? 'bg-white dark:bg-[#202738] text-emerald-600 dark:text-emerald-400 font-semibold shadow-xs'
-                      : 'text-slate-600 dark:text-zinc-400'
-                  }`}
-                >
-                  Snowball (Bal)
-                </button>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Strategy</div>
+              <SegmentedControl
+                fullWidth
+                size="sm"
+                value={debtStrategy}
+                onChange={setDebtStrategy}
+                options={[
+                  { id: 'AVALANCHE', label: 'Avalanche (APR)' },
+                  { id: 'SNOWBALL', label: 'Snowball (Bal)' }
+                ]}
+              />
+              <p className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">
                 {debtStrategy === 'AVALANCHE'
                   ? 'Targets highest interest rate first to minimize total interest paid.'
                   : 'Targets smallest balance first to eliminate individual loans faster.'}
@@ -1091,7 +1268,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                 onChange={(e) => setExtraMonthly(Number(e.target.value))}
                 className="w-full accent-emerald-500 cursor-pointer"
               />
-              <div className="flex justify-between text-[10px] font-mono text-slate-400">
+              <div className="flex justify-between text-[0.625rem] font-mono text-slate-400">
                 <span>{curr}0</span>
                 <span>{curr}1,000</span>
                 <span>{curr}2,000</span>
@@ -1116,15 +1293,18 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                   <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(m) => `${m}m`} />
                   <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
                   <Tooltip
-                    formatter={(val, name) => [fmt(Number(val ?? 0)), name === 'accelerated' ? `${debtStrategy} (+Extra)` : 'Minimums Only']}
-                    labelFormatter={(m) => `Month ${m}`}
-                    contentStyle={{
-                      backgroundColor: isDark ? '#12141a' : '#ffffff',
-                      borderColor: isDark ? '#242838' : '#e2e8f0',
-                      borderRadius: '10px',
-                      fontSize: '12px',
-                      fontFamily: 'monospace'
-                    }}
+                    wrapperStyle={{ pointerEvents: 'none', zIndex: 20 }}
+                    content={(p: any) => (
+                      <LiquidGlassChartTooltip
+                        {...p}
+                        label={p.label !== undefined ? `Month ${p.label}` : undefined}
+                        payload={p.payload?.map((entry: any) => ({
+                          ...entry,
+                          name: entry.dataKey === 'accelerated' ? `${debtStrategy} (+Extra)` : 'Minimums Only'
+                        }))}
+                        valueFormatter={(v) => fmt(v)}
+                      />
+                    )}
                   />
                   <Area type="monotone" dataKey="baseline" stroke="#94a3b8" strokeDasharray="4 4" fill="none" strokeWidth={1.6} isAnimationActive animationDuration={750} animationEasing="ease-out" connectNulls />
                   <Area type="monotone" dataKey="accelerated" stroke="#10b981" fill="url(#debtAccGrad)" strokeWidth={2.2} isAnimationActive animationDuration={750} animationEasing="ease-out" />
@@ -1137,7 +1317,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
         {/* Add Loan / Mortgage Form */}
         <form
           onSubmit={handleAddDebt}
-          className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5"
+          className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
         >
           <input
             type="text"
@@ -1196,12 +1376,12 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
         </form>
 
         {/* Active Loans List */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {debts.map((d) => (
             <div key={d.id} className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex items-center justify-between">
               <div className="space-y-1">
                 <div className="flex items-center space-x-2">
-                  <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#1a1e28] text-slate-500 dark:text-zinc-400">
+                  <span className="text-[0.625rem] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#1a1e28] text-slate-500 dark:text-zinc-400">
                     {d.type.replace('_', ' ')}
                   </span>
                   <span className="text-sm font-semibold text-slate-900 dark:text-white">{d.name}</span>
@@ -1232,27 +1412,27 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
   // ─── SAVINGS & NET WORTH TAB ───────────────────────────────────────────────
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Cash &amp; Savings Accounts</div>
+          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Cash &amp; Savings Accounts</div>
           <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 sm:mt-1.5 truncate privacy-mask">{fmt(stats.cashAssets)}</div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Investing Portfolio (Live)</div>
+          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Investing Portfolio (Live)</div>
           <div className="text-base sm:text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 sm:mt-1.5 truncate privacy-mask">{fmt(investingTotalValue)}</div>
         </div>
         <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[9px] sm:text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Combined Net Worth</div>
+          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Combined Net Worth</div>
           <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 sm:mt-1.5 truncate privacy-mask">{fmt(stats.netWorth)}</div>
           {stats.totalDebt > 0 && (
-            <div className="text-[10px] font-mono text-rose-500 mt-0.5 truncate privacy-mask">Debt: -{fmt(stats.totalDebt)}</div>
+            <div className="text-[0.625rem] font-mono text-rose-500 mt-0.5 truncate privacy-mask">Debt: -{fmt(stats.totalDebt)}</div>
           )}
         </div>
       </div>
 
       <form
         onSubmit={handleAddAccount}
-        className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs grid grid-cols-1 sm:grid-cols-4 gap-2.5"
+        className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs grid grid-cols-1 sm:grid-cols-4 gap-3"
       >
         <input
           type="text"
@@ -1289,11 +1469,11 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
         </button>
       </form>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {accounts.map((acc) => (
           <div key={acc.id} className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex items-center justify-between">
             <div>
-              <div className="text-[10px] font-mono uppercase text-slate-400">{acc.type}</div>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-400">{acc.type}</div>
               <div className="text-sm font-semibold text-slate-900 dark:text-white">{acc.name}</div>
               <div className={`text-base font-bold font-mono mt-1 privacy-mask ${acc.type === 'DEBT' ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
                 {acc.type === 'DEBT' ? '-' : ''}{fmt(acc.balance)}

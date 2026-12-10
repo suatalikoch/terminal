@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Scale, Sparkles, Calculator } from 'lucide-react';
 import { PortfolioSummary, RebalanceAction, RebalanceTarget } from '../types';
 import { ApiService } from '../services/api';
 import { HoldingLogo } from './HoldingLogo';
+import { LiquidGlassLayer } from './LiquidGlass';
 import { hapticSelection, hapticTap } from '../utils/haptics';
 
 interface RebalancerViewProps {
@@ -61,8 +63,21 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
     runCalculation(next, additionalCash);
   };
 
+  const isBalanced = Math.abs(totalTargetPct - 100) <= 0.5;
+  const remainingPct = Number((100 - totalTargetPct).toFixed(1));
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-16 md:pb-0">
+      {/* Mobile-Only iOS Large Title */}
+      <div className="md:hidden px-1 pt-1">
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+          Rebalancer
+        </h1>
+        <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+          Adjust target weights &amp; compute orders
+        </p>
+      </div>
+
       <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center space-x-2">
@@ -72,7 +87,7 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
             </h2>
           </div>
 
-          <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar gap-2">
+          <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar apple-scroll-peek pr-6 sm:pr-0 gap-2">
             {([
               { id: 'CORE_GROWTH', label: 'Core Growth' },
               { id: 'DIVIDEND', label: 'Dividend Weighted' },
@@ -95,7 +110,7 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
           <div className="space-y-1">
-            <label className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            <label className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
               New Cash Deposit ({curr.trim()})
             </label>
             <input
@@ -133,16 +148,16 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
             return (
               <div key={act.ticker} className="p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     <HoldingLogo ticker={act.ticker} logoUrl={pos?.logoUrl} name={act.name} />
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{act.name}</div>
-                      <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">
+                      <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400">
                         {act.ticker} &bull; Curr {act.currentPercent}%
                       </div>
                     </div>
                   </div>
-                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold shrink-0 border ${
+                  <span className={`px-2 py-0.5 rounded-md text-[0.625rem] font-mono font-semibold shrink-0 border ${
                     act.action === 'BUY'
                       ? 'text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/80 dark:border-emerald-800/80'
                       : act.action === 'SELL'
@@ -154,7 +169,7 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
                 </div>
 
                 <div className="flex items-center justify-between gap-2 font-mono text-xs">
-                  <label className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-zinc-400">
+                  <label className="flex items-center gap-1.5 text-[0.625rem] text-slate-500 dark:text-zinc-400">
                     <span>Target %</span>
                     <input
                       type="number"
@@ -173,7 +188,7 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
                     <div className={`font-semibold privacy-mask ${act.differenceValue >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                       {act.differenceValue >= 0 ? '+' : ''}{fmt(act.differenceValue)}
                     </div>
-                    <div className="text-[10px] text-slate-500 dark:text-zinc-400 privacy-mask">
+                    <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400 privacy-mask">
                       Est. {act.estimatedShares} sh
                     </div>
                   </div>
@@ -186,7 +201,7 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
         <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] font-mono uppercase tracking-wider border-b border-slate-200 dark:border-[#1e222d]">
+              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] font-mono uppercase tracking-wider border-b border-slate-200 dark:border-[#1e222d]">
                 <th className="py-2.5 px-3.5">Holding</th>
                 <th className="py-2.5 px-3.5 text-right">Current %</th>
                 <th className="py-2.5 px-3.5 text-right">Target %</th>
@@ -206,7 +221,7 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
                         <HoldingLogo ticker={act.ticker} logoUrl={pos?.logoUrl} name={act.name} />
                         <div>
                           <div className="font-semibold text-slate-900 dark:text-white leading-tight">{act.name}</div>
-                          <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">{act.ticker}</div>
+                          <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">{act.ticker}</div>
                         </div>
                       </div>
                     </td>
@@ -229,7 +244,7 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
                       {act.differenceValue >= 0 ? '+' : ''}{fmt(act.differenceValue)}
                     </td>
                     <td className="py-2.5 px-3.5 text-center">
-                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
+                      <span className={`px-2 py-0.5 rounded-md text-[0.625rem] font-semibold border ${
                         act.action === 'BUY'
                           ? 'text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/80 dark:border-emerald-800/80'
                           : act.action === 'SELL'
@@ -249,6 +264,46 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
           </table>
         </div>
       </div>
+
+      {/* Mobile-Only Portaled Floating Liquid Glass Allocation Pill */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <div className="md:hidden fixed left-4 right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 pointer-events-none flex justify-center">
+            <div className="pointer-events-auto relative w-full max-w-sm rounded-full px-4 py-2 shadow-[0_14px_36px_-8px_rgba(0,0,0,0.42)] flex items-center justify-between gap-3 overflow-hidden">
+              <LiquidGlassLayer variant="dock" className="rounded-full" />
+              <div className="relative z-10 flex items-center gap-2 min-w-0 font-mono">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    isBalanced ? 'bg-emerald-500' : 'bg-amber-500'
+                  }`}
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white tabular-nums">
+                    Total: {totalTargetPct}%
+                  </div>
+                  {!isBalanced && (
+                    <div className="text-[0.625rem] text-amber-600 dark:text-amber-400 tabular-nums">
+                      {remainingPct > 0 ? `${remainingPct}% unallocated` : `${Math.abs(remainingPct)}% over`}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  hapticTap();
+                  void runCalculation();
+                }}
+                className="relative z-10 px-3.5 py-1.5 rounded-full bg-sky-500 text-white font-semibold text-xs inline-flex items-center gap-1.5 active:scale-[0.95] transition cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                <span>{loading ? '...' : 'Compute'}</span>
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

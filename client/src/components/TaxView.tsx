@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from 'recharts';
-import { Receipt, RefreshCw, Search, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { Receipt, RefreshCw, Search, ArrowUpDown, ArrowUp, ArrowDown, SlidersHorizontal } from 'lucide-react';
 import { ApiService } from '../services/api';
 import { DividendRecord, OrderRecord } from '../types';
 import { useTheme } from '../context/ThemeContext';
@@ -8,8 +8,12 @@ import { TablePagination } from './TablePagination';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
 import { RoundedBarCursor } from './RoundedBarCursor';
+import { LiquidGlassChartTooltip, LiquidGlassLayer } from './LiquidGlass';
 import { HoldingLogo } from './HoldingLogo';
 import { SegmentedControl } from './SegmentedControl';
+import { GlassPopover } from './GlassOverlay';
+import { MobileSkeleton } from './AppleMotion';
+import { hapticTap } from '../utils/haptics';
 
 interface TaxViewProps {
   currency: string;
@@ -59,6 +63,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
   const [sortKey, setSortKey] = useState<DisposalSortKey | null>(null);
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
   const [{ capGainsRate, divTaxRate }, setRates] = useState(loadTaxRates);
+  const [ratesSheetOpen, setRatesSheetOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const { resolvedTheme } = useTheme();
@@ -275,22 +280,119 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
 
   if (loading) {
     return (
-      <div className="h-64 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
-        <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
-        <span>Computing FIFO realized gains &amp; tax report...</span>
-      </div>
+      <>
+        <MobileSkeleton variant="chart" />
+        <div className="hidden md:flex h-64 items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
+          <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
+          <span>Computing FIFO realized gains &amp; tax report...</span>
+        </div>
+      </>
     );
   }
 
   return (
     <div className="space-y-4">
+      {/* Mobile-Only iOS Large Title + Liquid Glass Tax Rates Pill */}
+      <div className="md:hidden px-1 pt-1 flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+            Tax &amp; Revenue
+          </h1>
+          <p className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-0.5">
+            FIFO &bull; {capGainsRate}% cap / {divTaxRate}% div
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            setRatesSheetOpen(true);
+          }}
+          className="relative px-3.5 py-2 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.95] transition-transform overflow-hidden shrink-0"
+        >
+          <LiquidGlassLayer variant="dock" className="rounded-full" />
+          <SlidersHorizontal className="relative z-10 w-3.5 h-3.5" />
+          <span className="relative z-10">Tax Rates</span>
+        </button>
+      </div>
+
+      {/* Mobile-Only Portaled Liquid Glass Tax Rates Sheet */}
+      <GlassPopover
+        open={ratesSheetOpen}
+        onClose={() => setRatesSheetOpen(false)}
+        title="Tax Rate Assumptions"
+        contentClassName="space-y-3"
+      >
+        <div className="grid grid-cols-2 gap-3 text-xs font-mono">
+          <label className="space-y-1 text-slate-600 dark:text-zinc-300">
+            <span>Cap Gains Tax %</span>
+            <input
+              type="number"
+              min={0}
+              max={60}
+              step={0.5}
+              value={capGainsRate}
+              onChange={(e) => setRates((r) => ({ ...r, capGainsRate: Math.max(0, Math.min(60, Number(e.target.value) || 0)) }))}
+              className="w-full rounded-xl px-3 py-2.5 border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+            />
+          </label>
+          <label className="space-y-1 text-slate-600 dark:text-zinc-300">
+            <span>Dividend Tax %</span>
+            <input
+              type="number"
+              min={0}
+              max={60}
+              step={0.5}
+              value={divTaxRate}
+              onChange={(e) => setRates((r) => ({ ...r, divTaxRate: Math.max(0, Math.min(60, Number(e.target.value) || 0)) }))}
+              className="w-full rounded-xl px-3 py-2.5 border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+            />
+          </label>
+        </div>
+        <button
+          type="button"
+          onClick={() => setRatesSheetOpen(false)}
+          className="w-full py-2.5 rounded-xl bg-sky-500 text-white font-semibold text-sm active:scale-[0.98] transition cursor-pointer"
+        >
+          Done
+        </button>
+      </GlassPopover>
+
+      {/* Mobile-Only Horizontal Half-Card Peek KPI Strip */}
+      <div className="md:hidden apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+        <div className="w-[45vw] min-w-[154px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Realized Gains</div>
+          <div className={`text-base font-bold font-mono mt-1 tabular-nums privacy-mask ${totalRealizedGain >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+            {totalRealizedGain >= 0 ? '+' : ''}{fmt(totalRealizedGain)}
+          </div>
+        </div>
+        <div className="w-[45vw] min-w-[154px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Est. Tax</div>
+          <div className="text-base font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 tabular-nums privacy-mask">
+            {fmt(estTax)}
+          </div>
+        </div>
+        <div className="w-[45vw] min-w-[154px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Net After-Tax</div>
+          <div className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums privacy-mask">
+            {fmt(netAfterTax)}
+          </div>
+        </div>
+        <div className="w-[45vw] min-w-[154px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Dividends</div>
+          <div className="text-base font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 tabular-nums privacy-mask">
+            +{fmt(totalDividends)}
+          </div>
+        </div>
+      </div>
+
       {/* Controls & Tax Rate Config */}
-      <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div className="p-3 sm:p-4 rounded-2xl sm:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar items-center gap-1.5">
           <button
             type="button"
             onClick={() => setSelectedYear('ALL')}
-            className={`px-2.5 py-1 rounded-md text-[11px] font-mono shrink-0 whitespace-nowrap transition cursor-pointer ${
+            className={`px-2.5 py-1 rounded-md text-[0.6875rem] font-mono shrink-0 whitespace-nowrap transition cursor-pointer ${
               selectedYear === 'ALL'
                 ? 'bg-sky-500 text-white font-semibold'
                 : 'bg-slate-100 dark:bg-[#141720] text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
@@ -303,7 +405,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
               key={yr}
               type="button"
               onClick={() => setSelectedYear(String(yr))}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-mono shrink-0 whitespace-nowrap transition cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-[0.6875rem] font-mono shrink-0 whitespace-nowrap transition cursor-pointer ${
                 selectedYear === String(yr)
                   ? 'bg-sky-500 text-white font-semibold'
                   : 'bg-slate-100 dark:bg-[#141720] text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
@@ -314,7 +416,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
+        <div className="hidden md:flex flex-wrap items-center gap-3 text-xs font-mono">
           <label className="flex items-center space-x-1.5 text-slate-500 dark:text-zinc-400">
             <span>Cap Gains Tax %</span>
             <input
@@ -342,28 +444,28 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+      {/* Desktop KPI Cards (Unchanged) */}
+      <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Realized Gains (FIFO)</div>
+          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Realized Gains (FIFO)</div>
           <div className={`text-base sm:text-xl font-bold font-mono mt-1 truncate privacy-mask ${totalRealizedGain >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
             {totalRealizedGain >= 0 ? '+' : ''}{fmt(totalRealizedGain)}
           </div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Taxable Dividends</div>
+          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Taxable Dividends</div>
           <div className="text-base sm:text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 truncate privacy-mask">
             +{fmt(totalDividends)}
           </div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Est. Tax Liability</div>
+          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Est. Tax Liability</div>
           <div className="text-base sm:text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 truncate privacy-mask">
             {fmt(estTax)}
           </div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Net After-Tax Income</div>
+          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Net After-Tax Income</div>
           <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 truncate privacy-mask">
             {fmt(netAfterTax)}
           </div>
@@ -387,22 +489,11 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
                 <YAxis orientation="right" width={44} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v}`} />
                 <Tooltip
                   position={isMobile ? { y: 4 } : undefined}
-                  wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
+                  wrapperStyle={{ pointerEvents: 'none', zIndex: 20 }}
                   cursor={<RoundedBarCursor isDark={isDark} />}
-                  formatter={(value: any) => fmt(Number(value) || 0)}
-                  contentStyle={{
-                    backgroundColor: isDark ? 'rgba(14, 18, 27, 0.75)' : 'rgba(255, 255, 255, 0.75)',
-                    backdropFilter: 'blur(12px) saturate(150%)',
-                    WebkitBackdropFilter: 'blur(12px) saturate(150%)',
-                    borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.7)',
-                    borderRadius: '0.75rem',
-                    fontSize: '12px',
-                    fontFamily: 'monospace',
-                    color: isDark ? '#f4f4f5' : '#0f172a',
-                    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
-                  }}
+                  content={(p: any) => <LiquidGlassChartTooltip {...p} valueFormatter={(v) => fmt(v)} />}
                 />
-                <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '11px', fontFamily: 'monospace' }} />
+                <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '0.6875rem', fontFamily: 'monospace' }} />
                 <Bar dataKey="realizedGain" name="Realized Gains" fill="#10b981" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
                 <Bar dataKey="dividends" name="Dividends" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={650} animationEasing="ease-out" />
               </BarChart>
@@ -418,7 +509,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
             <h2 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
               Realized Disposals (FIFO)
             </h2>
-            <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+            <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
               {tableEvents.length}
             </span>
           </div>
@@ -454,13 +545,13 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
               <div
                 key={e.id}
                 onClick={() => onSelectStock(e.ticker)}
-                className="p-3 flex items-center justify-between gap-2.5 active:bg-slate-50 dark:active:bg-[#141720] cursor-pointer transition"
+                className="p-3 flex items-center justify-between gap-3 active:bg-slate-50 dark:active:bg-[#141720] cursor-pointer transition"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <HoldingLogo ticker={e.ticker} logoUrl={e.logoUrl} name={e.name} />
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{e.name}</div>
-                    <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                    <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
                       {e.ticker} &bull; {new Date(e.date).toLocaleDateString()} &bull; <span className="privacy-mask">{e.qty.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span> sh
                     </div>
                   </div>
@@ -469,7 +560,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
                   <div className={`text-xs font-semibold privacy-mask ${e.gain >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
                     {e.gain >= 0 ? '+' : ''}{fmt(e.gain)}
                   </div>
-                  <div className="text-[10px] text-slate-400 privacy-mask">
+                  <div className="text-[0.625rem] text-slate-400 privacy-mask">
                     {fmt(e.proceeds)} / {fmt(e.costBasis)}
                   </div>
                 </div>
@@ -485,7 +576,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
         <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
-              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
+              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] uppercase border-b border-slate-200 dark:border-[#1e222d]">
                 <th onClick={() => handleSort('date')} className="py-2.5 px-4 cursor-pointer hover:text-slate-900 dark:hover:text-white">
                   <div className="flex items-center space-x-1">
                     <span>Date</span>
@@ -540,7 +631,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
                         <HoldingLogo ticker={e.ticker} logoUrl={e.logoUrl} name={e.name} />
                         <div>
                           <div className="font-semibold text-slate-900 dark:text-white">{e.name}</div>
-                          <div className="text-[10px] text-slate-400">{e.ticker}</div>
+                          <div className="text-[0.625rem] text-slate-400">{e.ticker}</div>
                         </div>
                       </div>
                     </td>

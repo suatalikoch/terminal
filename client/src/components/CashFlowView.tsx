@@ -8,7 +8,9 @@ import { TablePagination } from './TablePagination';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
 import { RoundedBarCursor } from './RoundedBarCursor';
+import { LiquidGlassLayer } from './LiquidGlass';
 import { SegmentedControl } from './SegmentedControl';
+import { MobileSkeleton } from './AppleMotion';
 
 interface CashFlowViewProps {
   currency: string;
@@ -151,37 +153,95 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
 
   if (loading) {
     return (
-      <div className="h-64 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
-        <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
-        <span>Loading cash flow ledger...</span>
-      </div>
+      <>
+        <MobileSkeleton variant="chart" />
+        <div className="hidden md:flex h-64 items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
+          <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
+          <span>Loading cash flow ledger...</span>
+        </div>
+      </>
     );
+  }
+
+  // Apple Wallet-style monthly grouping for mobile cash transactions
+  const groupedMobileCash: Array<{ key: string; label: string; items: typeof paginated }> = [];
+  {
+    const map = new Map<string, { key: string; label: string; items: typeof paginated }>();
+    for (const tx of paginated) {
+      const dt = new Date(tx.dateTime);
+      const valid = !Number.isNaN(dt.getTime());
+      const key = valid ? `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}` : 'other';
+      const label = valid ? dt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'Other';
+      let g = map.get(key);
+      if (!g) {
+        g = { key, label, items: [] };
+        map.set(key, g);
+        groupedMobileCash.push(g);
+      }
+      g.items.push(tx);
+    }
   }
 
   return (
     <div className="space-y-4">
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+      {/* Mobile-Only Apple Wallet Cash Flow Hero + Half-Card Peek Strip */}
+      <div className="md:hidden px-1 pt-1 space-y-3">
+        <div>
+          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+            Cash Flow
+          </h1>
+          <div className={`text-[2rem] leading-none font-bold font-mono tracking-tight tabular-nums privacy-mask mt-2 ${netFlow >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-rose-500'}`}>
+            {netFlow >= 0 ? '+' : ''}{fmt(netFlow)}
+          </div>
+          <div className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-1">
+            Net Contributed &bull; {transactions.length} transfers
+          </div>
+        </div>
+
+        <div className="apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="w-[45vw] min-w-[154px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Total Deposits</div>
+            <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums privacy-mask">
+              +{fmt(totalDeposits)}
+            </div>
+          </div>
+          <div className="w-[45vw] min-w-[154px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Withdrawals</div>
+            <div className="text-base font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 tabular-nums privacy-mask">
+              -{fmt(totalWithdrawals)}
+            </div>
+          </div>
+          <div className="w-[45vw] min-w-[154px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Transfers</div>
+            <div className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
+              {transactions.length}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop KPI Cards (Unchanged) */}
+      <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Total Deposits</div>
+          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Total Deposits</div>
           <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 truncate privacy-mask">
             +{fmt(totalDeposits)}
           </div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Total Withdrawals</div>
+          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Total Withdrawals</div>
           <div className="text-base sm:text-xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 truncate privacy-mask">
             -{fmt(totalWithdrawals)}
           </div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Net Cash Contributed</div>
+          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Net Cash Contributed</div>
           <div className={`text-base sm:text-xl font-bold font-mono mt-1 truncate privacy-mask ${netFlow >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-rose-500'}`}>
             {netFlow >= 0 ? '+' : ''}{fmt(netFlow)}
           </div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Transactions</div>
+          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Transactions</div>
           <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 truncate">
             {transactions.length}
           </div>
@@ -211,10 +271,13 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
                     if (!active || !payload?.length) return null;
                     const pt = payload[0].payload;
                     return (
-                      <div className="p-2 rounded-lg border text-xs font-mono shadow-lg bg-white/95 dark:bg-[#12141a]/95 border-slate-200 dark:border-[#242838]">
-                        <div className="text-[10px] text-slate-500 dark:text-zinc-400">{pt.month}</div>
-                        <div className={`font-semibold privacy-mask ${pt.net >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                          {pt.net >= 0 ? '+' : ''}{fmt(pt.net)}
+                      <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] overflow-hidden">
+                        <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
+                        <div className="relative z-10">
+                          <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400">{pt.month}</div>
+                          <div className={`font-semibold privacy-mask ${pt.net >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                            {pt.net >= 0 ? '+' : ''}{fmt(pt.net)}
+                          </div>
                         </div>
                       </div>
                     );
@@ -238,7 +301,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
             <h2 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
               Cash Transactions
             </h2>
-            <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+            <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
               {filtered.length}
             </span>
           </div>
@@ -269,38 +332,56 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
           </div>
         </div>
 
-        {/* Mobile Card List */}
-        <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
-          {paginated.length > 0 ? (
-            paginated.map((tx) => {
-              const isWithdraw = tx.type.toUpperCase().includes('WITHDRAW') || tx.amount < 0;
-              return (
-                <div key={tx.id} className="p-3 flex items-center justify-between gap-2.5">
-                  <div className="min-w-0">
-                    <span
-                      className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${
-                        isWithdraw
-                          ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
-                          : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                      }`}
-                    >
-                      {isWithdraw ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownLeft className="w-3 h-3" />}
-                      <span>{tx.type}</span>
-                    </span>
-                    <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-1">
-                      {new Date(tx.dateTime).toLocaleDateString()} &bull; {String(tx.id)}
-                    </div>
-                  </div>
-                  <div
-                    className={`text-xs font-mono font-semibold shrink-0 privacy-mask ${
-                      isWithdraw ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
-                    }`}
-                  >
-                    {isWithdraw ? '-' : '+'}{fmt(Math.abs(tx.amount))}
-                  </div>
+        {/* Mobile Apple Wallet-Style Month-Grouped Cash Ledger */}
+        <div className="sm:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
+          {groupedMobileCash.length > 0 ? (
+            groupedMobileCash.map((group) => (
+              <div key={group.key} className="space-y-1.5">
+                <div className="px-1.5 flex items-center justify-between">
+                  <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+                    {group.label}
+                  </span>
+                  <span className="text-[0.6875rem] font-mono text-slate-400 dark:text-zinc-500">
+                    {group.items.length}
+                  </span>
                 </div>
-              );
-            })
+                <div className="rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
+                  {group.items.map((tx) => {
+                    const isWithdraw = tx.type.toUpperCase().includes('WITHDRAW') || tx.amount < 0;
+                    const dt = new Date(tx.dateTime);
+                    const shortDate = !Number.isNaN(dt.getTime())
+                      ? dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+                      : tx.dateTime;
+                    return (
+                      <div key={tx.id} className="px-3.5 py-3 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <span
+                            className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[0.625rem] font-mono font-semibold ${
+                              isWithdraw
+                                ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                                : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                            }`}
+                          >
+                            {isWithdraw ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownLeft className="w-3 h-3" />}
+                            <span>{tx.type}</span>
+                          </span>
+                          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 truncate mt-1">
+                            {shortDate} &bull; {String(tx.id)}
+                          </div>
+                        </div>
+                        <div
+                          className={`text-[0.8125rem] font-mono font-bold tabular-nums shrink-0 privacy-mask ${
+                            isWithdraw ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {isWithdraw ? '-' : '+'}{fmt(Math.abs(tx.amount))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
           ) : (
             <div className="py-8 text-center text-xs font-mono text-slate-400">No cash transactions found.</div>
           )}
@@ -309,7 +390,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
         <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
-              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
+              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] uppercase border-b border-slate-200 dark:border-[#1e222d]">
                 <th onClick={() => handleSort('dateTime')} className="py-2.5 px-4 cursor-pointer hover:text-slate-900 dark:hover:text-white">
                   <div className="flex items-center space-x-1">
                     <span>Date</span>
@@ -347,7 +428,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
                       </td>
                       <td className="py-2.5 px-4">
                         <span
-                          className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-semibold ${
+                          className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[0.625rem] font-semibold ${
                             isWithdraw
                               ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
                               : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
@@ -357,7 +438,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
                           <span>{tx.type}</span>
                         </span>
                       </td>
-                      <td className="py-2.5 px-4 text-slate-500 dark:text-zinc-400 truncate max-w-[200px]">
+                      <td className="py-2.5 px-4 text-slate-500 dark:text-zinc-400 truncate max-w-48">
                         {String(tx.id)}
                       </td>
                       <td

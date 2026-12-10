@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { NavTab } from './Sidebar';
 import { WebsiteLayout, WebsitePage } from './WebsiteLayout';
+import { SegmentedControl } from './SegmentedControl';
 
 interface LandingPageProps {
   onNavigatePage: (page: WebsitePage) => void;
@@ -125,7 +126,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigatePage, onEnte
     <WebsiteLayout currentPage="home" onNavigatePage={onNavigatePage} onEnter={onEnter}>
         {/* Hero Section */}
         <section className="max-w-6xl mx-auto px-4 sm:px-8 pt-12 sm:pt-20 pb-12 sm:pb-16 text-center">
-          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] text-[11px] font-medium text-slate-600 dark:text-zinc-400 mb-6">
+          <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] text-[0.6875rem] font-medium text-slate-600 dark:text-zinc-400 mb-6">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
             <span>Local-First Portfolio Workspace • Live &amp; Demo Mode</span>
           </div>
@@ -166,27 +167,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigatePage, onEnte
                 <span className="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-[#242838]" />
                 <span className="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-[#242838]" />
                 <span className="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-[#242838]" />
-                <span className="ml-2 text-[11px] font-mono text-slate-500 dark:text-zinc-400">
-                  terminal / sample-workspace
+                <span className="ml-2 text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">
+                  terminal / sample-workspace (illustrative demo data)
                 </span>
               </div>
 
               {/* Segmented Control */}
-              <div className="bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5 flex items-center space-x-0.5">
-                {PREVIEW_TABS.map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setPreviewTab(tab.id)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] transition cursor-pointer ${
-                      previewTab === tab.id
-                        ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                size="xs"
+                value={previewTab}
+                onChange={setPreviewTab}
+                options={PREVIEW_TABS}
+              />
             </div>
 
             {/* Preview Body */}
@@ -194,49 +186,49 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigatePage, onEnte
               {/* KPI Strip */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <div className="text-[0.625rem] font-medium uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Portfolio Value
                   </div>
                   <div className="mt-1 text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                     €142,180.50
                   </div>
-                  <div className="mt-0.5 text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
+                  <div className="mt-0.5 text-[0.6875rem] font-mono text-emerald-600 dark:text-emerald-400">
                     +€21,490.20 (+17.8%)
                   </div>
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <div className="text-[0.625rem] font-medium uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Projected Dividends
                   </div>
                   <div className="mt-1 text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                     €3,140.00
                   </div>
-                  <div className="mt-0.5 text-[11px] font-mono text-amber-600 dark:text-amber-400">
+                  <div className="mt-0.5 text-[0.6875rem] font-mono text-amber-600 dark:text-amber-400">
                     2.21% avg yield
                   </div>
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <div className="text-[0.625rem] font-medium uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Diversification
                   </div>
                   <div className="mt-1 text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                     84 / 100
                   </div>
-                  <div className="mt-0.5 text-[11px] font-mono text-sky-600 dark:text-sky-400">
+                  <div className="mt-0.5 text-[0.6875rem] font-mono text-sky-600 dark:text-sky-400">
                     6 sectors • 18 holdings
                   </div>
                 </div>
 
                 <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <div className="text-[0.625rem] font-medium uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Free Cash
                   </div>
                   <div className="mt-1 text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                     €4,850.00
                   </div>
-                  <div className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-zinc-400">
+                  <div className="mt-0.5 text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">
                     Ready to deploy
                   </div>
                 </div>
@@ -251,7 +243,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigatePage, onEnte
                     </span>
                     <button
                       onClick={() => onEnter('overview')}
-                      className="text-[11px] font-medium text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                      className="text-[0.6875rem] font-medium text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
                     >
                       Open live view →
                     </button>
@@ -259,7 +251,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigatePage, onEnte
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
-                        <tr className="border-b border-slate-200 dark:border-[#1e222d] text-[10px] font-semibold uppercase tracking-wider font-mono text-slate-500 dark:text-zinc-400">
+                        <tr className="border-b border-slate-200 dark:border-[#1e222d] text-[0.625rem] font-semibold uppercase tracking-wider font-mono text-slate-500 dark:text-zinc-400">
                           <th className="py-2.5 px-3.5">Ticker</th>
                           <th className="py-2.5 px-3.5 hidden sm:table-cell">Asset</th>
                           <th className="py-2.5 px-3.5 text-right">Weight</th>
@@ -309,7 +301,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigatePage, onEnte
                       <span className="text-xs font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
                         Sector Exposure
                       </span>
-                      <span className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">100% allocated</span>
+                      <span className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">100% allocated</span>
                     </div>
                     {[
                       { name: 'Broad Index ETFs', pct: 42, color: 'bg-sky-500' },
@@ -318,7 +310,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigatePage, onEnte
                       { name: 'Healthcare & Cash', pct: 10, color: 'bg-amber-500' }
                     ].map((s) => (
                       <div key={s.name} className="space-y-1">
-                        <div className="flex justify-between text-[11px]">
+                        <div className="flex justify-between text-[0.6875rem]">
                           <span className="text-slate-600 dark:text-zinc-400">{s.name}</span>
                           <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-white">
                             {s.pct}%
@@ -342,15 +334,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigatePage, onEnte
                     </div>
                     <div className="grid grid-cols-3 gap-2 font-mono">
                       <div className="p-2.5 rounded-md bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-                        <div className="text-[10px] text-slate-500 dark:text-zinc-400">TOP 3</div>
+                        <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400">TOP 3</div>
                         <div className="text-sm font-bold text-slate-900 dark:text-white">72.5%</div>
                       </div>
                       <div className="p-2.5 rounded-md bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-                        <div className="text-[10px] text-slate-500 dark:text-zinc-400">TOP 5</div>
+                        <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400">TOP 5</div>
                         <div className="text-sm font-bold text-slate-900 dark:text-white">83.9%</div>
                       </div>
                       <div className="p-2.5 rounded-md bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-                        <div className="text-[10px] text-slate-500 dark:text-zinc-400">BETA</div>
+                        <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400">BETA</div>
                         <div className="text-sm font-bold text-sky-600 dark:text-sky-400">1.08</div>
                       </div>
                     </div>
@@ -365,18 +357,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigatePage, onEnte
                       <div className="text-xs font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
                         Deposit-Only Rebalance Preview (€1,500.00 Incoming)
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                      <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">
                         Deploy new cash to restore target weights without triggering sell events.
                       </div>
                     </div>
                     <button
                       onClick={() => onEnter('rebalancer')}
-                      className="text-[11px] font-medium text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                      className="text-[0.6875rem] font-medium text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
                     >
                       Open Rebalancer →
                     </button>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs font-mono">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
                     <div className="p-3 rounded-md bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] flex items-center justify-between">
                       <span className="font-semibold text-slate-900 dark:text-white">VOO</span>
                       <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
@@ -411,11 +403,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigatePage, onEnte
                   </div>
                   <div className="flex items-center space-x-4 font-mono shrink-0">
                     <div>
-                      <div className="text-[10px] text-slate-500 dark:text-zinc-400">CONTRIBUTED</div>
+                      <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400">CONTRIBUTED</div>
                       <div className="text-sm font-semibold text-slate-900 dark:text-white">€382,180</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-slate-500 dark:text-zinc-400">PROJECTED</div>
+                      <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400">PROJECTED</div>
                       <div className="text-base font-bold text-emerald-600 dark:text-emerald-400">€1,482,910</div>
                     </div>
                   </div>
@@ -489,7 +481,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigatePage, onEnte
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-slate-900 dark:text-white">{item.label}</div>
-                  <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">{item.detail}</div>
+                  <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 mt-0.5">{item.detail}</div>
                 </div>
               </div>
             ))}
@@ -524,7 +516,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigatePage, onEnte
                 key={item.step}
                 className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs"
               >
-                <div className="text-[11px] font-mono font-semibold text-sky-600 dark:text-sky-400">
+                <div className="text-[0.6875rem] font-mono font-semibold text-sky-600 dark:text-sky-400">
                   STEP {item.step}
                 </div>
                 <h3 className="mt-1.5 text-sm font-semibold text-slate-900 dark:text-white">{item.title}</h3>

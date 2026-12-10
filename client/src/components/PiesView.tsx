@@ -30,6 +30,9 @@ import { usePrivacy } from '../context/PrivacyContext';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { HoldingLogo } from './HoldingLogo';
 import { RoundedBarCursor } from './RoundedBarCursor';
+import { LiquidGlassLayer, LiquidGlassChartTooltip } from './LiquidGlass';
+import { SegmentedControl } from './SegmentedControl';
+import { GlassPopover } from './GlassOverlay';
 
 const SLICE_COLORS = [
   '#0ea5e9',
@@ -160,16 +163,84 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
 
     return (
       <div className="space-y-4">
-        {/* Back & Breadcrumb Bar (sticky on mobile) */}
-        <div className="sticky top-14 ios-sticky-subbar z-20 sm:static -mx-3 px-3 py-2 sm:mx-0 sm:p-0 bg-white/38 dark:bg-[#0e121b]/42 sm:bg-transparent sm:dark:bg-transparent backdrop-blur-[6px] backdrop-saturate-150 sm:backdrop-blur-none sm:backdrop-saturate-100 border-b border-slate-200/60 dark:border-white/[0.08] sm:border-0 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center space-x-2 text-xs font-mono">
+        {/* Mobile-Only Apple Stocks Floating Circular Controls */}
+        <div className="md:hidden sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-20 flex items-center justify-between gap-2 pointer-events-none">
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              selectPie(null);
+            }}
+            aria-label="Back to Pies"
+            className="pointer-events-auto relative h-11 w-11 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform"
+          >
+            <LiquidGlassLayer variant="dock" className="rounded-full" />
+            <ArrowLeft className="relative z-10 w-5 h-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              setPieSettingsOpen((p) => !p);
+            }}
+            aria-label="Pie Settings"
+            className="pointer-events-auto relative h-11 w-11 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform"
+          >
+            <LiquidGlassLayer variant="dock" className="rounded-full" />
+            <Settings className="relative z-10 w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Mobile-Only Apple Stocks Pie Hero Header + Half-Card Peek KPI Strip */}
+        <div className="md:hidden px-1 space-y-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-[1.5rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+                {selectedPie.name}
+              </h1>
+              <span className="px-2 py-0.5 rounded-full text-[0.625rem] font-mono font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                {selectedPie.status}
+              </span>
+            </div>
+            <div className="text-[2rem] leading-none font-bold font-mono tracking-tight text-slate-900 dark:text-white tabular-nums privacy-mask pt-1">
+              {fmt(selectedPie.value)}
+            </div>
+            <div className={`text-xs font-mono font-semibold tabular-nums privacy-mask ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+              {isPos ? '+' : ''}{fmt(selectedPie.result)} ({isPos ? '+' : ''}{selectedPie.yield}%) &bull; {selectedPie.instruments.length} {selectedPie.instruments.length === 1 ? 'slice' : 'slices'}
+            </div>
+          </div>
+
+          <div className="apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+            <div className="w-[42vw] min-w-[144px] shrink-0 p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Invested</div>
+              <div className="text-sm font-bold font-mono text-slate-900 dark:text-white mt-0.5 tabular-nums privacy-mask">{fmt(selectedPie.invested)}</div>
+            </div>
+            <div className="w-[42vw] min-w-[144px] shrink-0 p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Goal Progress</div>
+              <div className="text-sm font-bold font-mono text-sky-600 dark:text-sky-400 mt-0.5 tabular-nums">{progressPct}%</div>
+            </div>
+            <div className="w-[42vw] min-w-[144px] shrink-0 p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Pie Cash</div>
+              <div className="text-sm font-bold font-mono text-slate-900 dark:text-white mt-0.5 tabular-nums privacy-mask">{fmt(selectedPie.cash)}</div>
+            </div>
+            <div className="w-[42vw] min-w-[144px] shrink-0 p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Dividends</div>
+              <div className="text-xs font-semibold font-mono text-slate-900 dark:text-white mt-1 truncate">{selectedPie.dividendCashAction}</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Desktop Back & Breadcrumb Bar */}
+        <div className="hidden md:flex flex-wrap items-center justify-between gap-2">
+          <div className="relative z-10 flex items-center space-x-2 text-xs font-mono">
             <button
               type="button"
               onClick={() => {
                 hapticTap();
                 selectPie(null);
               }}
-              className="hidden sm:inline-flex h-8 px-2.5 rounded-lg bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200 items-center space-x-1.5 transition active:scale-[0.95] active:opacity-80 cursor-pointer"
+              className="inline-flex h-8 px-2.5 rounded-lg bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200 items-center space-x-1.5 transition active:scale-[0.95] active:opacity-80 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back</span>
@@ -184,7 +255,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                 AutoInvest Pies
               </button>
               <ChevronRight className="w-3.5 h-3.5 opacity-60" />
-              <span className="font-semibold text-slate-900 dark:text-white truncate max-w-[180px] sm:max-w-none">
+              <span className="font-semibold text-slate-900 dark:text-white">
                 {selectedPie.name}
               </span>
             </nav>
@@ -215,10 +286,15 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                   <Settings className="w-4 h-4" />
                 </button>
 
-                {settingsOpen && (
-                  <div className="absolute right-0 mt-2 w-60 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3.5 z-30 space-y-3.5 animate-apple-pop origin-top-right">
+                <GlassPopover
+                  open={settingsOpen}
+                  onClose={() => setSettingsOpen(false)}
+                  title="Pie Chart Settings"
+                  widthClass="w-60"
+                  contentClassName="space-y-4"
+                >
                     <div className="space-y-1.5">
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                      <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                         Chart Metric
                       </div>
                       <div className="grid grid-cols-1 gap-1 bg-slate-100 dark:bg-[#141720] p-1 rounded-lg">
@@ -232,7 +308,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                             key={m.id}
                             type="button"
                             onClick={() => setChartMetric(m.id)}
-                            className={`px-2 py-1 rounded-md text-[11px] text-left transition cursor-pointer ${
+                            className={`px-2 py-1 rounded-md text-[0.6875rem] text-left transition cursor-pointer ${
                               chartMetric === m.id
                                 ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
                                 : 'text-slate-600 dark:text-zinc-400'
@@ -260,8 +336,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                         />
                       </button>
                     </div>
-                  </div>
-                )}
+                </GlassPopover>
               </div>
             </div>
 
@@ -295,19 +370,22 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                         if (!active || !payload || !payload.length) return null;
                         const d = payload[0].payload;
                         return (
-                          <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100">
-                            <div className="text-[10px] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
+                          <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] text-slate-900 dark:text-zinc-100 overflow-hidden">
+                            <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
+                            <div className="relative z-10 space-y-1">
+                            <div className="text-[0.625rem] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
                               {d.name} ({d.ticker})
                             </div>
-                            <div className="flex items-center justify-between space-x-4 text-[11px]">
+                            <div className="flex items-center justify-between space-x-4 text-[0.6875rem]">
                               <span className="text-sky-500">Value:</span>
                               <span className="font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(d.value)}</span>
                             </div>
-                            <div className="flex items-center justify-between space-x-4 text-[11px]">
+                            <div className="flex items-center justify-between space-x-4 text-[0.6875rem]">
                               <span className="text-emerald-500">Return:</span>
                               <span className={`font-semibold ${d.returnPct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                                 {d.returnPct >= 0 ? '+' : ''}{d.returnPct}%
                               </span>
+                            </div>
                             </div>
                           </div>
                         );
@@ -358,18 +436,21 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                         if (!active || !payload || !payload.length) return null;
                         const d = payload[0].payload;
                         return (
-                          <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100">
-                            <div className="text-[10px] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
+                          <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] text-slate-900 dark:text-zinc-100 overflow-hidden">
+                            <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
+                            <div className="relative z-10 space-y-1">
+                            <div className="text-[0.625rem] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
                               {d.name} ({d.ticker})
                             </div>
                             {payload.map((entry: any) => (
-                              <div key={entry.dataKey} className="flex items-center justify-between space-x-4 text-[11px]">
+                              <div key={entry.dataKey} className="flex items-center justify-between space-x-4 text-[0.6875rem]">
                                 <span className="text-slate-500 dark:text-zinc-400">{entry.name}:</span>
                                 <span className="font-semibold text-slate-900 dark:text-white privacy-mask">
                                   {chartMetric === 'ALLOCATION' ? `${entry.value}%` : fmt(Number(entry.value ?? 0))}
                                 </span>
                               </div>
                             ))}
+                            </div>
                           </div>
                         );
                       }}
@@ -413,18 +494,18 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
           }
           className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-[#1e222d] pb-3.5">
+          <div className="hidden md:flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-[#1e222d] pb-3.5">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">{selectedPie.name}</h2>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800/80">
+                <span className="px-2 py-0.5 rounded-md text-[0.625rem] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800/80">
                   {selectedPie.status}
                 </span>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-slate-100 dark:bg-[#1a1e28] text-slate-600 dark:text-zinc-300">
+                <span className="px-2 py-0.5 rounded-md text-[0.625rem] font-mono bg-slate-100 dark:bg-[#1a1e28] text-slate-600 dark:text-zinc-300">
                   {selectedPie.instruments.length} {selectedPie.instruments.length === 1 ? 'holding' : 'holdings'}
                 </span>
               </div>
-              <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-1">
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-1">
                 Dividends: {selectedPie.dividendCashAction} &bull; Pie Cash: <span className="privacy-mask">{fmt(selectedPie.cash)}</span>
               </div>
             </div>
@@ -432,11 +513,11 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
             <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 font-mono">
               <div className="flex items-center space-x-6">
                 <div>
-                  <div className="text-[10px] uppercase text-slate-500 dark:text-zinc-400">Value</div>
+                  <div className="text-[0.625rem] uppercase text-slate-500 dark:text-zinc-400">Value</div>
                   <div className="text-sm font-bold text-slate-900 dark:text-white privacy-mask">{fmt(selectedPie.value)}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase text-slate-500 dark:text-zinc-400">Net Result</div>
+                  <div className="text-[0.625rem] uppercase text-slate-500 dark:text-zinc-400">Net Result</div>
                   <div className={`text-sm font-bold privacy-mask ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                     {isPos ? '+' : ''}{fmt(selectedPie.result)} ({isPos ? '+' : ''}{selectedPie.yield}%)
                   </div>
@@ -458,33 +539,38 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                   <Settings className="w-4 h-4" />
                 </button>
 
-                {pieSettingsOpen && (
-                  <div className="absolute right-0 mt-2 w-72 rounded-xl bg-white dark:bg-[#12141a] border border-slate-200 dark:border-[#242838] shadow-2xl p-3.5 z-40 space-y-3.5 font-sans">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                <GlassPopover
+                  open={pieSettingsOpen}
+                  onClose={() => setPieSettingsOpen(false)}
+                  title="Pie Settings"
+                  widthClass="w-72"
+                  contentClassName="space-y-4 font-sans"
+                >
+                    <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                       Pie Settings
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-xs font-mono">
                       <div className="p-2 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-                        <div className="text-[10px] uppercase text-slate-500 dark:text-zinc-400">Status</div>
+                        <div className="text-[0.625rem] uppercase text-slate-500 dark:text-zinc-400">Status</div>
                         <div className="font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{selectedPie.status}</div>
                       </div>
                       <div className="p-2 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-                        <div className="text-[10px] uppercase text-slate-500 dark:text-zinc-400">Dividends</div>
+                        <div className="text-[0.625rem] uppercase text-slate-500 dark:text-zinc-400">Dividends</div>
                         <div className="font-semibold text-slate-900 dark:text-white mt-0.5 truncate">{selectedPie.dividendCashAction}</div>
                       </div>
                       <div className="p-2 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-                        <div className="text-[10px] uppercase text-slate-500 dark:text-zinc-400">Invested</div>
+                        <div className="text-[0.625rem] uppercase text-slate-500 dark:text-zinc-400">Invested</div>
                         <div className="font-semibold text-slate-900 dark:text-white mt-0.5 privacy-mask">{fmt(selectedPie.invested)}</div>
                       </div>
                       <div className="p-2 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-                        <div className="text-[10px] uppercase text-slate-500 dark:text-zinc-400">Pie Cash</div>
+                        <div className="text-[0.625rem] uppercase text-slate-500 dark:text-zinc-400">Pie Cash</div>
                         <div className="font-semibold text-slate-900 dark:text-white mt-0.5 privacy-mask">{fmt(selectedPie.cash)}</div>
                       </div>
                     </div>
 
                     <div className="space-y-1.5">
-                      <div className="flex justify-between text-[11px] font-mono">
+                      <div className="flex justify-between text-[0.6875rem] font-mono">
                         <span className="text-slate-500 dark:text-zinc-400">Goal Progress</span>
                         <span className="font-semibold text-slate-900 dark:text-white">{progressPct}%</span>
                       </div>
@@ -493,32 +579,23 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                       </div>
                     </div>
 
-                    <div className="pt-2.5 border-t border-slate-100 dark:border-[#1e222d] space-y-2.5">
+                    <div className="pt-2.5 border-t border-slate-100 dark:border-[#1e222d] space-y-3">
                       <div className="space-y-1">
-                        <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                        <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                           Sort Slices By
                         </div>
-                        <div className="grid grid-cols-4 gap-1 bg-slate-100 dark:bg-[#141720] p-0.5 rounded-lg">
-                          {([
+                        <SegmentedControl
+                          fullWidth
+                          size="xs"
+                          value={sliceSort}
+                          onChange={setSliceSort}
+                          options={[
                             { id: 'WEIGHT', label: 'Weight' },
                             { id: 'VALUE', label: 'Value' },
                             { id: 'PNL', label: 'P&L' },
                             { id: 'DRIFT', label: 'Drift' }
-                          ] as const).map((s) => (
-                            <button
-                              key={s.id}
-                              type="button"
-                              onClick={() => setSliceSort(s.id)}
-                              className={`py-1 rounded-md text-[10px] font-mono transition cursor-pointer ${
-                                sliceSort === s.id
-                                  ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                                  : 'text-slate-600 dark:text-zinc-400'
-                              }`}
-                            >
-                              {s.label}
-                            </button>
-                          ))}
-                        </div>
+                          ]}
+                        />
                       </div>
 
                       <div className="flex items-center justify-between text-xs">
@@ -538,13 +615,18 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                         </button>
                       </div>
                     </div>
-                  </div>
-                )}
+                </GlassPopover>
               </div>
             </div>
           </div>
 
-          <div className="space-y-2.5">
+          {/* Mobile-Only Compact Section Label for Slices */}
+          <div className="md:hidden flex items-center justify-between text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+            <span>Holdings ({sortedInstruments.length})</span>
+            <span className="font-mono normal-case font-medium">Sorted by {sliceSort.toLowerCase()}</span>
+          </div>
+
+          <div className="space-y-2.5 sm:space-y-3">
             {sortedInstruments.map((inst) => {
               const targetPct = Number((inst.targetShare * 100).toFixed(1));
               const currentPct = Number((inst.currentShare * 100).toFixed(1));
@@ -567,13 +649,13 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                       <HoldingLogo ticker={inst.ticker} name={inst.name} />
                       <div className="min-w-0">
                         <div className="font-semibold text-slate-900 dark:text-white leading-tight truncate">{inst.name}</div>
-                        <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">{inst.ticker}</div>
+                        <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">{inst.ticker}</div>
                       </div>
                     </div>
                     <div className="font-mono flex flex-wrap items-center gap-x-3 gap-y-1 shrink-0">
                       <span className="text-slate-500 dark:text-zinc-400">Target: {targetPct}%</span>
                       <span className="font-semibold text-slate-900 dark:text-white">Actual: {currentPct}%</span>
-                      <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${Math.abs(drift) > 2 ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400' : 'bg-slate-200/60 text-slate-600 dark:bg-[#1a1e28] dark:text-zinc-400'}`}>
+                      <span className={`text-[0.625rem] px-1.5 py-0.5 rounded-md ${Math.abs(drift) > 2 ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400' : 'bg-slate-200/60 text-slate-600 dark:bg-[#1a1e28] dark:text-zinc-400'}`}>
                         {drift >= 0 ? '+' : ''}{drift}%
                       </span>
                     </div>
@@ -593,7 +675,18 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-4">
+    <div className="space-y-4">
+      {/* Mobile-Only iOS Large Title */}
+      <div className="md:hidden px-1 pt-1">
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+          AutoInvest Pies
+        </h1>
+        <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+          {sortedPies.length} active {sortedPies.length === 1 ? 'pie' : 'pies'}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
       {sortedPies.map((pie) => {
         const isPos = pie.result >= 0;
         const slices = getPieSlices(pie);
@@ -642,22 +735,17 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                     ))}
                   </Pie>
                   <Tooltip
-                    formatter={(value, _name, props: any) => [`${value ?? 0}%`, props?.payload?.ticker || String(_name ?? '')]}
-                    contentStyle={{
-                      backgroundColor: isDark ? 'rgba(14, 18, 27, 0.75)' : 'rgba(255, 255, 255, 0.75)',
-                      backdropFilter: 'blur(12px) saturate(150%)',
-                      WebkitBackdropFilter: 'blur(12px) saturate(150%)',
-                      borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(226, 232, 240, 0.7)',
-                      borderRadius: '10px',
-                      fontSize: '11px',
-                      padding: '4px 8px',
-                      color: isDark ? '#f4f4f5' : '#0f172a',
-                      boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
-                    }}
-                    itemStyle={{
-                      color: isDark ? '#f4f4f5' : '#0f172a',
-                      fontFamily: 'monospace'
-                    }}
+                    wrapperStyle={{ pointerEvents: 'none', zIndex: 20 }}
+                    content={(p: any) => (
+                      <LiquidGlassChartTooltip
+                        {...p}
+                        payload={p.payload?.map((entry: any) => ({
+                          ...entry,
+                          name: entry?.payload?.ticker || entry.name
+                        }))}
+                        valueFormatter={(v) => `${v}%`}
+                      />
+                    )}
                   />
                 </PieChart>
               </ResponsiveContainer>
@@ -669,18 +757,18 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">{pie.name}</h3>
-                    <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800/80">
+                    <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md text-[0.625rem] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800/80">
                       {pie.status}
                     </span>
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 sm:mt-1">
+                  <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 sm:mt-1">
                     {pie.instruments.length} {pie.instruments.length === 1 ? 'holding' : 'holdings'}
                     <span className="hidden sm:inline"> &bull; {pie.dividendCashAction}</span>
                   </div>
                 </div>
                 <div className="sm:hidden text-right font-mono shrink-0">
                   <div className="text-xs font-bold text-slate-900 dark:text-white privacy-mask">{fmt(pie.value)}</div>
-                  <div className={`text-[11px] font-bold privacy-mask mt-0.5 ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                  <div className={`text-[0.6875rem] font-bold privacy-mask mt-0.5 ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                     {isPos ? '+' : ''}{fmt(pie.result)} ({isPos ? '+' : ''}{pie.yield}%)
                   </div>
                 </div>
@@ -689,11 +777,11 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
 
               <div className="hidden sm:flex pt-2.5 border-t border-slate-100 dark:border-[#1a1e28] items-center justify-between gap-4 font-mono">
                 <div>
-                  <div className="text-[10px] uppercase text-slate-500 dark:text-zinc-400">Value</div>
+                  <div className="text-[0.625rem] uppercase text-slate-500 dark:text-zinc-400">Value</div>
                   <div className="text-sm font-bold text-slate-900 dark:text-white privacy-mask">{fmt(pie.value)}</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-[10px] uppercase text-slate-500 dark:text-zinc-400">Net Result</div>
+                  <div className="text-[0.625rem] uppercase text-slate-500 dark:text-zinc-400">Net Result</div>
                   <div className={`text-sm font-bold privacy-mask ${isPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                     {isPos ? '+' : ''}{fmt(pie.result)} ({isPos ? '+' : ''}{pie.yield}%)
                   </div>
@@ -703,6 +791,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
           </div>
         );
       })}
+      </div>
     </div>
   );
 };

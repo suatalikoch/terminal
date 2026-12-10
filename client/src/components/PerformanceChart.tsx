@@ -18,6 +18,8 @@ import { useContextMenu } from '../context/ContextMenuContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { hapticSelection, hapticTap } from '../utils/haptics';
 import { SegmentedControl } from './SegmentedControl';
+import { LiquidGlassLayer } from './LiquidGlass';
+import { GlassPopover } from './GlassOverlay';
 
 interface PerformanceChartProps {
   summary: PortfolioSummary;
@@ -58,6 +60,8 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
   const menuRef = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<PerformanceSummaryData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [scrubPoint, setScrubPoint] = useState<PerformancePoint | null>(null);
+  const lastScrubDateRef = useRef<string | null>(null);
   const { resolvedTheme } = useTheme();
 
   const isDark = resolvedTheme === 'dark';
@@ -222,11 +226,13 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
       : 'text-rose-600 dark:text-rose-400';
 
     return (
-      <div className="p-3.5 rounded-xl border text-xs font-mono shadow-xl space-y-1.5 min-w-[230px] bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100">
+      <div className="relative p-3.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] min-w-[230px] text-slate-900 dark:text-zinc-100 overflow-hidden">
+        <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
+        <div className="relative z-10 space-y-1.5">
         {/* Header */}
-        <div className="text-[10px] text-slate-500 dark:text-zinc-400 border-b border-slate-200/80 dark:border-zinc-800 pb-1.5 flex justify-between items-center">
+        <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400 border-b border-slate-200/80 dark:border-zinc-800 pb-1.5 flex justify-between items-center">
           <span className="font-semibold text-slate-800 dark:text-zinc-200">{point.date}</span>
-          <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 dark:bg-sky-950/80 dark:text-sky-400">{range}</span>
+          <span className="text-[0.625rem] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 dark:bg-sky-950/80 dark:text-sky-400">{range}</span>
         </div>
 
         {/* Portfolio value */}
@@ -249,7 +255,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
           <span className="text-slate-500 dark:text-zinc-400">Unrealized P&amp;L</span>
           <span className={`font-bold privacy-mask ${colorPct(unrealized)}`}>
             {pctSign(unrealized)}{formatCurr(unrealized)}{' '}
-            <span className="text-[10px] font-normal text-slate-500 dark:text-zinc-300">
+            <span className="text-[0.625rem] font-normal text-slate-500 dark:text-zinc-300">
               ({pctSign(unrealizedPct)}{unrealizedPct.toFixed(2)}%)
             </span>
           </span>
@@ -266,7 +272,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
         {/* Benchmark */}
         {benchmark !== 'NONE' && (
           <>
-            <div className="flex justify-between items-center space-x-3 text-[11px] text-amber-600 dark:text-amber-400">
+            <div className="flex justify-between items-center space-x-3 text-[0.6875rem] text-amber-600 dark:text-amber-400">
               <span className="flex items-center space-x-1">
                 <span className="w-1.5 h-1.5 rounded-sm bg-amber-400 inline-block" />
                 <span>{benchmark === 'SP500' ? 'S&P 500 (DCA)' : 'MSCI World (DCA)'}</span>
@@ -280,7 +286,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
             </div>
 
             {showLumpSum && (
-              <div className="flex justify-between items-center space-x-3 text-[11px] text-violet-600 dark:text-violet-400">
+              <div className="flex justify-between items-center space-x-3 text-[0.6875rem] text-violet-600 dark:text-violet-400">
                 <span className="flex items-center space-x-1">
                   <span className="w-1.5 h-1.5 rounded-sm bg-violet-400 inline-block" />
                   <span>{benchmark === 'SP500' ? 'S&P 500 (Lump)' : 'MSCI (Lump)'}</span>
@@ -295,6 +301,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
             )}
           </>
         )}
+        </div>
       </div>
     );
   };
@@ -391,6 +398,28 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
     return { axisTicks: entries.map((e) => e.date), monthStartDates: monthStarts, dayStartDates: dayStarts };
   }, [range, data?.points]);
 
+  useEffect(() => {
+    setScrubPoint(null);
+    lastScrubDateRef.current = null;
+  }, [range]);
+
+  const handleChartScrub = (state: { activePayload?: Array<{ payload?: PerformancePoint }> } | null) => {
+    const pt = state?.activePayload?.[0]?.payload;
+    if (!pt || !pt.date) return;
+    if (lastScrubDateRef.current !== pt.date) {
+      lastScrubDateRef.current = pt.date;
+      if (isMobile) hapticSelection();
+    }
+    setScrubPoint(pt);
+  };
+
+  const clearChartScrub = () => {
+    if (lastScrubDateRef.current !== null || scrubPoint !== null) {
+      lastScrubDateRef.current = null;
+      setScrubPoint(null);
+    }
+  };
+
   return (
     <div
       onContextMenu={(e) =>
@@ -420,16 +449,18 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
           </h2>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end space-x-2 min-w-0">
-          <SegmentedControl
-            scrollable
-            value={range}
-            onChange={(r) => {
-              hapticSelection();
-              setRange(r);
-            }}
-            options={RANGES.map((r) => ({ id: r, label: r }))}
-          />
+        <div className="flex items-center justify-end space-x-2 min-w-0">
+          <div className="hidden md:block">
+            <SegmentedControl
+              scrollable
+              value={range}
+              onChange={(r) => {
+                hapticSelection();
+                setRange(r);
+              }}
+              options={RANGES.map((r) => ({ id: r, label: r }))}
+            />
+          </div>
 
           <div className="relative shrink-0" ref={menuRef}>
             <button
@@ -447,10 +478,15 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
               <Settings className="w-4 h-4" />
             </button>
 
-            {settingsOpen && (
-              <div className="absolute right-0 mt-2 w-64 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3.5 z-30 space-y-3.5 animate-apple-pop origin-top-right">
+            <GlassPopover
+              open={settingsOpen}
+              onClose={() => setSettingsOpen(false)}
+              title="Chart Settings"
+              widthClass="w-64"
+              contentClassName="space-y-4"
+            >
                 <div className="space-y-1.5">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+                  <div className="text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
                     Y-Axis Display
                   </div>
                   <SegmentedControl
@@ -465,32 +501,24 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
                 </div>
 
                 <div className="pt-2.5 border-t border-slate-100 dark:border-[#1e222d] space-y-1.5">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Benchmark Overlay
                   </div>
-                  <div className="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-[#141720] p-0.5 rounded-lg">
-                    {([
+                  <SegmentedControl
+                    fullWidth
+                    size="xs"
+                    value={benchmark}
+                    onChange={setBenchmark}
+                    options={[
                       { id: 'SP500', label: 'S&P 500' },
                       { id: 'MSCI_WORLD', label: 'MSCI' },
                       { id: 'NONE', label: 'None' }
-                    ] as Array<{ id: Benchmark; label: string }>).map((b) => (
-                      <button
-                        key={b.id}
-                        onClick={() => setBenchmark(b.id)}
-                        className={`py-1 rounded-md text-[11px] transition cursor-pointer ${
-                          benchmark === b.id
-                            ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                            : 'text-slate-600 dark:text-zinc-400'
-                        }`}
-                      >
-                        {b.label}
-                      </button>
-                    ))}
-                  </div>
+                    ]}
+                  />
                 </div>
 
                 <div className="pt-2.5 border-t border-slate-100 dark:border-[#1e222d] space-y-2">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Overlays
                   </div>
                   <div className="flex items-center justify-between text-xs">
@@ -558,8 +586,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
                     </button>
                   </div>
                 </div>
-              </div>
-            )}
+            </GlassPopover>
           </div>
         </div>
       </div>
@@ -568,10 +595,10 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         {/* Net Return */}
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 flex items-center justify-between">
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 flex items-center justify-between">
             <span>{range} Net Return</span>
             {data?.xirr !== undefined && (
-              <span title="Annualised Money-Weighted Return (XIRR)" className="text-[9px] text-sky-600 dark:text-sky-400">
+              <span title="Annualised Money-Weighted Return (XIRR)" className="text-[0.625rem] text-sky-600 dark:text-sky-400">
                 XIRR {data.xirr >= 0 ? '+' : ''}{data.xirr}%
               </span>
             )}
@@ -580,45 +607,45 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
             {isReturnPositive ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
             <span>{isReturnPositive ? '+' : ''}{data?.totalReturnPercent ?? 0}%</span>
           </div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 privacy-mask">
+          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 privacy-mask">
             {isReturnPositive ? '+' : ''}{data ? formatCurr(data.totalReturn) : '—'}
           </div>
         </div>
 
         {/* Net Deposits */}
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Net Deposits</div>
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Net Deposits</div>
           <div className="text-base font-bold font-mono text-cyan-600 dark:text-cyan-400 mt-1 privacy-mask">
             {data ? formatCurr(data.netDeposits) : '—'}
           </div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">Cumulative Inflows</div>
+          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">Cumulative Inflows</div>
         </div>
 
         {/* Unrealized P&L */}
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Unrealized P&amp;L</div>
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Unrealized P&amp;L</div>
           <div className={`text-base font-bold font-mono mt-1 privacy-mask ${(data?.unrealizedPpl ?? 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
             {(data?.unrealizedPpl ?? 0) >= 0 ? '+' : ''}{data ? formatCurr(data.unrealizedPpl) : '—'}
           </div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">Open Positions P&amp;L</div>
+          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">Open Positions P&amp;L</div>
         </div>
 
         {/* Period High */}
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">{range} High</div>
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">{range} High</div>
           <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 flex items-center space-x-1 privacy-mask">
             <ArrowUpRight className="w-3.5 h-3.5" />
             <span>{data ? formatCurr(data.periodHigh) : '—'}</span>
           </div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">Period Peak</div>
+          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">Period Peak</div>
         </div>
 
         {/* Alpha vs Market */}
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400 flex items-center justify-between">
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 flex items-center justify-between">
             <span>Alpha vs Market</span>
             {data?.beta !== undefined && (
-              <span title="90-Day Regression Beta vs S&P 500" className="text-[9px] text-slate-400 dark:text-zinc-500">
+              <span title="90-Day Regression Beta vs S&P 500" className="text-[0.625rem] text-slate-400 dark:text-zinc-500">
                 β {data.beta.toFixed(2)}
               </span>
             )}
@@ -627,27 +654,70 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
             <Award className="w-3.5 h-3.5" />
             <span>{alphaValue >= 0 ? '+' : ''}{alphaValue}%</span>
           </div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400">
+          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">
             {benchmark === 'SP500' ? 'vs S&P 500' : benchmark === 'MSCI_WORLD' ? 'vs MSCI World' : 'No benchmark'}
           </div>
         </div>
 
         {/* Max Drawdown & Risk */}
         <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Risk &amp; Drawdown</div>
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Risk &amp; Drawdown</div>
           <div className="text-base font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 flex items-center space-x-1">
             <Shield className="w-3.5 h-3.5" />
             <span>-{data?.maxDrawdown ?? 0}%</span>
           </div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 flex items-center justify-between gap-1">
+          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 flex items-center justify-between gap-1">
             <span>Sharpe <strong className="text-slate-700 dark:text-zinc-200">{data?.sharpeRatio?.toFixed(2) ?? '—'}</strong></span>
             <span>Vol <strong className="text-slate-700 dark:text-zinc-200">{data?.volatility !== undefined ? `${data.volatility}%` : '—'}</strong></span>
           </div>
         </div>
       </div>
 
+      {/* Mobile-Only Apple Stocks Live Scrub Readout */}
+      {data?.points?.length ? (
+        <div className="md:hidden flex items-center justify-between gap-2 min-h-[1.75rem] px-0.5 font-mono">
+          {scrubPoint ? (
+            <>
+              <div className="flex items-baseline gap-2 min-w-0">
+                <span className="text-sm font-bold text-slate-900 dark:text-white tabular-nums privacy-mask">
+                  {displayMode === 'PERCENT'
+                    ? `${scrubPoint.portfolioReturnPercent >= 0 ? '+' : ''}${scrubPoint.portfolioReturnPercent.toFixed(2)}%`
+                    : formatCurr(scrubPoint.portfolioValue)}
+                </span>
+                <span
+                  className={`text-[0.6875rem] font-semibold tabular-nums ${
+                    scrubPoint.portfolioReturnPercent >= 0
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {scrubPoint.portfolioReturnPercent >= 0 ? '+' : ''}{scrubPoint.portfolioReturnPercent.toFixed(2)}%
+                </span>
+              </div>
+              <span className="text-[0.6875rem] font-semibold text-sky-600 dark:text-sky-400 tabular-nums shrink-0">
+                {scrubPoint.date}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="text-[0.6875rem] text-slate-400 dark:text-zinc-500">
+                Drag chart to inspect
+              </span>
+              <span className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 tabular-nums">
+                {range} &bull; {isReturnPositive ? '+' : ''}{data.totalReturnPercent}%
+              </span>
+            </>
+          )}
+        </div>
+      ) : null}
+
       {/* Chart Canvas */}
-      <div className="sm:h-72 w-full touch-pan-y">
+      <div
+        className="sm:h-72 w-full touch-pan-y"
+        onTouchEnd={clearChartScrub}
+        onTouchCancel={clearChartScrub}
+        onMouseLeave={clearChartScrub}
+      >
         {loading ? (
           <div className="h-52 sm:h-full w-full rounded-lg bg-slate-100/70 dark:bg-[#141720] animate-pulse p-4 flex flex-col justify-between">
             <div className="flex justify-between">
@@ -664,7 +734,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
           <div className="h-52 sm:h-full flex flex-col items-center justify-center text-center space-y-1.5 text-slate-500 dark:text-zinc-400 text-xs font-mono border border-dashed border-slate-200 dark:border-[#1e222d] rounded-lg">
             <BarChart2 className="w-5 h-5 text-slate-400 dark:text-zinc-500" />
             <span>No historical market data available for {range}.</span>
-            <span className="text-[10px] text-slate-400 dark:text-zinc-500">Chart will populate as trades and market series load.</span>
+            <span className="text-[0.625rem] text-slate-400 dark:text-zinc-500">Chart will populate as trades and market series load.</span>
           </div>
         ) : (
           <div className="space-y-2">
@@ -673,6 +743,8 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
               <ComposedChart
                 data={data?.points || []}
                 margin={{ top: 10, right: 0, left: 0, bottom: 0 }}
+                onMouseMove={handleChartScrub as any}
+                onMouseLeave={clearChartScrub}
               >
                 <defs>
                   <linearGradient id="portGradient" x1="0" y1="0" x2="0" y2="1">
@@ -868,8 +940,22 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
             </ResponsiveContainer>
             </div>
 
+            {/* Mobile Apple Stocks-style Range Selector below the chart */}
+            <div className="md:hidden pt-1">
+              <SegmentedControl
+                fullWidth
+                size="xs"
+                value={range}
+                onChange={(r) => {
+                  hapticSelection();
+                  setRange(r);
+                }}
+                options={RANGES.map((r) => ({ id: r, label: r }))}
+              />
+            </div>
+
             {/* Chart Legend */}
-            <div className="flex items-center flex-wrap gap-x-4 gap-y-1 px-1 text-[10px] font-mono text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center flex-wrap gap-x-4 gap-y-1 px-1 text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400">
               <span className="flex items-center space-x-1.5">
                 <span className="w-5 h-0.5 rounded" style={{ backgroundColor: strokeColor }} />
                 <span className="text-slate-700 dark:text-zinc-300">Portfolio</span>
@@ -892,7 +978,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
                   <span>{benchmark === 'SP500' ? 'S&P 500 (Lump)' : 'MSCI (Lump)'}</span>
                 </span>
               )}
-              <span className="ml-auto text-[9px] tabular-nums">
+              <span className="ml-auto text-[0.625rem] tabular-nums">
                 {data && displayMode === 'VALUE' && (
                   <span>
                     H: <span className="text-emerald-500 dark:text-emerald-400 privacy-mask">{formatCurr(data.periodHigh)}</span>

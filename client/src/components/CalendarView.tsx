@@ -4,6 +4,10 @@ import { ApiService } from '../services/api';
 import { UnifiedCalendarEvent } from '../types';
 import { HoldingLogo } from './HoldingLogo';
 import { SegmentedControl } from './SegmentedControl';
+import { GlassPopover } from './GlassOverlay';
+import { LiquidGlassLayer } from './LiquidGlass';
+import { MobileSkeleton } from './AppleMotion';
+import { hapticTap } from '../utils/haptics';
 
 interface CalendarViewProps {
   currency: string;
@@ -131,31 +135,85 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
   }), [events]);
 
   return (
-    <div className="space-y-5">
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Mobile-Only iOS Large Title + Floating Liquid Glass Controls */}
+      <div className="md:hidden px-1 pt-1 flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+            Events Calendar
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+            {counts.all} upcoming 90-day events
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              void loadEvents();
+            }}
+            aria-label="Refresh Calendar"
+            className="relative h-10 w-10 rounded-full flex items-center justify-center text-slate-700 dark:text-zinc-200 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden"
+          >
+            <LiquidGlassLayer variant="dock" className="rounded-full" />
+            <RefreshCw className={`relative z-10 w-4 h-4 ${loading ? 'animate-spin text-sky-500' : ''}`} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              setViewMode((m) => (m === 'TIMELINE' ? 'MONTH' : 'TIMELINE'));
+            }}
+            aria-label="Switch Calendar View"
+            className="relative h-10 w-10 rounded-full flex items-center justify-center text-sky-600 dark:text-sky-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden"
+          >
+            <LiquidGlassLayer variant="dock" className="rounded-full" />
+            <CalendarDays className="relative z-10 w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile-Only Horizontal Half-Card Peek KPI Strip */}
+      <div className="md:hidden apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+        <div className="w-[42vw] min-w-[144px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Ex-Dividends</div>
+          <div className="text-lg font-bold font-mono text-amber-600 dark:text-amber-400 mt-0.5 tabular-nums">{counts.dividend}</div>
+        </div>
+        <div className="w-[42vw] min-w-[144px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Earnings</div>
+          <div className="text-lg font-bold font-mono text-sky-600 dark:text-sky-400 mt-0.5 tabular-nums">{counts.earnings}</div>
+        </div>
+        <div className="w-[42vw] min-w-[144px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Macro &amp; Banks</div>
+          <div className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">{counts.macro}</div>
+        </div>
+      </div>
+
+      {/* Desktop KPI Strip (Unchanged) */}
+      <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">90-Day Events</div>
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">90-Day Events</div>
           <div className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-1">{counts.all}</div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">Scheduled &amp; projected</div>
+          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">Scheduled &amp; projected</div>
         </div>
 
         <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Ex-Dividends</div>
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Ex-Dividends</div>
           <div className="text-lg font-bold font-mono text-amber-600 dark:text-amber-400 mt-1">{counts.dividend}</div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">From holding cadence</div>
+          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">From holding cadence</div>
         </div>
 
         <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Earnings Windows</div>
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Earnings Windows</div>
           <div className="text-lg font-bold font-mono text-sky-600 dark:text-sky-400 mt-1">{counts.earnings}</div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">Quarterly equity calls</div>
+          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">Quarterly equity calls</div>
         </div>
 
         <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Macro &amp; Central Banks</div>
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Macro &amp; Central Banks</div>
           <div className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">{counts.macro}</div>
-          <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">CPI, NFP, FOMC &amp; ECB</div>
+          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">CPI, NFP, FOMC &amp; ECB</div>
         </div>
       </div>
 
@@ -198,35 +256,36 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
               <Settings className="w-3.5 h-3.5" />
             </button>
 
-            {settingsOpen && (
-              <div className="absolute right-0 mt-2 w-52 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3 z-30 space-y-2 animate-apple-pop origin-top-right">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                  Calendar View Mode
-                </div>
-                <SegmentedControl
-                  fullWidth
-                  value={viewMode}
-                  onChange={(m) => {
-                    setViewMode(m);
-                    setSettingsOpen(false);
-                  }}
-                  options={[
-                    { id: 'TIMELINE', label: 'Timeline' },
-                    { id: 'MONTH', label: 'Month Grid' }
-                  ]}
-                />
+            <GlassPopover open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Calendar View" widthClass="w-52" className="p-3" contentClassName="space-y-2">
+              <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                Calendar View Mode
               </div>
-            )}
+              <SegmentedControl
+                fullWidth
+                value={viewMode}
+                onChange={(m) => {
+                  setViewMode(m);
+                  setSettingsOpen(false);
+                }}
+                options={[
+                  { id: 'TIMELINE', label: 'Timeline' },
+                  { id: 'MONTH', label: 'Month Grid' }
+                ]}
+              />
+            </GlassPopover>
           </div>
         </div>
       </div>
 
       {/* Events View */}
       {loading ? (
-        <div className="h-48 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
-          <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
-          <span>Building calendar timeline...</span>
-        </div>
+        <>
+          <MobileSkeleton variant="list" />
+          <div className="hidden md:flex h-48 items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
+            <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
+            <span>Building calendar timeline...</span>
+          </div>
+        </>
       ) : viewMode === 'MONTH' ? (
         <div className="space-y-4">
           <div className="rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs overflow-hidden">
@@ -250,7 +309,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                     const now = new Date();
                     setMonthCursor(new Date(now.getFullYear(), now.getMonth(), 1));
                   }}
-                  className="h-7 px-2.5 rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] text-[11px] font-mono text-slate-700 dark:text-zinc-200 cursor-pointer"
+                  className="h-7 px-2.5 rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] text-[0.6875rem] font-mono text-slate-700 dark:text-zinc-200 cursor-pointer"
                 >
                   Today
                 </button>
@@ -268,7 +327,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
             {/* Weekday Header */}
             <div className="grid grid-cols-7 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14]">
               {WEEKDAYS.map((w) => (
-                <div key={w} className="py-2 text-center text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                <div key={w} className="py-2 text-center text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                   {w}
                 </div>
               ))}
@@ -297,7 +356,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                   >
                     <div className="flex items-center justify-between">
                       <span
-                        className={`text-[10px] sm:text-[11px] font-mono w-5 h-5 flex items-center justify-center rounded-full ${
+                        className={`text-[0.625rem] sm:text-[0.6875rem] font-mono w-5 h-5 flex items-center justify-center rounded-full ${
                           isToday
                             ? 'bg-sky-500 text-white font-bold'
                             : 'text-slate-600 dark:text-zinc-300'
@@ -306,7 +365,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                         {cell.day}
                       </span>
                       {dayEvents.length > 0 && (
-                        <span className="hidden sm:inline text-[9px] font-mono text-slate-400 dark:text-zinc-500">
+                        <span className="hidden sm:inline text-[0.625rem] font-mono text-slate-400 dark:text-zinc-500">
                           {dayEvents.length}
                         </span>
                       )}
@@ -349,14 +408,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                               else setSelectedDay(cell.iso);
                             }}
                             title={`${ev.title} — ${ev.subtitle}`}
-                            className={`w-full text-left px-1.5 py-0.5 rounded border text-[9px] font-mono truncate cursor-pointer ${pillCls}`}
+                            className={`w-full text-left px-1.5 py-0.5 rounded border text-[0.625rem] font-mono truncate cursor-pointer ${pillCls}`}
                           >
                             {ev.ticker ? ev.ticker.replace(/_US_EQ$|_EQ$/, '') : ev.title}
                           </button>
                         );
                       })}
                       {dayEvents.length > 3 && (
-                        <div className="text-[9px] font-mono text-slate-400 px-1">
+                        <div className="text-[0.625rem] font-mono text-slate-400 px-1">
                           +{dayEvents.length - 3} more
                         </div>
                       )}
@@ -377,7 +436,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                 <button
                   type="button"
                   onClick={() => setSelectedDay(null)}
-                  className="text-[10px] font-mono text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
+                  className="text-[0.625rem] font-mono text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
                 >
                   Close
                 </button>
@@ -393,7 +452,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                   >
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{ev.title}</div>
-                      <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 truncate">{ev.subtitle}</div>
+                      <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 truncate">{ev.subtitle}</div>
                     </div>
                     {ev.estimatedAmount !== undefined && ev.estimatedAmount > 0 && (
                       <span className="text-xs font-mono font-bold text-amber-600 dark:text-amber-400 shrink-0 privacy-mask">
@@ -421,7 +480,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                 <span className="text-xs font-mono font-semibold text-slate-900 dark:text-white">
                   {formatDateHeading(date)}
                 </span>
-                <span className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">
+                <span className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400">
                   {dayEvents.length} {dayEvents.length === 1 ? 'event' : 'events'}
                 </span>
               </div>
@@ -455,7 +514,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                           <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
                             {ev.title}
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                          <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
                             {ev.subtitle}
                           </div>
                         </div>
@@ -467,7 +526,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                             +{curr}{ev.estimatedAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
                         )}
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold ${badge.cls}`}>
+                        <span className={`px-2 py-0.5 rounded-md text-[0.625rem] font-mono font-semibold ${badge.cls}`}>
                           {badge.label}
                         </span>
                       </div>

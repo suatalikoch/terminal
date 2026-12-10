@@ -151,3 +151,40 @@ Every table across the dashboard (Positions, Watchlist, Orders, Dividends, Risk,
   - Must feature: `rounded-lg px-3 py-2 text-xs border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition`
 - **Toggles & Switches**:
   - Pill switch track: `h-6 w-11 rounded-full transition-colors` with smooth sliding white circular thumb (`h-5 w-5 rounded-full bg-white shadow-xs`).
+
+---
+
+## 9. CSS Units & Strict 4px/8px Spacing Grid
+
+To maintain strict Apple HIG consistency across Desktop, iOS, and Android WebViews:
+
+- **Spacing Grid (No Half-Steps for Layout Gaps)**:
+  - Page section vertical spacing: `space-y-4 sm:space-y-5` (`16px` / `20px`).
+  - Card & KPI grids: `gap-3` (`12px`) or `gap-4` (`16px`). Never use `gap-2.5` or `gap-3.5`.
+  - Inline controls & buttons: `gap-2` / `space-x-2` (`8px`), or `gap-1` (`4px`) for micro badges.
+- **Typography (`rem` only, never `px`)**:
+  - Always use Tailwind `rem` font sizes (`text-xs`, `text-sm`, or `text-[0.625rem]` / `text-[0.6875rem]` for 10px/11px micro-labels) so OS/browser accessibility text scaling works everywhere. Never go below `0.625rem` (`10px`).
+  - Use `em` strictly for `letter-spacing` (`tracking-[0.06em]`) so tracking scales proportionally with font size.
+- **Viewport Units (`dvh` over `vh`, avoid `100vw`)**:
+  - Always use `min-h-dvh` / `h-dvh` instead of `min-h-screen` / `h-screen` (`100vh`) so mobile browser address bars and Capacitor safe areas never jump or clip.
+  - Never use `100vw` on fixed or full-width elements (it includes scrollbar width); use `inset-x-*` or `100%`.
+  - Never mix `rem` and `px` inside safe-area `calc()` expressions.
+- **When `px` Is Allowed**:
+  - Hairline borders (`1px`), box shadows, scrollbar widths, and fixed-aspect chart/map container heights (`h-[280px] sm:h-[430px]`). Text columns and badges must use `rem` (`w-16`, `max-w-40`, etc.).
+
+---
+
+## 10. Perceptual UX & Cognitive Design Laws
+
+Apply these 5 laws deliberately **only where they solve a real usability problem** (never randomly):
+
+1. **Law of Closure (Half-a-Card Peek on Horizontal Scrollables)**:
+   - Never size horizontal scrollable items so they fit the screen edges exactly (which looks like a complete, static set). Let the next item peek through a cut right edge (`apple-scroll-peek` + trailing padding) on mobile horizontal scroll strips so users immediately perceive that more content scrolls off-screen.
+2. **Figure & Ground (Dim What's Behind Focus)**:
+   - Every modal or focused dialog must dim the background decisively (`bg-black/55 dark:bg-black/68` as a sibling backdrop behind Liquid Glass modals) so background contrast drops and the foreground dialog stands alone cleanly.
+3. **Banner Blindness (Don't Make Important Things Look Like Ads)**:
+   - Avoid loud, bright full-width colored boxes at the top of views—users subconsciously skip them as ads. Render important notices as calm, native inline hairline callouts (`bg-slate-50 dark:bg-[#101217] border-l-2 border-l-sky-500`) integrated into the content flow.
+4. **Shrink the Task (Parkinson's Law — Auto-Fill Known Data)**:
+   - Pre-fill anything the system can infer (e.g., typing a postcode/address in Real Estate auto-fills coordinates, normalized `City, Country`, and default property label; dates default to today; optional fields stay collapsed or pre-populated).
+5. **Avoid Choice Overload (Hick's Law)**:
+   - Show only the primary decisions up front; tuck secondary configuration options (benchmarks, gridlines, sizing modes, layout toggles) inside `<GlassPopover>` settings menus so users aren't forced to compare too many controls at once.

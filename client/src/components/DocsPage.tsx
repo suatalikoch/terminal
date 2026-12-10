@@ -31,7 +31,7 @@ export const DocsPage: React.FC<DocsPageProps> = ({ onNavigatePage, onEnter }) =
     <WebsiteLayout currentPage="docs" onNavigatePage={onNavigatePage} onEnter={onEnter}>
       <div className="max-w-5xl mx-auto px-4 sm:px-8 py-10 sm:py-14">
         <div className="mb-8">
-          <div className="text-[11px] font-mono uppercase tracking-wider text-sky-600 dark:text-sky-400">
+          <div className="text-[0.6875rem] font-mono uppercase tracking-wider text-sky-600 dark:text-sky-400">
             Documentation
           </div>
           <h1 className="mt-1.5 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -79,7 +79,7 @@ export const DocsPage: React.FC<DocsPageProps> = ({ onNavigatePage, onEnter }) =
                   <div className="text-xs font-semibold text-slate-900 dark:text-white">
                     Local Development Commands
                   </div>
-                  <pre className="text-[11px] font-mono text-slate-700 dark:text-zinc-300 overflow-x-auto leading-relaxed">
+                  <pre className="text-[0.6875rem] font-mono text-slate-700 dark:text-zinc-300 overflow-x-auto leading-relaxed">
 {`npm install
 npm --prefix server install
 npm --prefix client install
@@ -87,7 +87,7 @@ npm run dev`}
                   </pre>
                 </div>
 
-                <div className="pt-2 flex flex-wrap gap-2.5">
+                <div className="pt-2 flex flex-wrap gap-3">
                   <button
                     onClick={() => onEnter('overview')}
                     className="h-9 px-4 rounded-lg bg-sky-500 text-white font-semibold text-xs inline-flex items-center space-x-1.5 hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
@@ -141,7 +141,7 @@ npm run dev`}
                 <div className="rounded-lg border border-slate-200 dark:border-[#1e222d] overflow-hidden">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-slate-50 dark:bg-[#0d0f14] border-b border-slate-200 dark:border-[#1e222d] text-[10px] font-semibold uppercase tracking-wider font-mono text-slate-500 dark:text-zinc-400">
+                      <tr className="bg-slate-50 dark:bg-[#0d0f14] border-b border-slate-200 dark:border-[#1e222d] text-[0.625rem] font-semibold uppercase tracking-wider font-mono text-slate-500 dark:text-zinc-400">
                         <th className="py-2.5 px-3.5">Shortcut</th>
                         <th className="py-2.5 px-3.5">Action</th>
                       </tr>

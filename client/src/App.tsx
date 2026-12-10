@@ -2,12 +2,17 @@ import React, { useEffect, useState, useCallback, useRef, Suspense, lazy } from 
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
-import { hapticTap } from './utils/haptics';
-import { RefreshCw, AlertCircle, Lock, Search, Eye, Sun, FileText, Download } from 'lucide-react';
+import { hapticImpact, hapticSelection, hapticTap } from './utils/haptics';
+import { liquidGlassEngine, workspaceToAccentRgb } from './utils/liquidGlass';
+import { LiquidGlassLayer } from './components/LiquidGlass';
+import { initAppleMotion } from './utils/appleMotion';
+import { UndoToastProvider, StatusToastHost, showStatusToast } from './components/AppleMotion';
+import { SegmentedControl } from './components/SegmentedControl';
+import { RefreshCw, AlertCircle, Lock, Search, Eye, Sun, FileText, Download, ArrowUp, ArrowLeft } from 'lucide-react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { PrivacyProvider, usePrivacy } from './context/PrivacyContext';
 import { ContextMenuProvider, useContextMenu } from './context/ContextMenuContext';
-import { Sidebar, MobileBottomNav, NavTab, TerminalWorkspace } from './components/Sidebar';
+import { Sidebar, MobileBottomNav, MOBILE_WORKSPACE_TABS, NavTab, TerminalWorkspace } from './components/Sidebar';
 import type { FinanceTab, CryptoTab, RealEstateTab } from './utils/workspaceStats';
 import { TopBar } from './components/TopBar';
 import { CommandPalette } from './components/CommandPalette';
@@ -15,6 +20,8 @@ import { LandingPage } from './components/LandingPage';
 import { DocsPage } from './components/DocsPage';
 import { ChangelogPage } from './components/ChangelogPage';
 import { WebsitePage } from './components/WebsiteLayout';
+import { LegalPages } from './components/LegalPages';
+import { ConsentProvider } from './context/ConsentContext';
 import { MetricsCards } from './components/MetricsCards';
 import { PerformanceChart } from './components/PerformanceChart';
 import { PortfolioHeatmap } from './components/PortfolioHeatmap';
@@ -60,6 +67,10 @@ function TerminalApp() {
     const saved = localStorage.getItem('p212_workspace');
     return saved === 'finances' || saved === 'crypto' || saved === 'realestate' ? saved : 'investing';
   });
+
+  useEffect(() => {
+    liquidGlassEngine.setGlobalAccent(workspaceToAccentRgb(workspace));
+  }, [workspace]);
   const [financeTick, setFinanceTick] = useState(0);
   const [activeTab, setActiveTab] = useState<NavTab>(() => {
     const saved = localStorage.getItem('p212_active_tab') as NavTab | null;
@@ -73,7 +84,7 @@ function TerminalApp() {
   const [websitePage, setWebsitePage] = useState<WebsitePage | null>(() => {
     const saved = localStorage.getItem('terminal_website_page');
     if (saved === 'app') return null;
-    if (saved === 'home' || saved === 'docs' || saved === 'changelog') return saved;
+    if (saved === 'home' || saved === 'docs' || saved === 'changelog' || saved === 'privacy' || saved === 'terms' || saved === 'cookies' || saved === 'refunds') return saved;
     const legacy = localStorage.getItem('terminal_show_landing');
     if (legacy === 'false') return null;
     return 'home';
@@ -93,8 +104,44 @@ function TerminalApp() {
   const [swipeBackX, setSwipeBackX] = useState(0);
   const swipeBackStartRef = useRef<{ x: number; y: number } | null>(null);
   const swipeBackXRef = useRef(0);
+  const [tabSwipeX, setTabSwipeX] = useState(0);
+  const tabSwipeStartRef = useRef<{ x: number; y: number; time: number; locked: 'x' | 'y' | null } | null>(null);
+  const tabSwipeXRef = useRef(0);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const [mobileOverviewTab, setMobileOverviewTab] = useState<'HOLDINGS' | 'ALLOCATION' | 'HEATMAP'>('HOLDINGS');
   const scrollPositionsRef = useRef<Record<string, number>>({});
+  const prevDepthRef = useRef<number>(0);
+  const prevTabIdxRef = useRef<number>(VALID_TABS.indexOf(activeTab));
+  const navDirectionRef = useRef<'forward' | 'back' | 'tab'>('tab');
   const { toggleTheme, resolvedTheme } = useTheme();
+
+  useEffect(() => initAppleMotion(), []);
+
+  useEffect(() => {
+    const onOpenLegal = (e: Event) => {
+      const page = (e as CustomEvent<WebsitePage>).detail;
+      if (page) setWebsitePage(page);
+    };
+    window.addEventListener('terminal_open_legal', onOpenLegal);
+    return () => window.removeEventListener('terminal_open_legal', onOpenLegal);
+  }, []);
+
+  // Compute directional slide whenever stack depth or tab index changes
+  const curDepth = selectedStockStack.length;
+  const curTabIdx = VALID_TABS.indexOf(activeTab);
+  if (curDepth !== prevDepthRef.current) {
+    navDirectionRef.current = curDepth > prevDepthRef.current ? 'forward' : 'back';
+    prevDepthRef.current = curDepth;
+  } else if (curTabIdx !== prevTabIdxRef.current) {
+    navDirectionRef.current = curTabIdx > prevTabIdxRef.current ? 'forward' : 'back';
+    prevTabIdxRef.current = curTabIdx;
+  }
+  const viewAnimClass =
+    navDirectionRef.current === 'forward'
+      ? 'animate-apple-slide-forward'
+      : navDirectionRef.current === 'back'
+        ? 'animate-apple-slide-back'
+        : 'animate-apple-view';
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
@@ -230,12 +277,14 @@ function TerminalApp() {
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (!isIos) return;
 
-    const PULL_THRESHOLD = 56;
-    const MAX_PULL = 84;
+    const PULL_THRESHOLD = 64;
+    const MAX_PULL = 92;
+    let thresholdHit = false;
 
     const onTouchStart = (e: TouchEvent) => {
       if (mobileMenuOpen || commandOpen || pullRefreshing) return;
       if (window.scrollY > 0 || e.touches.length !== 1) return;
+      thresholdHit = false;
       pullStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     };
 
@@ -243,6 +292,7 @@ function TerminalApp() {
       if (!pullStartRef.current || e.touches.length !== 1) return;
       if (window.scrollY > 0) {
         pullStartRef.current = null;
+        thresholdHit = false;
         if (pullDistRef.current !== 0) {
           pullDistRef.current = 0;
           setPullDistance(0);
@@ -258,6 +308,12 @@ function TerminalApp() {
       const next = Math.min(MAX_PULL, dy * 0.45);
       pullDistRef.current = next;
       setPullDistance(next);
+      if (next >= PULL_THRESHOLD && !thresholdHit) {
+        thresholdHit = true;
+        hapticImpact();
+      } else if (next < PULL_THRESHOLD && thresholdHit) {
+        thresholdHit = false;
+      }
       if (next > 8 && e.cancelable) {
         e.preventDefault();
       }
@@ -266,15 +322,17 @@ function TerminalApp() {
     const onTouchEnd = () => {
       if (!pullStartRef.current) return;
       pullStartRef.current = null;
+      thresholdHit = false;
       const dist = pullDistRef.current;
       if (dist >= PULL_THRESHOLD && !pullRefreshing) {
         setPullRefreshing(true);
-        pullDistRef.current = 44;
-        setPullDistance(44);
+        pullDistRef.current = 52;
+        setPullDistance(52);
         loadPortfolio(true, true).finally(() => {
           setPullRefreshing(false);
           pullDistRef.current = 0;
           setPullDistance(0);
+          showStatusToast('Portfolio Refreshed');
         });
       } else {
         pullDistRef.current = 0;
@@ -299,11 +357,13 @@ function TerminalApp() {
     if (websitePage !== null || exited) return;
     const EDGE_PX = 28;
     const THRESHOLD_PX = 72;
+    let backThresholdHit = false;
 
     const onTouchStart = (e: TouchEvent) => {
       if (mobileMenuOpen || commandOpen || e.touches.length !== 1) return;
       const t = e.touches[0];
       if (t.clientX <= EDGE_PX) {
+        backThresholdHit = false;
         swipeBackStartRef.current = { x: t.clientX, y: t.clientY };
       }
     };
@@ -320,11 +380,18 @@ function TerminalApp() {
       const next = Math.min(140, dx * 0.65);
       swipeBackXRef.current = next;
       setSwipeBackX(next);
+      if (next >= THRESHOLD_PX && !backThresholdHit) {
+        backThresholdHit = true;
+        hapticImpact();
+      } else if (next < THRESHOLD_PX && backThresholdHit) {
+        backThresholdHit = false;
+      }
     };
 
     const finishSwipe = (shouldTrigger: boolean) => {
       const dist = swipeBackXRef.current;
       swipeBackStartRef.current = null;
+      backThresholdHit = false;
       swipeBackXRef.current = 0;
       setSwipeBackX(0);
       if (shouldTrigger && dist >= THRESHOLD_PX) {
@@ -348,6 +415,133 @@ function TerminalApp() {
     };
   }, [websitePage, exited, mobileMenuOpen, commandOpen]);
 
+  // Mobile horizontal screen-swipe to switch between bottom nav pill tabs (and More)
+  useEffect(() => {
+    if (websitePage !== null || exited || commandOpen) return;
+    if (selectedStockStack.length > 0 || selectedPieId !== null) return;
+
+    const EDGE_GUARD = 28;
+    const SWITCH_THRESHOLD = 58;
+
+    const isBlockedTarget = (target: EventTarget | null): boolean => {
+      let node = target as HTMLElement | null;
+      while (node && node !== document.body) {
+        const tag = node.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'NAV') return true;
+        if (
+          node.dataset?.swipeRow === 'true' ||
+          node.classList?.contains('recharts-wrapper') ||
+          node.classList?.contains('leaflet-container') ||
+          node.classList?.contains('apple-scroll-peek')
+        ) {
+          return true;
+        }
+        if (node.scrollWidth > node.clientWidth + 4) {
+          const ov = window.getComputedStyle(node).overflowX;
+          if (ov === 'auto' || ov === 'scroll') return true;
+        }
+        node = node.parentElement;
+      }
+      return false;
+    };
+
+    const primaryTabs = MOBILE_WORKSPACE_TABS[workspace];
+    const currentSlotIdx = mobileMenuOpen
+      ? primaryTabs.length
+      : primaryTabs.findIndex((t) => t.id === activeTab);
+
+    let thresholdHit = false;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (window.innerWidth >= 768 || e.touches.length !== 1) return;
+      if (currentSlotIdx === -1) return;
+      const t = e.touches[0];
+      if (t.clientX <= EDGE_GUARD || t.clientX >= window.innerWidth - EDGE_GUARD) return;
+      if (isBlockedTarget(e.target)) return;
+      thresholdHit = false;
+      tabSwipeStartRef.current = { x: t.clientX, y: t.clientY, time: Date.now(), locked: null };
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      const start = tabSwipeStartRef.current;
+      if (!start || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - start.x;
+      const dy = t.clientY - start.y;
+
+      if (!start.locked) {
+        if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
+        start.locked = Math.abs(dx) > Math.abs(dy) * 1.35 ? 'x' : 'y';
+      }
+      if (start.locked !== 'x') return;
+
+      // Apply rubber-band resistance at first / last slot boundaries
+      const atStart = currentSlotIdx === 0 && dx > 0;
+      const atEnd = currentSlotIdx === primaryTabs.length && dx < 0;
+      const damped = atStart || atEnd ? dx * 0.14 : Math.max(-140, Math.min(140, dx * 0.55));
+
+      tabSwipeXRef.current = damped;
+      setTabSwipeX(damped);
+
+      if (!atStart && !atEnd && Math.abs(dx) >= SWITCH_THRESHOLD && !thresholdHit) {
+        thresholdHit = true;
+        hapticSelection();
+      } else if (Math.abs(dx) < SWITCH_THRESHOLD && thresholdHit) {
+        thresholdHit = false;
+      }
+    };
+
+    const finishTabSwipe = (shouldCommit: boolean) => {
+      const start = tabSwipeStartRef.current;
+      const moved = tabSwipeXRef.current;
+      tabSwipeStartRef.current = null;
+      tabSwipeXRef.current = 0;
+      thresholdHit = false;
+      setTabSwipeX(0);
+
+      if (!shouldCommit || !start || start.locked !== 'x') return;
+      const rawDx = moved / 0.55;
+      const elapsed = Math.max(1, Date.now() - start.time);
+      const velocity = Math.abs(rawDx) / elapsed;
+      const passed = Math.abs(rawDx) >= SWITCH_THRESHOLD || (velocity > 0.45 && Math.abs(rawDx) >= 30);
+      if (!passed) return;
+
+      if (rawDx < 0) {
+        // Swipe left -> next tab (or open More)
+        if (currentSlotIdx < primaryTabs.length - 1) {
+          hapticTap();
+          handleSelectTab(primaryTabs[currentSlotIdx + 1].id);
+        } else if (currentSlotIdx === primaryTabs.length - 1) {
+          hapticTap();
+          setMobileMenuOpen(true);
+        }
+      } else {
+        // Swipe right -> previous tab (or close More)
+        if (mobileMenuOpen) {
+          hapticTap();
+          setMobileMenuOpen(false);
+        } else if (currentSlotIdx > 0) {
+          hapticTap();
+          handleSelectTab(primaryTabs[currentSlotIdx - 1].id);
+        }
+      }
+    };
+
+    const onTouchEnd = () => finishTabSwipe(true);
+    const onTouchCancel = () => finishTabSwipe(false);
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onTouchCancel, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchCancel);
+    };
+  }, [websitePage, exited, commandOpen, mobileMenuOpen, workspace, activeTab, selectedStockStack.length, selectedPieId]);
+
   // Sync in-app navigation with browser history so mobile swipe-back navigates inside the app
   useEffect(() => {
     if ('scrollRestoration' in window.history) {
@@ -359,6 +553,7 @@ function TerminalApp() {
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
         lastScrollYRef.current = window.scrollY;
+        setShowScrollTop(window.scrollY > 420);
       });
     };
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -533,10 +728,13 @@ function TerminalApp() {
   if (websitePage === 'changelog') {
     return <ChangelogPage onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
   }
+  if (websitePage === 'privacy' || websitePage === 'terms' || websitePage === 'cookies' || websitePage === 'refunds') {
+    return <LegalPages page={websitePage} onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
+  }
 
   if (exited) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] dark:bg-[#08090c] p-4">
+      <div className="min-h-dvh flex items-center justify-center bg-[#f8fafc] dark:bg-[#08090c] p-4">
         <div className="p-6 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs text-center space-y-4 max-w-sm w-full">
           <div className="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center mx-auto">
             <Lock className="w-5 h-5" />
@@ -597,7 +795,7 @@ function TerminalApp() {
           { id: 'export', label: 'Export Portfolio CSV', icon: <Download className="w-3.5 h-3.5" />, disabled: !summary, onClick: () => summary && exportPositionsCsv(summary.positions, summary.currency) }
         ])
       }
-      className="min-h-screen flex overflow-x-clip bg-[#f8fafc] dark:bg-[#08090c] text-slate-900 dark:text-zinc-100"
+      className="min-h-dvh flex overflow-x-clip bg-[#f8fafc] dark:bg-[#08090c] text-slate-900 dark:text-zinc-100"
       style={
         swipeBackX > 0
           ? { transform: `translateX(${swipeBackX * 0.22}px)`, transition: 'none' }
@@ -606,13 +804,18 @@ function TerminalApp() {
     >
       {swipeBackX > 6 && (
         <div
-          className="fixed left-2 top-1/2 -translate-y-1/2 z-50 pointer-events-none flex items-center justify-center w-9 h-9 rounded-full bg-slate-900/80 dark:bg-white/90 text-white dark:text-slate-900 shadow-lg backdrop-blur-md"
+          className="md:hidden fixed left-2 top-1/2 z-50 pointer-events-none flex items-center justify-center w-11 h-11 rounded-full shadow-[0_10px_28px_-6px_rgba(0,0,0,0.38)] overflow-hidden"
           style={{
             opacity: Math.min(1, swipeBackX / 72),
-            transform: `translate(${Math.min(16, swipeBackX * 0.18)}px, -50%) scale(${0.75 + Math.min(0.25, (swipeBackX / 72) * 0.25)})`,
+            transform: `translate(${Math.min(18, swipeBackX * 0.2)}px, -50%) scale(${0.76 + Math.min(0.28, (swipeBackX / 72) * 0.28)})`,
           }}
         >
-          <span className="text-sm font-bold leading-none">←</span>
+          <LiquidGlassLayer variant="dock" className="rounded-full" />
+          <ArrowLeft
+            className={`relative z-10 w-5 h-5 transition-colors ${
+              swipeBackX >= 72 ? 'text-sky-500' : 'text-slate-800 dark:text-zinc-100'
+            }`}
+          />
         </div>
       )}
       <Sidebar
@@ -640,27 +843,47 @@ function TerminalApp() {
           onExportCsv={() => summary && exportPositionsCsv(summary.positions, summary.currency)}
         />
 
-        <main className="flex-1 p-3 sm:p-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6 w-full space-y-4 sm:space-y-5">
-          {(pullDistance > 0 || pullRefreshing) && (
-            <div
-              style={{ height: `${pullDistance}px` }}
-              className="flex items-center justify-center overflow-hidden transition-[height] duration-150 ease-out"
-            >
-              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/90 dark:bg-[#141720]/90 border border-slate-200 dark:border-[#242838] shadow-sm text-[11px] font-mono text-slate-600 dark:text-zinc-300">
-                <RefreshCw
-                  className={`w-3.5 h-3.5 text-sky-500 ${pullRefreshing ? 'animate-spin' : ''}`}
-                  style={!pullRefreshing ? { transform: `rotate(${Math.min(180, pullDistance * 3)}deg)` } : undefined}
-                />
-                <span>
-                  {pullRefreshing
-                    ? 'Refreshing...'
-                    : pullDistance >= 56
-                      ? 'Release to refresh'
-                      : 'Pull to refresh'}
-                </span>
+        <main
+          className="flex-1 p-3 sm:p-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6 w-full space-y-4 sm:space-y-5"
+          style={
+            tabSwipeX !== 0
+              ? { transform: `translate3d(${tabSwipeX * 0.38}px, 0, 0)`, transition: 'none' }
+              : undefined
+          }
+        >
+          {(pullDistance > 0 || pullRefreshing) && (() => {
+            const progress = Math.min(1, pullDistance / 64);
+            const scale = pullRefreshing ? 1 : 0.78 + progress * 0.22;
+            const opacity = pullRefreshing ? 1 : Math.min(1, progress * 1.25);
+            return (
+              <div
+                style={{ height: `${pullDistance}px` }}
+                className="md:hidden flex items-center justify-center overflow-visible transition-[height] duration-200 ease-out"
+              >
+                <div
+                  style={{
+                    transform: `scale(${scale})`,
+                    opacity,
+                    transition: pullRefreshing ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease' : 'none',
+                  }}
+                  className="relative inline-flex items-center space-x-2 px-3.5 py-2 rounded-full shadow-[0_10px_28px_-8px_rgba(0,0,0,0.35)] text-[0.6875rem] font-semibold text-slate-800 dark:text-zinc-100 overflow-hidden"
+                >
+                  <LiquidGlassLayer variant="dock" className="rounded-full" />
+                  <RefreshCw
+                    className={`relative z-10 w-3.5 h-3.5 text-sky-500 ${pullRefreshing ? 'animate-spin' : ''}`}
+                    style={!pullRefreshing ? { transform: `rotate(${Math.round(progress * 210)}deg)` } : undefined}
+                  />
+                  <span className="relative z-10 tracking-tight">
+                    {pullRefreshing
+                      ? 'Refreshing...'
+                      : pullDistance >= 64
+                        ? 'Release to refresh'
+                        : 'Pull to refresh'}
+                  </span>
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
           {error && (
             <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 text-xs flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center space-x-2">
@@ -671,7 +894,7 @@ function TerminalApp() {
                 <button
                   type="button"
                   onClick={() => handleSelectTab('settings')}
-                  className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-semibold text-[11px] hover:opacity-95 active:scale-[0.98] transition cursor-pointer shrink-0"
+                  className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-semibold text-[0.6875rem] hover:opacity-95 active:scale-[0.98] transition cursor-pointer shrink-0"
                 >
                   Server Settings
                 </button>
@@ -696,7 +919,7 @@ function TerminalApp() {
             <div className="space-y-4 animate-pulse">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {[0, 1, 2, 3].map((i) => (
-                  <div key={i} className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-2.5">
+                  <div key={i} className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-3">
                     <div className="h-3 w-24 rounded bg-slate-200 dark:bg-[#1e222d]" />
                     <div className="h-7 w-32 rounded bg-slate-200 dark:bg-[#1e222d]" />
                     <div className="h-3 w-20 rounded bg-slate-100 dark:bg-[#161a24]" />
@@ -732,7 +955,7 @@ function TerminalApp() {
                 </div>
               }
             >
-              <div key={currentStock ? `stock:${currentStock.ticker}` : activeTab} className="animate-apple-view">
+              <div key={currentStock ? `stock:${currentStock.ticker}` : activeTab} className={viewAnimClass}>
               {currentStock ? (
                 <StockDetailView
                   ticker={currentStock.ticker}
@@ -766,24 +989,45 @@ function TerminalApp() {
               ) : (
                 <>
                   {activeTab === 'overview' && (
-                    <div className="space-y-5">
+                    <div className="space-y-4 sm:space-y-5">
                       <NewsTickerReel onSelectStock={handleSelectOverviewStock} />
                       <MetricsCards
                         summary={summary}
                         onSelectStock={handleSelectOverviewStock}
                       />
                       <PerformanceChart summary={summary} />
-                      <PortfolioHeatmap
-                        positions={summary.positions}
-                        currency={summary.currency}
-                        onSelectStock={handleSelectOverviewStock}
-                      />
-                      <AllocationCharts summary={summary} />
-                      <PositionsTable
-                        positions={summary.positions}
-                        currency={summary.currency}
-                        onSelectStock={handleSelectOverviewStock}
-                      />
+
+                      {/* Mobile-Only Apple Stocks Overview Section Switcher */}
+                      <div className="md:hidden">
+                        <SegmentedControl
+                          fullWidth
+                          value={mobileOverviewTab}
+                          onChange={setMobileOverviewTab}
+                          options={[
+                            { id: 'HOLDINGS', label: 'Holdings' },
+                            { id: 'ALLOCATION', label: 'Allocation' },
+                            { id: 'HEATMAP', label: 'Heatmap' }
+                          ]}
+                        />
+                      </div>
+
+                      <div className={mobileOverviewTab === 'HEATMAP' ? 'block' : 'hidden md:block'}>
+                        <PortfolioHeatmap
+                          positions={summary.positions}
+                          currency={summary.currency}
+                          onSelectStock={handleSelectOverviewStock}
+                        />
+                      </div>
+                      <div className={mobileOverviewTab === 'ALLOCATION' ? 'block' : 'hidden md:block'}>
+                        <AllocationCharts summary={summary} />
+                      </div>
+                      <div className={mobileOverviewTab === 'HOLDINGS' ? 'block' : 'hidden md:block'}>
+                        <PositionsTable
+                          positions={summary.positions}
+                          currency={summary.currency}
+                          onSelectStock={handleSelectOverviewStock}
+                        />
+                      </div>
                     </div>
                   )}
 
@@ -886,6 +1130,24 @@ function TerminalApp() {
         onExportCsv={() => summary && exportPositionsCsv(summary.positions, summary.currency)}
       />
 
+      {/* Mobile-Only Floating Liquid Glass Scroll-to-Top Button */}
+      {showScrollTop && !mobileMenuOpen && !commandOpen && (
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          aria-label="Scroll to top"
+          className="md:hidden fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 h-11 w-11 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_10px_28px_-6px_rgba(0,0,0,0.32)] cursor-pointer active:scale-[0.92] transition-transform animate-apple-pop overflow-hidden"
+        >
+          <LiquidGlassLayer variant="dock" className="rounded-full" />
+          <ArrowUp className="relative z-10 w-5 h-5" />
+        </button>
+      )}
+
+      <StatusToastHost />
+
       <MobileBottomNav
         workspace={workspace}
         onSwitchWorkspace={handleSwitchWorkspace}
@@ -893,8 +1155,14 @@ function TerminalApp() {
         onSelectTab={handleSelectTab}
         drawerOpen={mobileMenuOpen}
         onSetDrawerOpen={setMobileMenuOpen}
+        onOpenSearch={() => setCommandOpen(true)}
         onExit={() => setExited(true)}
         onGoHome={() => setWebsitePage('home')}
+        swipeProgress={tabSwipeX !== 0 ? Math.max(-1, Math.min(1, -tabSwipeX / 68)) : 0}
+        onPopToRoot={() => {
+          setSelectedStockStack([]);
+          setSelectedPieId(null);
+        }}
       />
     </div>
   );
@@ -905,7 +1173,16 @@ export default function App() {
     <ThemeProvider>
       <PrivacyProvider>
         <ContextMenuProvider>
-          <TerminalApp />
+          <UndoToastProvider>
+            <ConsentProvider
+              onNavigateLegal={(page) => {
+                localStorage.setItem('terminal_website_page', page);
+                window.dispatchEvent(new CustomEvent('terminal_open_legal', { detail: page }));
+              }}
+            >
+              <TerminalApp />
+            </ConsentProvider>
+          </UndoToastProvider>
         </ContextMenuProvider>
       </PrivacyProvider>
     </ThemeProvider>

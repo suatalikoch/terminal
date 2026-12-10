@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { SegmentedControl } from './SegmentedControl';
 
 interface TablePaginationProps {
   totalItems: number;
@@ -53,25 +54,19 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
     <div className="p-3.5 border-t border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-mono">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center space-x-1.5">
-          <span className="text-[10px] uppercase text-slate-500 dark:text-zinc-400">Rows:</span>
-          <div className="flex space-x-0.5 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
-            {PAGE_SIZE_OPTIONS.map((size) => (
-              <button
-                key={size}
-                onClick={() => onPageSizeChange(size)}
-                className={`px-2 py-0.5 rounded-md text-[11px] transition cursor-pointer ${
-                  pageSize === size
-                    ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                }`}
-              >
-                {size === 0 ? 'All' : size}
-              </button>
-            ))}
-          </div>
+          <span className="text-[0.625rem] uppercase text-slate-500 dark:text-zinc-400">Rows:</span>
+          <SegmentedControl
+            size="xs"
+            value={String(pageSize)}
+            onChange={(val) => onPageSizeChange(Number(val))}
+            options={PAGE_SIZE_OPTIONS.map((size) => ({
+              id: String(size),
+              label: size === 0 ? 'All' : String(size)
+            }))}
+          />
         </div>
 
-        <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+        <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">
           Showing <span className="font-semibold text-slate-900 dark:text-white">{startIndex + 1}</span>
           &ndash;
           <span className="font-semibold text-slate-900 dark:text-white">{endIndex}</span> of{' '}
@@ -93,7 +88,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
           typeof item === 'string' ? (
             <span
               key={item}
-              className="h-7 min-w-6 px-1 flex items-center justify-center text-[11px] text-slate-400 dark:text-zinc-500 select-none"
+              className="h-7 min-w-6 px-1 flex items-center justify-center text-[0.6875rem] text-slate-400 dark:text-zinc-500 select-none"
             >
               ...
             </span>
@@ -101,7 +96,7 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
             <button
               key={item}
               onClick={() => onPageChange(item)}
-              className={`h-7 min-w-7 px-2 rounded-lg text-[11px] font-semibold transition active:scale-[0.98] cursor-pointer border ${
+              className={`h-7 min-w-7 px-2 rounded-lg text-[0.6875rem] font-semibold transition active:scale-[0.98] cursor-pointer border ${
                 safePage === item
                   ? 'bg-sky-500 text-white border-sky-500'
                   : 'bg-white dark:bg-[#141824] border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-[#1a1f2b]'

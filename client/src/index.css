@@ -13,13 +13,20 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  button, [role="button"], a, select {
+  button, [role="button"], a[href], select {
     touch-action: manipulation;
-    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease, box-shadow 180ms ease;
+    transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(1);
+    transition: transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease, box-shadow 180ms ease;
+  }
+  [data-magnetic-active="true"] {
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease, box-shadow 180ms ease;
   }
   button:active:not(:disabled),
-  [role="button"]:active:not([aria-disabled="true"]) {
-    transform: scale(0.975);
+  [role="button"]:active:not([aria-disabled="true"]),
+  a[href]:active {
+    transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(0.955);
+    transition-duration: 90ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
   }
   .recharts-wrapper,
   .recharts-wrapper *,
@@ -29,6 +36,17 @@
   }
   rect.recharts-tooltip-cursor {
     stroke: none !important;
+  }
+  /* Keep all chart tooltips strictly below TopBar (z-40) */
+  .recharts-tooltip-wrapper {
+    z-index: 20 !important;
+    pointer-events: none;
+  }
+  /* Guarantee immediate mobile tooltip dismissal on finger lift (touchend) */
+  .recharts-wrapper[data-touch-dismissed="true"] .recharts-tooltip-wrapper,
+  .recharts-wrapper[data-touch-dismissed="true"] .recharts-tooltip-cursor {
+    opacity: 0 !important;
+    visibility: hidden !important;
   }
   .font-mono,
   table {
@@ -145,6 +163,14 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   display: none;
 }
 
+/* Law of Closure: subtle right-edge cut/peek fade on mobile horizontal scrollables */
+@media (max-width: 639px) {
+  .apple-scroll-peek {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent 100%);
+  }
+}
+
 @keyframes sheetUp {
   from {
     opacity: 0;
@@ -160,16 +186,14 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   animation: sheetUp 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
 }
 
+/* NOTE: never animate `filter` here. A retained `filter` (fill-mode: both) turns the element
+   into a backdrop root and kills Liquid Glass (backdrop-filter) on its children. */
 @keyframes applePopIn {
   from {
-    opacity: 0;
     transform: translateY(-6px) scale(0.93);
-    filter: blur(4px);
   }
   to {
-    opacity: 1;
     transform: translateY(0) scale(1);
-    filter: blur(0);
   }
 }
 
@@ -179,14 +203,10 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 
 @keyframes appleModalIn {
   from {
-    opacity: 0;
     transform: translateY(-10px) scale(0.955);
-    filter: blur(5px);
   }
   to {
-    opacity: 1;
     transform: translateY(0) scale(1);
-    filter: blur(0);
   }
 }
 
@@ -218,16 +238,153 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   }
 }
 
+/* Desktop-only Apple mouse spotlight on cards */
+@media (hover: hover) and (pointer: fine) {
+  .apple-spotlight,
+  [data-spotlight] {
+    position: relative;
+    overflow: hidden;
+  }
+  .apple-spotlight::after,
+  [data-spotlight]::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    opacity: var(--spot-opacity, 0);
+    transition: opacity 220ms ease;
+    background: radial-gradient(
+      240px circle at var(--spot-x, -200px) var(--spot-y, -200px),
+      rgba(14, 165, 233, 0.09),
+      transparent 70%
+    );
+  }
+  html.dark .apple-spotlight::after,
+  html.dark [data-spotlight]::after {
+    background: radial-gradient(
+      240px circle at var(--spot-x, -200px) var(--spot-y, -200px),
+      rgba(255, 255, 255, 0.085),
+      transparent 70%
+    );
+  }
+}
+
 .animate-apple-view {
   animation: appleViewIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes appleSlideForward {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes appleSlideBack {
+  from {
+    opacity: 0;
+    transform: translate3d(-28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-apple-slide-forward {
+  animation: appleSlideForward 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-apple-slide-back {
+  animation: appleSlideBack 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes appleToastIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-apple-toast {
+  animation: appleToastIn 300ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes undoCountdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.animate-undo-countdown {
+  animation: undoCountdown linear forwards;
+}
+
+@keyframes appleItemLeave {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-20px, 0, 0) scale(0.96);
+  }
+}
+
+@keyframes appleItemReturn {
+  0% {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0) scale(0.95);
+    background-color: rgba(14, 165, 233, 0.16);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.01);
+    background-color: rgba(14, 165, 233, 0.10);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    background-color: transparent;
+  }
+}
+
+.apple-item-leave {
+  animation: appleItemLeave 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+
+.apple-item-return {
+  animation: appleItemReturn 440ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  button, [role="button"], a[href], select {
+    transition: none !important;
+    transform: none !important;
+  }
   .animate-sheet-up,
   .animate-apple-pop,
   .animate-apple-modal,
   .animate-apple-fade,
-  .animate-apple-view {
+  .animate-apple-view,
+  .animate-apple-slide-forward,
+  .animate-apple-slide-back,
+  .animate-apple-toast,
+  .apple-item-leave,
+  .apple-item-return {
     animation: none !important;
   }
 }

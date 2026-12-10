@@ -25,6 +25,7 @@ import { NavTab } from './Sidebar';
 import { PortfolioSummary } from '../types';
 import { ApiService } from '../services/api';
 import { HoldingLogo } from './HoldingLogo';
+import { LiquidGlassLayer } from './LiquidGlass';
 
 interface CommandItem {
   id: string;
@@ -246,34 +247,55 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/60 backdrop-blur-xs animate-apple-fade"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-[70] flex items-stretch md:items-start justify-center md:pt-20 md:p-4" onClick={onClose}>
+      {/* Desktop Figure & Ground dimmed backdrop */}
+      <div aria-hidden="true" className="hidden md:block absolute inset-0 bg-black/55 dark:bg-black/68 animate-apple-fade" />
+
+      {/* Mobile: Full-Screen iOS Spotlight Search | Desktop: Centered Command Palette */}
       <div
-        className="w-full max-w-xl rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl overflow-hidden animate-apple-modal"
+        className="relative w-full h-full md:h-auto md:max-w-xl md:rounded-2xl bg-[#f8fafc] dark:bg-[#08090c] md:bg-transparent md:dark:bg-transparent md:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.55)] overflow-hidden flex flex-col animate-sheet-up md:animate-apple-modal"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
-        <div className="p-3.5 border-b border-slate-200/70 dark:border-white/[0.08] flex items-center space-x-2.5">
-          <Search className="w-4 h-4 text-slate-400 shrink-0" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search any ticker (AAPL, ASML.AS, BTC-USD), holdings, or views..."
-            className="flex-1 bg-transparent text-xs text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none"
-          />
-          {searchingRemote && (
-            <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-500 shrink-0" />
-          )}
-          <kbd className="px-1.5 py-0.5 rounded-md text-[10px] font-mono bg-slate-100/80 dark:bg-white/[0.06] text-slate-500 dark:text-zinc-400 border border-slate-200/70 dark:border-white/[0.1]">
+        <div className="hidden md:block">
+          <LiquidGlassLayer variant="modal" className="rounded-2xl" />
+        </div>
+
+        {/* Search Header: iOS Spotlight pill + Cancel on mobile, clean input bar on desktop */}
+        <div className="relative z-10 pt-[max(0.75rem,env(safe-area-inset-top))] px-3 pb-3 md:p-3.5 border-b border-slate-200/70 dark:border-white/[0.08] flex items-center gap-2.5 shrink-0">
+          <div className="relative flex-1 flex items-center gap-2.5 px-3.5 py-2.5 md:p-0 rounded-full md:rounded-none bg-transparent md:bg-transparent overflow-hidden shadow-[0_8px_24px_-8px_rgba(0,0,0,0.22)] md:shadow-none">
+            <div className="md:hidden">
+              <LiquidGlassLayer variant="dock" className="rounded-full" />
+            </div>
+            <Search className="relative z-10 w-4 h-4 text-slate-500 dark:text-zinc-400 shrink-0" />
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search tickers (AAPL, BTC-USD), holdings, views..."
+              className="relative z-10 flex-1 bg-transparent text-sm md:text-xs text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none"
+            />
+            {searchingRemote && (
+              <RefreshCw className="relative z-10 w-3.5 h-3.5 animate-spin text-sky-500 shrink-0" />
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="md:hidden px-3 py-2 rounded-full text-xs font-semibold text-sky-600 dark:text-sky-400 shrink-0 cursor-pointer"
+          >
+            Cancel
+          </button>
+
+          <kbd className="hidden md:inline-block px-1.5 py-0.5 rounded-md text-[0.625rem] font-mono bg-slate-100/80 dark:bg-white/[0.06] text-slate-500 dark:text-zinc-400 border border-slate-200/70 dark:border-white/[0.1]">
             ESC
           </kbd>
         </div>
 
-        <div className="max-h-80 overflow-y-auto p-2 space-y-1">
+        {/* Full-height touch results on mobile, compact scroll list on desktop */}
+        <div className="relative z-10 flex-1 md:flex-none md:max-h-80 overflow-y-auto p-3 md:p-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:pb-2 space-y-1.5 md:space-y-1">
           {filtered.map((item, idx) => {
             const Icon = item.icon;
             const active = idx === selectedIndex;
@@ -285,13 +307,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   item.onSelect();
                   onClose();
                 }}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-left text-xs transition cursor-pointer ${
+                className={`w-full flex items-center justify-between px-3.5 py-3 md:px-3 md:py-2 rounded-xl md:rounded-lg text-left text-sm md:text-xs transition cursor-pointer ${
                   active
-                    ? 'bg-sky-500/10 dark:bg-sky-500/15 text-sky-700 dark:text-sky-400'
-                    : 'text-slate-700 dark:text-zinc-300 hover:bg-slate-900/5 dark:hover:bg-white/[0.05]'
+                    ? 'bg-sky-500/12 dark:bg-sky-500/15 text-sky-700 dark:text-sky-400'
+                    : 'bg-white/70 dark:bg-[#101217] md:bg-transparent md:dark:bg-transparent text-slate-700 dark:text-zinc-300 hover:bg-slate-900/5 dark:hover:bg-white/[0.05]'
                 }`}
               >
-                <div className="flex items-center space-x-2.5 min-w-0">
+                <div className="flex items-center space-x-3 md:space-x-2.5 min-w-0">
                   {item.ticker ? (
                     <HoldingLogo ticker={item.ticker} logoUrl={item.logoUrl} name={item.label} />
                   ) : (
@@ -301,7 +323,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     <div className="font-medium truncate">{item.label}</div>
                     {item.subtitle && (
                       <div
-                        className={`text-[10px] font-mono text-slate-500 dark:text-zinc-400 ${
+                        className={`text-[0.6875rem] md:text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 ${
                           item.maskSubtitle ? 'privacy-mask' : ''
                         }`}
                       >
@@ -310,14 +332,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     )}
                   </div>
                 </div>
-                <span className="text-[10px] font-mono text-slate-400 dark:text-zinc-500 shrink-0 ml-2">
+                <span className="text-[0.625rem] font-mono text-slate-400 dark:text-zinc-500 shrink-0 ml-2">
                   {item.category}
                 </span>
               </button>
             );
           })}
           {filtered.length === 0 && (
-            <div className="py-8 text-center text-xs text-slate-500 dark:text-zinc-400">
+            <div className="py-12 md:py-8 text-center text-xs text-slate-500 dark:text-zinc-400">
               No matching commands or holdings.
             </div>
           )}

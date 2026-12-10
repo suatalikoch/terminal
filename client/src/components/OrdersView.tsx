@@ -19,6 +19,7 @@ import { HoldingLogo } from './HoldingLogo';
 import { hapticSelection, hapticTap } from '../utils/haptics';
 import { TablePagination } from './TablePagination';
 import { SegmentedControl } from './SegmentedControl';
+import { MobileSkeleton } from './AppleMotion';
 import { useContextMenu } from '../context/ContextMenuContext';
 
 interface OrdersViewProps {
@@ -123,14 +124,49 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
 
   if (loading) {
     return (
-      <div className="p-12 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500">
-        <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
-        <span>Loading order ledger...</span>
-      </div>
+      <>
+        <MobileSkeleton variant="list" />
+        <div className="hidden md:flex p-12 items-center justify-center space-x-2 text-xs font-mono text-slate-500">
+          <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
+          <span>Loading order ledger...</span>
+        </div>
+      </>
     );
   }
 
+  // Apple Wallet-style monthly grouping for mobile orders
+  const groupedMobileOrders: Array<{ key: string; label: string; items: typeof paginated }> = [];
+  {
+    const map = new Map<string, { key: string; label: string; items: typeof paginated }>();
+    for (const o of paginated) {
+      const dt = new Date(o.dateExecuted || o.dateCreated);
+      const valid = !Number.isNaN(dt.getTime());
+      const key = valid ? `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}` : 'unknown';
+      const label = valid
+        ? dt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+        : 'Other Orders';
+      let g = map.get(key);
+      if (!g) {
+        g = { key, label, items: [] };
+        map.set(key, g);
+        groupedMobileOrders.push(g);
+      }
+      g.items.push(o);
+    }
+  }
+
   return (
+    <div className="space-y-4 sm:space-y-0">
+      {/* Mobile-Only iOS Large Title */}
+      <div className="md:hidden px-1 pt-1">
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+          Orders
+        </h1>
+        <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+          {filtered.length} executed &amp; historical {filtered.length === 1 ? 'order' : 'orders'}
+        </p>
+      </div>
+
     <div
       onContextMenu={(e) =>
         openContextMenu(e, 'Order History Table', [
@@ -146,7 +182,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
           <h2 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
             Order History
           </h2>
-          <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+          <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
             {filtered.length}
           </span>
         </div>
@@ -181,59 +217,85 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
         </div>
       </div>
 
-      {/* Mobile Card List */}
-      <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
-        {paginated.map((o) => {
-          const isSell = o.side === 'SELL';
-          const statusUpper = String(o.status || 'FILLED').toUpperCase();
-          const isFilled = statusUpper === 'FILLED';
-          const isCancelled = statusUpper.includes('CANCEL') || statusUpper.includes('REJECT');
-
-          return (
-            <div
-              key={o.id}
-              onClick={() => onSelectStock?.(o.ticker)}
-              className="p-3 flex items-center justify-between gap-2.5 active:bg-slate-50 dark:active:bg-[#141720] transition-colors cursor-pointer"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <HoldingLogo ticker={o.ticker} logoUrl={o.logoUrl} name={o.name} />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">{o.name}</span>
-                    <span
-                      className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-semibold shrink-0 border ${
-                        isSell
-                          ? 'text-rose-600 bg-rose-50 border-rose-200 dark:text-rose-400 dark:bg-rose-950/80 dark:border-rose-800/80'
-                          : 'text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/80 dark:border-emerald-800/80'
-                      }`}
-                    >
-                      {o.side || 'BUY'}
-                    </span>
-                  </div>
-                  <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
-                    {new Date(o.dateExecuted || o.dateCreated).toLocaleDateString()} &bull; <span className="privacy-mask">{o.filledQuantity}</span> @ {fmt(o.price)}
-                  </div>
-                </div>
+      {/* Mobile Apple Wallet-Style Month-Grouped Orders */}
+      <div className="sm:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
+        {groupedMobileOrders.length === 0 ? (
+          <div className="py-8 text-center text-xs font-mono text-slate-400">
+            No matching orders found.
+          </div>
+        ) : (
+          groupedMobileOrders.map((group) => (
+            <div key={group.key} className="space-y-1.5">
+              <div className="px-1.5 flex items-center justify-between">
+                <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+                  {group.label}
+                </span>
+                <span className="text-[0.6875rem] font-mono text-slate-400 dark:text-zinc-500">
+                  {group.items.length} {group.items.length === 1 ? 'order' : 'orders'}
+                </span>
               </div>
-              <div className="text-right font-mono shrink-0">
-                <div className="text-xs font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(o.filledValue)}</div>
-                <div
-                  className={`text-[9px] font-semibold mt-0.5 ${
-                    isFilled ? 'text-emerald-600 dark:text-emerald-400' : isCancelled ? 'text-rose-500' : 'text-amber-500'
-                  }`}
-                >
-                  {statusUpper}
-                </div>
+              <div className="rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
+                {group.items.map((o) => {
+                  const isSell = o.side === 'SELL';
+                  const statusUpper = String(o.status || 'FILLED').toUpperCase();
+                  const isFilled = statusUpper === 'FILLED';
+                  const isCancelled = statusUpper.includes('CANCEL') || statusUpper.includes('REJECT');
+                  const dt = new Date(o.dateExecuted || o.dateCreated);
+                  const shortDate = !Number.isNaN(dt.getTime())
+                    ? dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+                    : '';
+
+                  return (
+                    <div
+                      key={o.id}
+                      onClick={() => onSelectStock?.(o.ticker)}
+                      className="px-3.5 py-3 flex items-center justify-between gap-3 active:bg-slate-50 dark:active:bg-[#141720] transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <HoldingLogo ticker={o.ticker} logoUrl={o.logoUrl} name={o.name} />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-[0.8125rem] font-semibold text-slate-900 dark:text-white truncate">{o.name}</span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[0.625rem] font-mono font-semibold shrink-0 border ${
+                                isSell
+                                  ? 'text-rose-600 bg-rose-50 border-rose-200 dark:text-rose-400 dark:bg-rose-950/80 dark:border-rose-800/80'
+                                  : 'text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/80 dark:border-emerald-800/80'
+                              }`}
+                            >
+                              {o.side || 'BUY'}
+                            </span>
+                          </div>
+                          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                            {shortDate} &bull; <span className="privacy-mask">{o.filledQuantity}</span> @ {fmt(o.price)}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right font-mono shrink-0">
+                        <div className="text-[0.8125rem] font-semibold text-slate-900 dark:text-white tabular-nums privacy-mask">
+                          {fmt(o.filledValue)}
+                        </div>
+                        <div
+                          className={`text-[0.625rem] font-semibold mt-0.5 ${
+                            isFilled ? 'text-emerald-600 dark:text-emerald-400' : isCancelled ? 'text-rose-500' : 'text-amber-500'
+                          }`}
+                        >
+                          {statusUpper}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
-          );
-        })}
+          ))
+        )}
       </div>
 
       <div className="hidden sm:block overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] font-mono uppercase tracking-wider border-b border-slate-200 dark:border-[#1e222d]">
+            <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] font-mono uppercase tracking-wider border-b border-slate-200 dark:border-[#1e222d]">
               <th onClick={() => handleSort('date')} className="py-2.5 px-3.5 cursor-pointer hover:text-slate-900 dark:hover:text-white">
                 <div className="flex items-center space-x-1">
                   <span>Date</span>
@@ -309,13 +371,13 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
                       <HoldingLogo ticker={o.ticker} logoUrl={o.logoUrl} name={o.name} />
                       <div>
                         <div className="font-semibold text-slate-900 dark:text-white leading-tight">{o.name}</div>
-                        <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">{o.ticker}</div>
+                        <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">{o.ticker}</div>
                       </div>
                     </div>
                   </td>
                   <td className="py-2.5 px-3.5">
                     <span
-                      className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
+                      className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[0.625rem] font-semibold border ${
                         isSell
                           ? 'text-rose-600 bg-rose-50 border-rose-200 dark:text-rose-400 dark:bg-rose-950/80 dark:border-rose-800/80'
                           : 'text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/80 dark:border-emerald-800/80'
@@ -330,7 +392,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
                   <td className="py-2.5 px-3.5 text-right font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(o.filledValue)}</td>
                   <td className="py-2.5 px-3.5 text-right">
                     <span
-                      className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
+                      className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[0.625rem] font-semibold border ${
                         isFilled
                           ? 'text-emerald-600 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/80 dark:border-emerald-800/80'
                           : isCancelled
@@ -362,6 +424,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
         onPageChange={setPage}
         onPageSizeChange={setPageSize}
       />
+    </div>
     </div>
   );
 };

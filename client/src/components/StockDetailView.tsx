@@ -33,6 +33,10 @@ import { InstrumentDetailResponse, InstrumentFinancials } from '../types';
 import { ApiService } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
 import { useContextMenu } from '../context/ContextMenuContext';
+import { useConsent } from '../context/ConsentContext';
+import { LiquidGlassLayer } from './LiquidGlass';
+import { GlassPopover } from './GlassOverlay';
+import { MobileSkeleton } from './AppleMotion';
 import { HoldingLogo } from './HoldingLogo';
 import { StockFinancialsSection } from './StockFinancialsSection';
 import { RoundedBarCursor } from './RoundedBarCursor';
@@ -40,7 +44,7 @@ import { SegmentedControl } from './SegmentedControl';
 import { TablePagination } from './TablePagination';
 import { isInWatchlist, toggleWatchlistTicker } from '../utils/watchlist';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { hapticTap } from '../utils/haptics';
+import { hapticSelection, hapticTap } from '../utils/haptics';
 
 interface StockDetailViewProps {
   ticker: string;
@@ -87,14 +91,15 @@ const COUNTRY_ISO_CODES: Record<string, string> = {
 };
 
 const CountryFlag: React.FC<{ country: string }> = ({ country }) => {
+  const { consent } = useConsent();
   const code = COUNTRY_ISO_CODES[country];
-  if (!code) {
-    return <Globe className="w-3.5 h-3.5 text-slate-400 inline-block shrink-0" />;
+  if (!code || !consent.thirdPartyEmbeds) {
+    return <Globe aria-hidden="true" className="w-3.5 h-3.5 text-slate-400 inline-block shrink-0" />;
   }
   return (
     <img
       src={`https://flagcdn.com/w40/${code}.png`}
-      alt={country}
+      alt={`${country} flag`}
       className="w-4 h-3 rounded-[2px] object-cover inline-block shrink-0 border border-slate-200/70 dark:border-zinc-700/70"
       loading="lazy"
     />
@@ -126,6 +131,8 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
   const [holdingPageSize, setHoldingPageSize] = useState(25);
   const [watched, setWatched] = useState<boolean>(() => isInWatchlist(ticker));
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
+  const [scrubPoint, setScrubPoint] = useState<{ date: string; price: number } | null>(null);
+  const lastScrubDateRef = useRef<string | null>(null);
   const heroRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const livePillYRef = useRef<number | null>(null);
@@ -143,7 +150,33 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
     setHoldingPage(1);
     setWatched(isInWatchlist(ticker));
     setScrolledPastHero(false);
+    setScrubPoint(null);
+    lastScrubDateRef.current = null;
   }, [ticker]);
+
+  useEffect(() => {
+    setScrubPoint(null);
+    lastScrubDateRef.current = null;
+  }, [range]);
+
+  const handleChartScrub = (state: { activePayload?: Array<{ payload?: { date?: string; price?: number; close?: number } }> } | null) => {
+    const pt = state?.activePayload?.[0]?.payload;
+    if (!pt || !pt.date) return;
+    const price = typeof pt.close === 'number' ? pt.close : typeof pt.price === 'number' ? pt.price : null;
+    if (price === null) return;
+    if (lastScrubDateRef.current !== pt.date) {
+      lastScrubDateRef.current = pt.date;
+      if (isMobile) hapticSelection();
+    }
+    setScrubPoint({ date: pt.date, price });
+  };
+
+  const clearChartScrub = () => {
+    if (lastScrubDateRef.current !== null || scrubPoint !== null) {
+      lastScrubDateRef.current = null;
+      setScrubPoint(null);
+    }
+  };
 
   useEffect(() => {
     const el = heroRef.current;
@@ -522,11 +555,62 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
     );
   };
 
+  const displayHeroPrice = scrubPoint ? scrubPoint.price : curMktPrice;
+
   return (
     <div className="space-y-4">
-      {/* Back, Breadcrumb & Apple Stocks Sticky Price Bar */}
-      <div className="sticky top-14 ios-sticky-subbar z-20 -mx-3 px-3 py-2 sm:mx-0 sm:px-3.5 sm:py-2 sm:rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-b sm:border border-slate-200/70 dark:border-white/[0.08] flex flex-nowrap items-center justify-between gap-2 transition-shadow">
-        <div className="flex flex-1 items-center space-x-2 text-xs min-w-0">
+      {/* Mobile-Only Apple Stocks Floating Circular Controls */}
+      <div className="md:hidden sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            onBack();
+          }}
+          aria-label="Go Back"
+          className="pointer-events-auto relative h-11 w-11 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform"
+        >
+          <LiquidGlassLayer variant="dock" className="rounded-full" />
+          <ArrowLeft className="relative z-10 w-5 h-5" />
+        </button>
+
+        {scrolledPastHero && displayHeroPrice > 0 && (
+          <div className="pointer-events-auto relative px-3.5 py-2 rounded-full shadow-[0_8px_24px_-6px_rgba(0,0,0,0.28)] flex items-center space-x-2 min-w-0 animate-apple-pop">
+            <LiquidGlassLayer variant="dock" className="rounded-full" />
+            <span className="relative z-10 text-xs font-bold text-slate-900 dark:text-white tracking-tight truncate">{ticker}</span>
+            <span className="relative z-10 text-xs font-mono font-semibold text-slate-900 dark:text-zinc-100 tabular-nums shrink-0">
+              {fmt(displayHeroPrice, mktCurr)}
+            </span>
+            <span
+              className={`relative z-10 text-[0.625rem] font-mono font-semibold shrink-0 ${
+                periodPct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {periodPct >= 0 ? '+' : ''}{periodPct.toFixed(2)}%
+            </span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            setWatched(toggleWatchlistTicker(ticker));
+          }}
+          title={watched ? 'In Watchlist' : 'Add to Watchlist'}
+          aria-label={watched ? 'Remove from Watchlist' : 'Add to Watchlist'}
+          className={`pointer-events-auto relative h-11 w-11 rounded-full flex items-center justify-center shadow-[0_8px_24px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform ${
+            watched ? 'text-amber-500 dark:text-amber-400' : 'text-slate-700 dark:text-zinc-200'
+          }`}
+        >
+          <LiquidGlassLayer variant="dock" className="rounded-full" />
+          <Star className={`relative z-10 w-5 h-5 ${watched ? 'fill-current' : ''}`} />
+        </button>
+      </div>
+
+      {/* Desktop Back, Breadcrumb & Sticky Price Bar */}
+      <div className="hidden md:flex sticky top-14 ios-sticky-subbar z-20 px-3.5 py-2 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] flex-nowrap items-center justify-between gap-2 transition-shadow overflow-hidden">
+        <div className="relative z-10 flex flex-1 items-center space-x-2 text-xs min-w-0">
           <button
             type="button"
             onClick={() => {
@@ -546,7 +630,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                 {fmt(curMktPrice, mktCurr)}
               </span>
               <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold border shrink-0 ${
+                className={`px-1.5 py-0.5 rounded-full text-[0.625rem] font-mono font-semibold border shrink-0 ${
                   periodPct >= 0
                     ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
                     : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
@@ -585,7 +669,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
           }}
           title={watched ? 'In Watchlist' : 'Add to Watchlist'}
           aria-label={watched ? 'Remove from Watchlist' : 'Add to Watchlist'}
-          className={`h-8 px-2.5 sm:px-3 rounded-lg border text-xs font-medium inline-flex items-center justify-center space-x-1.5 transition active:scale-[0.95] cursor-pointer shrink-0 ${
+          className={`relative z-10 h-8 px-2.5 sm:px-3 rounded-lg border text-xs font-medium inline-flex items-center justify-center space-x-1.5 transition active:scale-[0.95] cursor-pointer shrink-0 ${
             watched
               ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-600 dark:text-amber-400'
               : 'bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200'
@@ -597,10 +681,13 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
       </div>
 
       {loading && !data ? (
-        <div className="p-16 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500">
-          <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
-          <span>Loading {ticker} intelligence...</span>
-        </div>
+        <>
+          <MobileSkeleton variant="detail" />
+          <div className="hidden md:flex p-16 items-center justify-center space-x-2 text-xs font-mono text-slate-500">
+            <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
+            <span>Loading {ticker} intelligence...</span>
+          </div>
+        </>
       ) : (
         <>
           {/* Hero Header */}
@@ -614,30 +701,30 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                 { id: 'copy-name', label: 'Copy Instrument Name', icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(meta?.name || ticker) }
               ])
             }
-            className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            className="px-1 pt-1 pb-2 md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 md:gap-4"
           >
             <div className="flex items-center space-x-3.5 min-w-0">
               <HoldingLogo ticker={ticker} logoUrl={pos?.logoUrl || meta?.logoUrl} name={meta?.name} />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+                  <h2 className="text-lg sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight truncate">
                     {pos?.name || meta?.name || ticker}
                   </h2>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-100 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+                  <span className="px-2 py-0.5 rounded-md text-[0.625rem] font-mono font-semibold bg-slate-100 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
                     {ticker}
                   </span>
                   {meta?.assetClass && (
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-400">
+                    <span className="px-2 py-0.5 rounded-md text-[0.625rem] font-mono bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-400">
                       {meta.assetClass}
                     </span>
                   )}
                   {meta?.isAccumulatingEtf && (
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400">
+                    <span className="px-2 py-0.5 rounded-md text-[0.625rem] font-mono bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400">
                       ACC
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-1 flex flex-wrap items-center gap-x-2">
+                <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-1 flex flex-wrap items-center gap-x-2">
                   <span>{pos?.sector || meta?.sector}</span>
                   {market?.exchangeName && (
                     <>
@@ -648,32 +735,38 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                   {market?.yahooSymbol && (
                     <>
                       <span>&bull;</span>
-                      <span>Yahoo: {market.yahooSymbol}</span>
+                      <span className="hidden md:inline">Yahoo: {market.yahooSymbol}</span>
                     </>
                   )}
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center sm:flex-col sm:items-end justify-between gap-1 font-mono shrink-0">
-              <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-                {curMktPrice > 0 ? fmt(curMktPrice, mktCurr) : '—'}
+            <div className="flex items-baseline sm:flex-col sm:items-end justify-between gap-1 font-mono shrink-0">
+              <div className="text-[2rem] leading-none md:text-2xl font-bold text-slate-900 dark:text-white tabular-nums tracking-tight">
+                {displayHeroPrice > 0 ? fmt(displayHeroPrice, mktCurr) : '—'}
               </div>
-              <div className={`text-xs font-semibold flex items-center space-x-1 ${isPeriodPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                {isPeriodPos ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
-                <span>{isPeriodPos ? '+' : ''}{periodPct}% ({range})</span>
-              </div>
+              {scrubPoint ? (
+                <div className="text-xs font-semibold text-sky-600 dark:text-sky-400 tabular-nums">
+                  {scrubPoint.date}
+                </div>
+              ) : (
+                <div className={`text-xs font-semibold flex items-center space-x-1 ${isPeriodPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                  {isPeriodPos ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
+                  <span>{isPeriodPos ? '+' : ''}{periodPct}% ({range})</span>
+                </div>
+              )}
             </div>
           </div>
 
           {/* KPI Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Position Value</div>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Position Value</div>
               <div className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-1 privacy-mask">
                 {pos ? fmt(pos.value) : 'Not Held'}
               </div>
-              <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
                 {pos
                   ? `${pos.quantity.toLocaleString(undefined, { maximumFractionDigits: 4 })} shares (${pos.weight}% weight)`
                   : '0 shares'}
@@ -681,27 +774,27 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
             </div>
 
             <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Cost Basis & Avg Price</div>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Cost Basis & Avg Price</div>
               <div className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-1 privacy-mask">
                 {pos ? fmt(pos.averagePrice) : '—'}
               </div>
-              <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
                 {pos ? `Invested: ${fmt(pos.invested)}` : 'No active cost basis'}
               </div>
             </div>
 
             <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Unrealized P&L</div>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Unrealized P&L</div>
               <div className={`text-lg font-bold font-mono mt-1 privacy-mask ${isPplPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                 {pos ? `${isPplPos ? '+' : ''}${fmt(pos.ppl)}` : '—'}
               </div>
-              <div className={`text-[11px] font-mono mt-0.5 ${isPplPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+              <div className={`text-[0.6875rem] font-mono mt-0.5 ${isPplPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                 {pos ? `${isPplPos ? '+' : ''}${pos.returnPercent}% return` : '—'}
               </div>
             </div>
 
             <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-1.5">
-              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">52-Week Range</div>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">52-Week Range</div>
               <div className="flex justify-between text-xs font-mono font-semibold text-slate-900 dark:text-white">
                 <span>{w52Low > 0 ? fmt(w52Low, mktCurr) : '—'}</span>
                 <span>{w52High > 0 ? fmt(w52High, mktCurr) : '—'}</span>
@@ -712,21 +805,21 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
             </div>
 
             <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Day Range & Volume</div>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Day Range & Volume</div>
               <div className="text-sm font-bold font-mono text-slate-900 dark:text-white mt-1">
                 {market && market.dayLow > 0 ? `${fmt(market.dayLow, mktCurr)} – ${fmt(market.dayHigh, mktCurr)}` : '—'}
               </div>
-              <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">
                 Vol: {market && market.regularMarketVolume > 0 ? market.regularMarketVolume.toLocaleString() : '—'}
               </div>
             </div>
 
             <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Dividends & Yield</div>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Dividends & Yield</div>
               <div className="text-lg font-bold font-mono text-amber-500 dark:text-amber-400 mt-1">
                 {pos?.estimatedDividendYield ?? meta?.dividendYield ?? 0}%
               </div>
-              <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
                 Received: {fmt(data?.totalDividendsReceived ?? 0)}
                 {meta?.expenseRatio !== undefined ? ` • TER ${meta.expenseRatio}%` : ''}
               </div>
@@ -744,13 +837,15 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                 {loading && <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-500" />}
               </div>
 
-              <div className="flex items-center justify-between sm:justify-end space-x-2 min-w-0">
-                <SegmentedControl
-                  scrollable
-                  value={range}
-                  onChange={setRange}
-                  options={RANGES.map((r) => ({ id: r, label: r }))}
-                />
+              <div className="flex items-center justify-end space-x-2 min-w-0">
+                <div className="hidden md:block">
+                  <SegmentedControl
+                    scrollable
+                    value={range}
+                    onChange={setRange}
+                    options={RANGES.map((r) => ({ id: r, label: r }))}
+                  />
+                </div>
 
                 <div className="relative shrink-0" ref={menuRef}>
                   <button
@@ -765,9 +860,14 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                     <Settings className="w-4 h-4" />
                   </button>
 
-                  {settingsOpen && (
-                    <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3.5 z-30 space-y-2.5 animate-apple-pop origin-top-right">
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <GlassPopover
+                    open={settingsOpen}
+                    onClose={() => setSettingsOpen(false)}
+                    title="Chart Display"
+                    widthClass="w-56"
+                    contentClassName="space-y-3"
+                  >
+                      <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                         Chart Display
                       </div>
                       <div className="flex items-center justify-between text-xs">
@@ -801,17 +901,26 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                           </button>
                         </div>
                       ))}
-                    </div>
-                  )}
+                  </GlassPopover>
                 </div>
               </div>
             </div>
 
-            <div className="h-48 sm:h-64 touch-pan-y">
+            <div
+              className="h-48 sm:h-64 touch-pan-y"
+              onTouchEnd={clearChartScrub}
+              onTouchCancel={clearChartScrub}
+              onMouseLeave={clearChartScrub}
+            >
               {market && market.points.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
                   {chartStyle === 'candles' ? (
-                    <ComposedChart data={candlePoints} margin={{ top: 8, right: range === '1D' && prevClose > 0 ? 18 : 8, left: 0, bottom: 0 }}>
+                    <ComposedChart
+                      data={candlePoints}
+                      margin={{ top: 8, right: range === '1D' && prevClose > 0 ? 18 : 8, left: 0, bottom: 0 }}
+                      onMouseMove={handleChartScrub as any}
+                      onMouseLeave={clearChartScrub}
+                    >
                       {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
                       <XAxis
                         dataKey="date"
@@ -843,13 +952,16 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                           const pt = payload[0].payload;
                           const isUp = pt.close >= pt.open;
                           return (
-                            <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100">
-                              <div className="text-[10px] text-slate-500 dark:text-zinc-400">{pt.date}</div>
-                              <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
+                            <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] text-slate-900 dark:text-zinc-100 overflow-hidden">
+                              <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
+                              <div className="relative z-10 space-y-1">
+                              <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400">{pt.date}</div>
+                              <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[0.6875rem]">
                                 <span className="text-slate-400">O: <span className="text-slate-900 dark:text-white">{fmt(pt.open, mktCurr)}</span></span>
                                 <span className="text-slate-400">H: <span className="text-slate-900 dark:text-white">{fmt(pt.high, mktCurr)}</span></span>
                                 <span className="text-slate-400">L: <span className="text-slate-900 dark:text-white">{fmt(pt.low, mktCurr)}</span></span>
                                 <span className="text-slate-400">C: <span className={`font-bold ${isUp ? 'text-emerald-500' : 'text-rose-500'}`}>{fmt(pt.close, mktCurr)}</span></span>
+                              </div>
                               </div>
                             </div>
                           );
@@ -892,7 +1004,12 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                       />
                     </ComposedChart>
                   ) : (
-                    <AreaChart data={market.points} margin={{ top: 8, right: range === '1D' && prevClose > 0 ? 18 : 8, left: 0, bottom: 0 }}>
+                    <AreaChart
+                      data={market.points}
+                      margin={{ top: 8, right: range === '1D' && prevClose > 0 ? 18 : 8, left: 0, bottom: 0 }}
+                      onMouseMove={handleChartScrub as any}
+                      onMouseLeave={clearChartScrub}
+                    >
                       <defs>
                         <linearGradient id="stockDetailGrad" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="5%" stopColor={strokeColor} stopOpacity={0.28} />
@@ -932,9 +1049,12 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                           if (!active || !payload || !payload.length) return null;
                           const pt = payload[0].payload;
                           return (
-                            <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100">
-                              <div className="text-[10px] text-slate-500 dark:text-zinc-400">{pt.date}</div>
+                            <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] text-slate-900 dark:text-zinc-100 overflow-hidden">
+                              <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
+                              <div className="relative z-10 space-y-1">
+                              <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400">{pt.date}</div>
                               <div className="font-bold text-slate-900 dark:text-white">{fmt(pt.price, mktCurr)}</div>
+                              </div>
                             </div>
                           );
                         }}
@@ -994,6 +1114,16 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Mobile-Only Range Selector Below Chart (Apple Stocks Style) */}
+            <div className="md:hidden pt-1 flex justify-center">
+              <SegmentedControl
+                scrollable
+                value={range}
+                onChange={setRange}
+                options={RANGES.map((r) => ({ id: r, label: r }))}
+              />
+            </div>
           </div>
 
           {/* Pies Containing This Holding */}
@@ -1018,15 +1148,15 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-sans font-semibold text-slate-900 dark:text-white truncate">{p.name}</span>
                       <div className="flex items-center space-x-1 shrink-0">
-                        <span className="text-[10px] text-emerald-500">{p.status}</span>
+                        <span className="text-[0.625rem] text-emerald-500">{p.status}</span>
                         <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                       </div>
                     </div>
-                    <div className="flex justify-between text-[11px] text-slate-500 dark:text-zinc-400">
+                    <div className="flex justify-between text-[0.6875rem] text-slate-500 dark:text-zinc-400">
                       <span>Target: {(p.slice.targetShare * 100).toFixed(1)}%</span>
                       <span>Actual: {(p.slice.currentShare * 100).toFixed(1)}%</span>
                     </div>
-                    <div className="flex justify-between text-[11px]">
+                    <div className="flex justify-between text-[0.6875rem]">
                       <span className="text-slate-500 dark:text-zinc-400 privacy-mask">{fmt(p.slice.value)}</span>
                       <span className={p.slice.result >= 0 ? 'text-emerald-500' : 'text-rose-500'}>
                         {p.slice.result >= 0 ? '+' : ''}{fmt(p.slice.result)}
@@ -1046,7 +1176,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                 <h3 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
                   Order History
                 </h3>
-                <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+                <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
                   {data?.orders.length ?? 0}
                 </span>
               </div>
@@ -1063,13 +1193,13 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                                 {isSell ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownLeft className="w-3 h-3" />}
                                 <span>{o.side || 'BUY'}</span>
                               </span>
-                              <div className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                              <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400 mt-0.5">
                                 {new Date(o.dateExecuted || o.dateCreated).toLocaleDateString()}
                               </div>
                             </div>
                             <div className="text-right shrink-0">
                               <div className="font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(o.filledValue)}</div>
-                              <div className="text-[10px] text-slate-500 dark:text-zinc-400 privacy-mask">
+                              <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400 privacy-mask">
                                 {o.filledQuantity.toLocaleString(undefined, { maximumFractionDigits: 4 })} sh
                               </div>
                             </div>
@@ -1079,7 +1209,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                     </div>
                     <table className="hidden sm:table w-full text-left border-collapse text-xs font-mono">
                       <thead>
-                        <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
+                        <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] uppercase border-b border-slate-200 dark:border-[#1e222d]">
                           <th className="py-2 px-3">Date</th>
                           <th className="py-2 px-3">Side</th>
                           <th className="py-2 px-3 text-right">Qty</th>
@@ -1095,7 +1225,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                                 {new Date(o.dateExecuted || o.dateCreated).toLocaleDateString()}
                               </td>
                               <td className="py-2 px-3">
-                                <span className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-semibold ${isSell ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                                <span className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[0.625rem] font-semibold ${isSell ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                                   {isSell ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownLeft className="w-3 h-3" />}
                                   <span>{o.side || 'BUY'}</span>
                                 </span>
@@ -1126,7 +1256,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                   <h3 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
                     Dividend Payouts
                   </h3>
-                  <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+                  <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
                     {data?.dividends.length ?? 0}
                   </span>
                 </div>
@@ -1144,7 +1274,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                             <div className="text-slate-900 dark:text-white font-semibold">
                               {new Date(d.paidOn).toLocaleDateString()}
                             </div>
-                            <div className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
+                            <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
                               {d.quantity} sh &bull; {fmt(d.grossAmountPerShare)}/sh
                             </div>
                           </div>
@@ -1156,7 +1286,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                     </div>
                     <table className="hidden sm:table w-full text-left border-collapse text-xs font-mono">
                       <thead>
-                        <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
+                        <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] uppercase border-b border-slate-200 dark:border-[#1e222d]">
                           <th className="py-2 px-3">Date</th>
                           <th className="py-2 px-3 text-right">Shares</th>
                           <th className="py-2 px-3 text-right">Per Share</th>
@@ -1252,7 +1382,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                         <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
                           Holdings Distribution (By Company)
                         </h3>
-                        <span className="text-[10px] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+                        <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
                           {totalHoldings}
                         </span>
                       </div>
@@ -1269,7 +1399,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {pageHoldings.map((h, idx) => {
                         const barColor = DIST_COLORS[((safePage - 1) * effSize + idx) % DIST_COLORS.length];
                         return (
@@ -1284,7 +1414,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                                 <HoldingLogo ticker={h.ticker} logoUrl={h.logoUrl} name={h.name} />
                                 <div className="min-w-0">
                                   <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{h.name}</div>
-                                  <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400 flex items-center space-x-1">
+                                  <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 flex items-center space-x-1">
                                     <span>{h.ticker} &bull;</span>
                                     <CountryFlag country={h.country} />
                                     <span>{h.country}</span>

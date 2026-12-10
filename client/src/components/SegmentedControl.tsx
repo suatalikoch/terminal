@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { LiquidGlassLayer } from './LiquidGlass';
 
 export interface SegmentedOption<T extends string> {
   id: T;
@@ -24,11 +25,11 @@ export function SegmentedControl<T extends string>({
   scrollable = false,
   className = ''
 }: SegmentedControlProps<T>) {
-  const padClass = size === 'xs' ? 'px-2 py-0.5 text-[10px]' : 'px-1.5 sm:px-2.5 py-1 text-[10.5px] sm:text-[11px]';
+  const padClass = size === 'xs' ? 'px-2 py-0.5 text-[0.625rem]' : 'px-1.5 sm:px-2.5 py-1 text-[0.6875rem] sm:text-[0.6875rem]';
   const layoutClass = fullWidth
     ? 'grid auto-cols-fr grid-flow-col w-full'
     : scrollable
-      ? 'flex flex-nowrap sm:flex-wrap overflow-x-auto min-w-0 max-w-full no-scrollbar'
+      ? 'flex flex-nowrap sm:flex-wrap overflow-x-auto min-w-0 max-w-full no-scrollbar apple-scroll-peek pr-5 sm:pr-0.5'
       : 'inline-flex shrink-0';
 
   const trackRef = useRef<HTMLDivElement>(null);
@@ -67,10 +68,12 @@ export function SegmentedControl<T extends string>({
             width: pill.width,
             height: pill.height,
             transform: `translate3d(${pill.left}px, ${pill.top}px, 0)`,
-            transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1)'
+            transition: 'transform 300ms cubic-bezier(0.34, 1.32, 0.64, 1), width 300ms cubic-bezier(0.34, 1.32, 0.64, 1)'
           }}
-          className="pointer-events-none absolute left-0 top-0 rounded-md bg-white dark:bg-[#202738] shadow-xs"
-        />
+          className="pointer-events-none absolute left-0 top-0 rounded-md overflow-hidden shadow-xs"
+        >
+          <LiquidGlassLayer variant="pill" className="rounded-md" />
+        </span>
       )}
       {options.map((opt) => {
         const active = opt.id === value;

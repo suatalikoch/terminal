@@ -1,9 +1,13 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine } from 'recharts';
-import { TrendingUp, Settings, BarChart2, Table as TableIcon, User, Target } from 'lucide-react';
+import { TrendingUp, Settings, User, Target, SlidersHorizontal } from 'lucide-react';
 import { PortfolioSummary } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { LiquidGlassLayer } from './LiquidGlass';
+import { SegmentedControl } from './SegmentedControl';
+import { GlassPopover } from './GlassOverlay';
+import { hapticSelection, hapticTap } from '../utils/haptics';
 
 interface SimulatorViewProps {
   summary: PortfolioSummary;
@@ -245,10 +249,193 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
   }, [currentAge, initialCapital, monthlyDeposit, blendedAnnualRate, maxYears, fireTarget, normEq, normBonds, normCash]);
 
   const finalPoint = projection[projection.length - 1];
+  const [planSheetOpen, setPlanSheetOpen] = useState(false);
+  const [scrubPt, setScrubPt] = useState<{ ageLabel: string; year: number; totalValue: number; growth: number } | null>(null);
+  const lastScrubYearRef = useRef<number | null>(null);
+
+  const handleSimScrub = (state: { activePayload?: Array<{ payload?: { ageLabel: string; year: number; totalValue: number; growth: number } }> } | null) => {
+    const pt = state?.activePayload?.[0]?.payload;
+    if (!pt || typeof pt.year !== 'number') return;
+    if (lastScrubYearRef.current !== pt.year) {
+      lastScrubYearRef.current = pt.year;
+      if (isMobile) hapticSelection();
+    }
+    setScrubPt(pt);
+  };
+
+  const clearSimScrub = () => {
+    if (lastScrubYearRef.current !== null || scrubPt !== null) {
+      lastScrubYearRef.current = null;
+      setScrubPt(null);
+    }
+  };
+
+  const safeWithdrawalYearly = Math.round(finalPoint.totalValue * (withdrawalRate / 100));
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      {/* Mobile-Only iOS Large Title + Floating Liquid Glass Adjust Plan Pill */}
+      <div className="md:hidden px-1 pt-1 flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+            FIRE Simulator
+          </h1>
+          <p className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">
+            {fireReachedPoint ? `FIRE @ Age ${fireReachedPoint.age}` : `Age ${currentAge + effectiveYears}`} &bull; {blendedAnnualRate}% avg
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            setPlanSheetOpen(true);
+          }}
+          className="relative px-3.5 py-2 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.95] transition-transform overflow-hidden shrink-0"
+        >
+          <LiquidGlassLayer variant="dock" className="rounded-full" />
+          <SlidersHorizontal className="relative z-10 w-3.5 h-3.5" />
+          <span className="relative z-10">Adjust Plan</span>
+        </button>
+      </div>
+
+      {/* Mobile-Only Horizontal Half-Card Peek KPI Strip */}
+      <div className="md:hidden apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+        <div className="w-[46vw] min-w-[160px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            Projected (Age {currentAge + effectiveYears})
+          </div>
+          <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums privacy-mask">
+            {fmt(finalPoint.totalValue)}
+          </div>
+        </div>
+        <div className="w-[46vw] min-w-[160px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
+            Safe Income ({withdrawalRate.toFixed(1)}%)
+          </div>
+          <div className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums privacy-mask">
+            {fmt(Math.round(safeWithdrawalYearly / 12))}/mo
+          </div>
+        </div>
+        <div className="w-[46vw] min-w-[160px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Compound Growth</div>
+          <div className="text-base font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 tabular-nums privacy-mask">
+            +{fmt(finalPoint.growth)}
+          </div>
+        </div>
+        {annualSpending > 0 && (
+          <div className="w-[46vw] min-w-[160px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">FIRE Target</div>
+            <div className="text-base font-bold font-mono text-purple-600 dark:text-purple-400 mt-1 tabular-nums privacy-mask">
+              {fmt(fireTarget)}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Mobile-Only Portaled Liquid Glass Plan Editor Sheet */}
+      <GlassPopover
+        open={planSheetOpen}
+        onClose={() => setPlanSheetOpen(false)}
+        title="Adjust FIRE Plan"
+        contentClassName="space-y-4 max-h-[65dvh] overflow-y-auto text-xs"
+      >
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="space-y-1">
+            <label className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">Current Age</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={ageInput}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, '').slice(0, 2);
+                setAgeInput(digits);
+                const n = Number(digits);
+                if (digits !== '' && n >= 15 && n <= 90) {
+                  setCurrentAge(n);
+                  localStorage.setItem('p212_fire_age', String(n));
+                }
+              }}
+              className="w-full rounded-xl px-3 py-2 text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">Initial Capital</label>
+            <DraftNumberInput
+              value={initialCapital}
+              min={0}
+              onChange={setInitialCapital}
+              className="w-full rounded-xl px-3 py-2 text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex justify-between">
+            <span className="text-slate-600 dark:text-zinc-300">Monthly Deposit</span>
+            <span className="font-mono font-semibold text-slate-900 dark:text-white privacy-mask">{fmt(monthlyDeposit)}</span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={5000}
+            step={50}
+            value={monthlyDeposit}
+            onChange={(e) => setMonthlyDeposit(Number(e.target.value))}
+            style={sliderTrackStyle(monthlyDeposit, 0, 5000)}
+            className="w-full accent-sky-500 h-2 rounded-lg cursor-pointer appearance-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="space-y-1">
+            <label className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">Annual Spending</label>
+            <DraftNumberInput
+              value={annualSpending}
+              min={0}
+              onChange={setAnnualSpending}
+              className="w-full rounded-xl px-3 py-2 text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">Withdrawal Rate ({withdrawalRate}%)</label>
+            <input
+              type="range"
+              min={1}
+              max={10}
+              step={0.25}
+              value={withdrawalRate}
+              onChange={(e) => setWithdrawalRate(Number(e.target.value))}
+              style={sliderTrackStyle(withdrawalRate, 1, 10)}
+              className="w-full accent-sky-500 h-2 mt-2.5 rounded-lg cursor-pointer appearance-none"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between pt-1 border-t border-slate-200/60 dark:border-white/10">
+          <span className="font-medium text-slate-700 dark:text-zinc-200">Reinvest Dividends (DRIP)</span>
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              setDrip(!drip);
+            }}
+            className={`h-6 w-11 rounded-full transition-colors p-0.5 cursor-pointer ${drip ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-[#242838]'}`}
+          >
+            <div className={`h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${drip ? 'translate-x-5' : 'translate-x-0'}`} />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setPlanSheetOpen(false)}
+          className="w-full py-2.5 rounded-xl bg-sky-500 text-white font-semibold text-sm active:scale-[0.98] transition cursor-pointer"
+        >
+          Done
+        </button>
+      </GlassPopover>
+
+      {/* Desktop 3-Column Parameter Cards (Unchanged) */}
+      <div className="hidden md:grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Card 1: Today */}
           <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
             <div className="flex items-center space-x-2">
@@ -371,10 +558,10 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
 
               <div className="pt-2 border-t border-slate-200 dark:border-[#1e222d] space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <span className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Portfolio Mix & Return
                   </span>
-                  <span className={`text-[10px] font-mono font-semibold ${totalAllocPct === 100 ? 'text-emerald-500' : 'text-amber-500'}`}>
+                  <span className={`text-[0.625rem] font-mono font-semibold ${totalAllocPct === 100 ? 'text-emerald-500' : 'text-amber-500'}`}>
                     {totalAllocPct}% &bull; {blendedAnnualRate}% avg
                   </span>
                 </div>
@@ -392,7 +579,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                     { label: 'Cash', dot: 'bg-amber-500', value: cashPct, set: setCashPct, yieldVal: cashYield, setYield: setCashYield }
                   ]).map((item) => (
                     <div key={item.label} className="space-y-1.5">
-                      <label className="flex items-center space-x-1 text-[10px] text-slate-500 dark:text-zinc-400">
+                      <label className="flex items-center space-x-1 text-[0.625rem] text-slate-500 dark:text-zinc-400">
                         <span className={`w-1.5 h-1.5 rounded-full ${item.dot}`} />
                         <span className="truncate">{item.label}</span>
                       </label>
@@ -405,7 +592,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                           title={`${item.label} Allocation %`}
                           className="w-full rounded-lg pl-2 pr-5 py-1.5 text-xs font-mono border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500"
                         />
-                        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-mono text-slate-400">%</span>
+                        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[0.625rem] font-mono text-slate-400">%</span>
                       </div>
                       <div className="relative">
                         <DraftNumberInput
@@ -415,9 +602,9 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                           allowDecimal
                           onChange={item.setYield}
                           title={`${item.label} Expected Return %`}
-                          className="w-full rounded-lg pl-2 pr-9 py-1 text-[11px] font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#0d0f14] text-sky-600 dark:text-sky-400 focus:outline-none focus:border-sky-500"
+                          className="w-full rounded-lg pl-2 pr-9 py-1 text-[0.6875rem] font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#0d0f14] text-sky-600 dark:text-sky-400 focus:outline-none focus:border-sky-500"
                         />
-                        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-mono text-slate-400">% ret</span>
+                        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[0.625rem] font-mono text-slate-400">% ret</span>
                       </div>
                     </div>
                   ))}
@@ -437,7 +624,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
               </div>
               {annualSpending > 0 && (
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold ${fireReachedPoint
+                  className={`px-2 py-0.5 rounded-full text-[0.625rem] font-mono font-semibold ${fireReachedPoint
                     ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                     : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
                     }`}
@@ -519,9 +706,9 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
 
       {/* Chart & Outcome */}
       <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="hidden md:grid grid-cols-3 gap-3">
             <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
                 Projected Value (Age {currentAge + effectiveYears})
               </div>
               <div className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 privacy-mask">
@@ -529,20 +716,20 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
               </div>
             </div>
             <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Total Principal</div>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Total Principal</div>
               <div className="text-lg font-bold font-mono text-cyan-600 dark:text-cyan-400 mt-1 privacy-mask">
                 {fmt(finalPoint.principal)}
               </div>
             </div>
             <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-              <div className="text-[10px] font-mono uppercase text-slate-500 dark:text-zinc-400">Compound Interest</div>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Compound Interest</div>
               <div className="text-lg font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 privacy-mask">
                 +{fmt(finalPoint.growth)}
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 text-xs font-mono">
+          <div className="hidden md:grid grid-cols-3 gap-3 text-xs font-mono">
             <div className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] flex items-center justify-between">
               <span className="text-slate-500 dark:text-zinc-400">ETFs/Stocks ({Math.round(normEq * 100)}%)</span>
               <span className="font-semibold text-sky-600 dark:text-sky-400 privacy-mask">{fmt(finalPoint.equitiesVal)}</span>
@@ -558,30 +745,14 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-1">
-            <div className="flex space-x-1 bg-slate-100 dark:bg-[#141720] border border-slate-200 dark:border-[#242838] rounded-lg p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode('CHART')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-mono inline-flex items-center space-x-1.5 transition cursor-pointer ${viewMode === 'CHART'
-                  ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                  }`}
-              >
-                <BarChart2 className="w-3.5 h-3.5" />
-                <span>Line Chart</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('TABLE')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-mono inline-flex items-center space-x-1.5 transition cursor-pointer ${viewMode === 'TABLE'
-                  ? 'bg-white dark:bg-[#202738] text-sky-700 dark:text-sky-400 font-semibold shadow-xs'
-                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200'
-                  }`}
-              >
-                <TableIcon className="w-3.5 h-3.5" />
-                <span>Yearly Table</span>
-              </button>
-            </div>
+            <SegmentedControl
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { id: 'CHART', label: 'Line Chart' },
+                { id: 'TABLE', label: 'Yearly Table' }
+              ]}
+            />
 
             <div className="relative" ref={menuRef}>
               <button
@@ -596,9 +767,14 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                 <Settings className="w-4 h-4" />
               </button>
 
-              {settingsOpen && (
-                <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border border-slate-200/70 dark:border-white/[0.1] shadow-2xl p-3.5 z-30 space-y-2.5 animate-apple-pop origin-top-right">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+              <GlassPopover
+                open={settingsOpen}
+                onClose={() => setSettingsOpen(false)}
+                title="Simulator Settings"
+                widthClass="w-56"
+                contentClassName="space-y-3"
+              >
+                  <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                     Chart Display
                   </div>
                   {[
@@ -622,16 +798,45 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                       </button>
                     </div>
                   ))}
-                </div>
-              )}
+              </GlassPopover>
             </div>
           </div>
 
           {viewMode === 'CHART' ? (
             <div className="space-y-2">
-              <div className="h-52 sm:h-72 touch-pan-y">
+              {/* Mobile-Only Live Scrub Readout */}
+              <div className="md:hidden flex items-center justify-between gap-2 min-h-[1.5rem] px-0.5 font-mono">
+                {scrubPt ? (
+                  <>
+                    <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400 tabular-nums privacy-mask">
+                      {fmt(scrubPt.totalValue)}
+                    </span>
+                    <span className="text-[0.6875rem] font-semibold text-sky-600 dark:text-sky-400 tabular-nums">
+                      {scrubPt.ageLabel} &bull; {scrubPt.year}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-[0.6875rem] text-slate-400 dark:text-zinc-500">Drag curve to inspect year</span>
+                    <span className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 tabular-nums privacy-mask">
+                      {fmt(monthlyDeposit)}/mo
+                    </span>
+                  </>
+                )}
+              </div>
+              <div
+                className="h-52 sm:h-72 touch-pan-y"
+                onTouchEnd={clearSimScrub}
+                onTouchCancel={clearSimScrub}
+                onMouseLeave={clearSimScrub}
+              >
                 <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={projection} margin={{ top: 10, right: 0, left: 0, bottom: 0 }}>
+                <AreaChart
+                  data={projection}
+                  margin={{ top: 10, right: 0, left: 0, bottom: 0 }}
+                  onMouseMove={handleSimScrub as any}
+                  onMouseLeave={clearSimScrub}
+                >
                   {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />}
                   <XAxis dataKey="ageLabel" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                   <YAxis orientation="right" width={46} tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
@@ -643,12 +848,14 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                       if (!active || !payload || !payload.length) return null;
                       const pt = payload[0].payload;
                       return (
-                        <div className="p-2.5 rounded-xl border text-xs font-mono shadow-xl space-y-1 bg-white/75 dark:bg-[#0e121b]/75 backdrop-blur-md backdrop-saturate-150 border-slate-200/70 dark:border-white/[0.1] text-slate-900 dark:text-zinc-100">
-                          <div className="text-[10px] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
+                        <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] text-slate-900 dark:text-zinc-100 overflow-hidden">
+                          <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
+                          <div className="relative z-10 space-y-1">
+                          <div className="text-[0.625rem] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
                             {pt.ageLabel} &bull; {pt.year}
                           </div>
                           {payload.map((entry: any) => (
-                            <div key={entry.dataKey} className="flex items-center justify-between space-x-4 text-[11px]">
+                            <div key={entry.dataKey} className="flex items-center justify-between space-x-4 text-[0.6875rem]">
                               <span className="flex items-center space-x-1.5 text-slate-500 dark:text-zinc-400">
                                 <span className="w-2 h-2 rounded-xs inline-block" style={{ backgroundColor: entry.color }} />
                                 <span>{entry.name}:</span>
@@ -658,7 +865,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                               </span>
                             </div>
                           ))}
-                          <div className="flex items-center justify-between space-x-4 text-[11px] pt-1 border-t border-slate-200/80 dark:border-zinc-800">
+                          <div className="flex items-center justify-between space-x-4 text-[0.6875rem] pt-1 border-t border-slate-200/80 dark:border-zinc-800">
                             <span className="flex items-center space-x-1.5 text-slate-500 dark:text-zinc-400">
                               <span className="w-2 h-2 rounded-xs inline-block bg-sky-500" />
                               <span>Growth:</span>
@@ -666,6 +873,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                             <span className="font-semibold text-sky-600 dark:text-sky-400 privacy-mask">
                               +{fmt(Number(pt.growth ?? 0))}
                             </span>
+                          </div>
                           </div>
                         </div>
                       );
@@ -695,7 +903,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                 </AreaChart>
               </ResponsiveContainer>
               </div>
-              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 pt-1 text-[11px] font-mono text-slate-600 dark:text-zinc-400">
+              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 pt-1 text-[0.6875rem] font-mono text-slate-600 dark:text-zinc-400">
                 {showLumpSum && (
                   <div className="flex items-center space-x-1.5">
                     <span className="w-2.5 h-2.5 rounded-xs inline-block bg-amber-500" />
@@ -724,7 +932,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                       <div className="font-semibold text-slate-900 dark:text-white">
                         Age {pt.age} <span className="text-slate-400 font-normal">({pt.year})</span>
                       </div>
-                      <div className="text-[10px] text-slate-500 dark:text-zinc-400 truncate mt-0.5 privacy-mask">
+                      <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400 truncate mt-0.5 privacy-mask">
                         Contrib: {fmt(pt.principal)} &bull; Growth: +{fmt(pt.growth)}
                       </div>
                     </div>
@@ -732,7 +940,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                       <div className="font-bold text-emerald-600 dark:text-emerald-400 privacy-mask">
                         {fmt(pt.totalValue)}
                       </div>
-                      <div className="text-[10px] text-slate-400 privacy-mask">
+                      <div className="text-[0.625rem] text-slate-400 privacy-mask">
                         Eq {fmt(pt.equitiesVal)}
                       </div>
                     </div>
@@ -741,7 +949,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
               </div>
 
               <table className="hidden sm:table w-full text-left border-collapse text-xs font-mono">
-                <thead className="sticky top-0 bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[10px] uppercase border-b border-slate-200 dark:border-[#1e222d]">
+                <thead className="sticky top-0 bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] uppercase border-b border-slate-200 dark:border-[#1e222d]">
                   <tr>
                     <th className="py-2 px-3">Year</th>
                     <th className="py-2 px-3">Age</th>

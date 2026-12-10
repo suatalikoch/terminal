@@ -32,7 +32,7 @@ export const NewsTickerReel: React.FC<NewsTickerReelProps> = React.memo(({ onSel
         className="flex items-center space-x-2.5 px-4 py-2 border-r border-slate-200/70 dark:border-[#1e222d] shrink-0"
       >
         <span
-          className={`inline-flex items-center space-x-1 px-1.5 py-1 rounded text-[9px] leading-none font-mono font-bold border shrink-0 ${
+          className={`inline-flex items-center space-x-1 px-1.5 py-1 rounded text-[0.625rem] leading-none font-mono font-bold border shrink-0 ${
             isBull
               ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-400 dark:bg-emerald-950/60 dark:border-emerald-800/60'
               : isBear
@@ -48,13 +48,13 @@ export const NewsTickerReel: React.FC<NewsTickerReelProps> = React.memo(({ onSel
           <button
             type="button"
             onClick={() => onSelectStock?.(a.ticker!)}
-            className="inline-flex items-center text-[10px] leading-none font-mono font-bold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer shrink-0"
+            className="inline-flex items-center text-[0.625rem] leading-none font-mono font-bold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer shrink-0"
           >
             {a.ticker}
           </button>
         ) : (
           a.category && (
-            <span className="inline-flex items-center text-[10px] leading-none font-mono font-semibold text-amber-600 dark:text-amber-400 shrink-0">
+            <span className="inline-flex items-center text-[0.625rem] leading-none font-mono font-semibold text-amber-600 dark:text-amber-400 shrink-0">
               {a.category.replace('_', ' ')}
             </span>
           )
@@ -70,7 +70,7 @@ export const NewsTickerReel: React.FC<NewsTickerReelProps> = React.memo(({ onSel
           <ExternalLink className="w-2.5 h-2.5 opacity-50 shrink-0" />
         </a>
 
-        <span className="inline-flex items-center text-[10px] leading-none font-mono text-slate-400 dark:text-zinc-500 whitespace-nowrap">
+        <span className="inline-flex items-center text-[0.625rem] leading-none font-mono text-slate-400 dark:text-zinc-500 whitespace-nowrap">
           &bull; {a.publisher}
         </span>
       </div>
@@ -82,7 +82,7 @@ export const NewsTickerReel: React.FC<NewsTickerReelProps> = React.memo(({ onSel
       {/* NEWS Label */}
       <div className="z-10 shrink-0 self-stretch px-3 bg-slate-50 dark:bg-[#0d0f14] border-r border-slate-200 dark:border-[#1e222d] flex items-center space-x-1.5">
         <Radio className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-        <span className="text-[10px] leading-none font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-zinc-200">
+        <span className="text-[0.625rem] leading-none font-mono font-bold uppercase tracking-wider text-slate-700 dark:text-zinc-200">
           NEWS
         </span>
       </div>
