@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Coins,
   ExternalLink,
-  LogOut,
   Menu,
   Search,
   Settings,
@@ -34,7 +33,6 @@ export interface MobileBottomNavProps {
   drawerOpen: boolean;
   onSetDrawerOpen: (open: boolean) => void;
   onOpenSearch: () => void;
-  onExit: () => void;
   onGoHome?: () => void;
   swipeProgress?: number;
   onPopToRoot?: () => void;
@@ -48,7 +46,6 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   drawerOpen,
   onSetDrawerOpen,
   onOpenSearch,
-  onExit,
   onGoHome,
   swipeProgress = 0,
   onPopToRoot
@@ -372,23 +369,6 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                   <ChevronRight className="w-4 h-4 text-slate-300 dark:text-zinc-600" />
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  hapticTap();
-                  onSetDrawerOpen(false);
-                  onExit();
-                }}
-                className="w-full min-h-[48px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left active:bg-rose-50 dark:active:bg-rose-950/30 cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="w-7 h-7 rounded-lg bg-rose-500 text-white flex items-center justify-center shrink-0">
-                    <LogOut className="w-3.5 h-3.5" />
-                  </span>
-                  <span className="text-sm font-medium text-rose-600 dark:text-rose-400">Lock Session</span>
-                </div>
-                <ChevronRight className="w-4 h-4 text-rose-300 dark:text-rose-800" />
-              </button>
             </div>
           </div>
         </div>

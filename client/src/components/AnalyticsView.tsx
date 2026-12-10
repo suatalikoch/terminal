@@ -10,7 +10,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
 import { RoundedBarCursor } from './RoundedBarCursor';
 import { SegmentedControl } from './SegmentedControl';
-import { LiquidGlassLayer } from './LiquidGlass';
+import { GlassTooltipCard } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
 import { currencySymbol, formatCurrency } from '../utils/format';
 
@@ -446,15 +446,12 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                     const pt = payload[0].payload;
                     const val = pnlMode === 'PERCENT' ? pt.returnPercent : pt.ppl;
                     return (
-                      <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] overflow-hidden">
-                        <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
-                        <div className="relative z-10">
-                          <div className="font-semibold text-slate-900 dark:text-white">{pt.name} ({pt.ticker})</div>
-                          <div className={`mt-0.5 font-semibold privacy-mask ${val >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                            {pt.ppl >= 0 ? '+' : ''}{fmt(pt.ppl)} ({pt.returnPercent >= 0 ? '+' : ''}{pt.returnPercent}%)
-                          </div>
+                      <GlassTooltipCard contentClassName="">
+                        <div className="font-semibold text-slate-900 dark:text-white">{pt.name} ({pt.ticker})</div>
+                        <div className={`mt-0.5 font-semibold privacy-mask ${val >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                          {pt.ppl >= 0 ? '+' : ''}{fmt(pt.ppl)} ({pt.returnPercent >= 0 ? '+' : ''}{pt.returnPercent}%)
                         </div>
-                      </div>
+                      </GlassTooltipCard>
                     );
                   }}
                 />
@@ -591,7 +588,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
           </div>
         </div>
         {/* Mobile Card List */}
-        <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+        <div className="md:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
           {paginated.length > 0 ? (
             paginated.map((p) => (
               <div
@@ -635,7 +632,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
           )}
         </div>
 
-        <div className="hidden sm:block overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] uppercase border-b border-slate-200 dark:border-[#1e222d]">

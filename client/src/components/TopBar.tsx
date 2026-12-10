@@ -21,6 +21,7 @@ interface TopBarProps {
   onOpenCommand: () => void;
   onPrintReport: () => void;
   onExportCsv: () => void;
+  hideOnMobile?: boolean;
 }
 
 const TAB_TITLES: Record<NavTab, string> = {
@@ -65,7 +66,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   hasData = false,
   onOpenCommand,
   onPrintReport,
-  onExportCsv
+  onExportCsv,
+  hideOnMobile = false
 }) => {
   const { resolvedTheme, toggleTheme } = useTheme();
   const { isPrivacyMode, togglePrivacyMode } = usePrivacy();
@@ -93,10 +95,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           { id: 'export', label: 'Export Portfolio CSV', icon: <Download className="w-3.5 h-3.5" />, disabled: !hasData, onClick: onExportCsv }
         ])
       }
-      className="sticky top-0 z-40 h-16 md:h-14 ios-safe-topbar px-3 sm:px-6 flex items-center justify-between gap-2 bg-transparent md:bg-white md:dark:bg-[#0b0c10] md:border-b md:border-slate-200 md:dark:border-[#1e222d] pointer-events-none md:pointer-events-auto"
+      className={`sticky top-0 z-40 h-16 md:h-14 ios-safe-topbar px-3 sm:px-6 ${hideOnMobile ? 'hidden md:flex' : 'flex'} items-center justify-between gap-2 bg-transparent md:bg-white md:dark:bg-[#0b0c10] md:border-b md:border-slate-200 md:dark:border-[#1e222d] pointer-events-none md:pointer-events-auto`}
     >
       {/* Left: Floating Liquid Glass Workspace Pill (mobile) + Title */}
-      <div className="flex items-center space-x-2.5 min-w-0">
+      <div className="flex-1 flex items-center space-x-2.5 min-w-0">
         {onOpenMobileMenu && (
           <button
             type="button"
@@ -133,12 +135,47 @@ export const TopBar: React.FC<TopBarProps> = ({
         </h1>
       </div>
 
-      {/* Right: Mobile Floating Circular Liquid Glass Buttons + Classic Desktop Toolbar */}
-      <div className="pointer-events-auto flex items-center space-x-1.5 sm:space-x-2 shrink-0">
+      {/* Right: Mobile Floating Circular Liquid Glass Buttons */}
+      <div className="pointer-events-auto flex md:hidden items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            onSelectTab('notifications');
+          }}
+          title="Notifications & Alerts"
+          aria-label="Notifications"
+          className={`relative h-12 w-12 flex items-center justify-center rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] overflow-hidden cursor-pointer active:scale-[0.94] transition-transform ${
+            !isMoreOpen && activeTab === 'notifications' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-800 dark:text-white'
+          }`}
+        >
+          <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-full" />
+          <Bell className="relative z-10 w-5 h-5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            hapticTap();
+            onSelectTab('settings');
+          }}
+          title="Settings"
+          aria-label="Settings"
+          className={`relative h-12 w-12 flex items-center justify-center rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] overflow-hidden cursor-pointer active:scale-[0.94] transition-transform ${
+            !isMoreOpen && activeTab === 'settings' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-800 dark:text-white'
+          }`}
+        >
+          <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-full" />
+          <Settings className="relative z-10 w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Right: Classic Desktop Toolbar */}
+      <div className="pointer-events-auto hidden md:flex items-center gap-2 shrink-0">
         <button
           onClick={onOpenCommand}
           title="Command Search (Ctrl+K / ⌘K)"
-          className="hidden md:inline-flex h-8 px-2.5 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white text-xs items-center space-x-2 cursor-pointer"
+          className="inline-flex h-8 px-2.5 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white text-xs items-center space-x-2 cursor-pointer"
         >
           <Search className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Search...</span>
@@ -160,7 +197,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         )}
 
         {portfolioYield !== undefined && (
-          <span className="hidden md:inline-flex h-8 px-3 rounded-lg bg-slate-50 dark:bg-[#141824] border border-slate-200 dark:border-[#242838] items-center space-x-1 text-xs font-mono font-semibold">
+          <span className="inline-flex h-8 px-3 rounded-lg bg-slate-50 dark:bg-[#141824] border border-slate-200 dark:border-[#242838] items-center space-x-1 text-xs font-mono font-semibold">
             <span className="text-slate-500 dark:text-zinc-400 font-normal">Yield:</span>
             <span className="text-amber-500 dark:text-amber-400">
               <AnimatedNumber value={portfolioYield} format={(n) => `${n.toFixed(2)}%`} />
@@ -172,7 +209,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={togglePrivacyMode}
           title={isPrivacyMode ? 'Disable Privacy Mask (Ctrl+H)' : 'Enable Privacy Mask (Ctrl+H)'}
           aria-label={isPrivacyMode ? 'Disable Privacy Mask' : 'Enable Privacy Mask'}
-          className="hidden md:flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 cursor-pointer"
+          className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 cursor-pointer"
         >
           <MorphIcon
             active={isPrivacyMode}
@@ -185,7 +222,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={toggleTheme}
           title="Toggle Theme"
           aria-label={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-          className="hidden md:flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 cursor-pointer"
+          className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 cursor-pointer"
         >
           <MorphIcon
             active={resolvedTheme === 'dark'}
@@ -194,44 +231,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           />
         </button>
 
-        {/* Mobile Detached Circular Liquid Glass Notifications & Settings Buttons (matching bottom Search button) */}
-        <button
-          type="button"
-          onClick={() => {
-            hapticTap();
-            onSelectTab('notifications');
-          }}
-          title="Notifications & Alerts"
-          aria-label="Notifications"
-          className={`flex md:hidden relative h-12 w-12 items-center justify-center rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] overflow-hidden cursor-pointer ${
-            !isMoreOpen && activeTab === 'notifications' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-800 dark:text-white'
-          }`}
-        >
-          <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-full" />
-          <Bell className="relative z-10 w-5 h-5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            hapticTap();
-            onSelectTab('settings');
-          }}
-          title="Settings"
-          aria-label="Settings"
-          className={`flex md:hidden relative h-12 w-12 items-center justify-center rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] overflow-hidden cursor-pointer ${
-            !isMoreOpen && activeTab === 'settings' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-800 dark:text-white'
-          }`}
-        >
-          <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-full" />
-          <Settings className="relative z-10 w-5 h-5" />
-        </button>
-
         <button
           onClick={onPrintReport}
           disabled={!hasData}
           title="Print / Save PDF Report"
-          className="hidden md:inline-flex h-8 px-3 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200 text-xs font-medium items-center cursor-pointer disabled:opacity-40"
+          className="inline-flex h-8 px-3 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200 text-xs font-medium items-center cursor-pointer disabled:opacity-40"
         >
           Report
         </button>
@@ -240,7 +244,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onExportCsv}
           disabled={!hasData}
           title="Export Portfolio CSV"
-          className="hidden md:inline-flex h-8 px-3 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200 text-xs font-medium items-center cursor-pointer disabled:opacity-40"
+          className="inline-flex h-8 px-3 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200 text-xs font-medium items-center cursor-pointer disabled:opacity-40"
         >
           Export
         </button>

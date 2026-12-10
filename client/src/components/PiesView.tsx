@@ -30,7 +30,7 @@ import { usePrivacy } from '../context/PrivacyContext';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { HoldingLogo } from './HoldingLogo';
 import { RoundedBarCursor } from './RoundedBarCursor';
-import { LiquidGlassLayer, LiquidGlassChartTooltip } from './LiquidGlass';
+import { LiquidGlassLayer, LiquidGlassChartTooltip, GlassTooltipCard } from './LiquidGlass';
 import { SegmentedControl } from './SegmentedControl';
 import { GlassPopover } from './GlassOverlay';
 import { formatCurrency, currencySymbol } from '../utils/format';
@@ -149,7 +149,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
     return (
       <div className="space-y-4">
         {/* Mobile-Only Apple Stocks Floating Circular Controls */}
-        <div className="md:hidden sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <div className="md:hidden sticky top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex items-center justify-between gap-2 pointer-events-none">
           <button
             type="button"
             onClick={() => {
@@ -157,7 +157,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
               selectPie(null);
             }}
             aria-label="Back to Pies"
-            className="pointer-events-auto relative h-11 w-11 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform"
+            className="pointer-events-auto relative h-12 w-12 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] cursor-pointer active:scale-[0.94] transition-transform"
           >
             <LiquidGlassLayer variant="dock" className="rounded-full" />
             <ArrowLeft className="relative z-10 w-5 h-5" />
@@ -170,7 +170,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
               setPieSettingsOpen((p) => !p);
             }}
             aria-label="Pie Settings"
-            className="pointer-events-auto relative h-11 w-11 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform"
+            className="pointer-events-auto relative h-12 w-12 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] cursor-pointer active:scale-[0.94] transition-transform"
           >
             <LiquidGlassLayer variant="dock" className="rounded-full" />
             <Settings className="relative z-10 w-5 h-5" />
@@ -355,9 +355,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                         if (!active || !payload || !payload.length) return null;
                         const d = payload[0].payload;
                         return (
-                          <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] text-slate-900 dark:text-zinc-100 overflow-hidden">
-                            <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
-                            <div className="relative z-10 space-y-1">
+                          <GlassTooltipCard>
                             <div className="text-[0.625rem] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
                               {d.name} ({d.ticker})
                             </div>
@@ -371,8 +369,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                                 {d.returnPct >= 0 ? '+' : ''}{d.returnPct}%
                               </span>
                             </div>
-                            </div>
-                          </div>
+                          </GlassTooltipCard>
                         );
                       }}
                     />
@@ -421,9 +418,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                         if (!active || !payload || !payload.length) return null;
                         const d = payload[0].payload;
                         return (
-                          <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] text-slate-900 dark:text-zinc-100 overflow-hidden">
-                            <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
-                            <div className="relative z-10 space-y-1">
+                          <GlassTooltipCard>
                             <div className="text-[0.625rem] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
                               {d.name} ({d.ticker})
                             </div>
@@ -435,8 +430,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                                 </span>
                               </div>
                             ))}
-                            </div>
-                          </div>
+                          </GlassTooltipCard>
                         );
                       }}
                     />

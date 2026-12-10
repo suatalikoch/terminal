@@ -9,6 +9,7 @@ export interface CryptoHolding {
   avgPrice: number;
   wallet: string;
   stakingApy: number;
+  currency?: string;
 }
 
 export const CRYPTO_STORAGE_KEY = 'terminal_crypto_holdings_v1';
@@ -39,6 +40,7 @@ export interface FinanceTransaction {
   description: string;
   amount: number;
   recurring?: boolean;
+  currency?: string;
 }
 
 export const TX_STORAGE_KEY = 'terminal_finances_tx_v1';
@@ -104,6 +106,7 @@ export interface PropertyAsset {
   monthlyMortgage: number;
   monthlyExpenses: number;
   areaSqm: number;
+  currency?: string;
 }
 
 export const RE_STORAGE_KEY = 'terminal_realestate_v1';

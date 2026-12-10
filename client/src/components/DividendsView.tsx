@@ -11,7 +11,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
 import { RoundedBarCursor } from './RoundedBarCursor';
 import { SegmentedControl } from './SegmentedControl';
-import { LiquidGlassLayer } from './LiquidGlass';
+import { GlassTooltipCard } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
 import { MobileSkeleton } from './AppleMotion';
 import { currencySymbol, formatCurrency, groupByMonth } from '../utils/format';
@@ -304,9 +304,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                 content={({ active, payload, label }) => {
                   if (!active || !payload || !payload.length) return null;
                   return (
-                    <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] text-slate-900 dark:text-zinc-100 overflow-hidden">
-                      <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
-                      <div className="relative z-10 space-y-1">
+                    <GlassTooltipCard>
                       <div className="text-[0.625rem] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
                         {label}
                       </div>
@@ -321,8 +319,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                           </span>
                         </div>
                       ))}
-                      </div>
-                    </div>
+                    </GlassTooltipCard>
                   );
                 }}
               />
@@ -374,7 +371,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
           </span>
         </div>
         {/* Mobile Apple Wallet-Style Month-Grouped Ledger */}
-        <div className="sm:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
+        <div className="md:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
           {groupedMobileRecords.length === 0 ? (
             <div className="py-8 text-center text-xs font-mono text-slate-400">
               No dividend payouts recorded yet.
@@ -430,7 +427,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
           )}
         </div>
 
-        <div className="hidden sm:block overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] font-mono uppercase tracking-wider border-b border-slate-200 dark:border-[#1e222d]">

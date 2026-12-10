@@ -3,12 +3,14 @@ import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { hapticImpact, hapticSelection, hapticTap } from './utils/haptics';
+import { authenticateBiometric, isBiometricLockEnabled } from './utils/biometric';
+import { resolveActiveCurrency } from './utils/fx';
 import { liquidGlassEngine, workspaceToAccentRgb } from './utils/liquidGlass';
 import { LiquidGlassLayer } from './components/LiquidGlass';
 import { initAppleMotion } from './utils/appleMotion';
 import { UndoToastProvider, StatusToastHost, showStatusToast } from './components/AppleMotion';
 import { SegmentedControl } from './components/SegmentedControl';
-import { RefreshCw, AlertCircle, Lock, Search, Eye, Sun, FileText, Download, ArrowUp, ArrowLeft } from 'lucide-react';
+import { RefreshCw, AlertCircle, Fingerprint, Search, Eye, Sun, FileText, Download, ArrowUp, ArrowLeft, WifiOff } from 'lucide-react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { PrivacyProvider, usePrivacy } from './context/PrivacyContext';
 import { ContextMenuProvider, useContextMenu } from './context/ContextMenuContext';
@@ -28,7 +30,7 @@ import { PortfolioHeatmap } from './components/PortfolioHeatmap';
 import { AllocationCharts } from './components/AllocationCharts';
 import { PositionsTable } from './components/PositionsTable';
 import { NewsTickerReel } from './components/NewsTickerReel';
-import { ApiService } from './services/api';
+import { ApiService, subscribeOfflineStatus, getOfflineStatus, OfflineStatus } from './services/api';
 import { PortfolioSummary } from './types';
 import { exportPositionsCsv, printExecutiveReport } from './utils/exportUtils';
 
@@ -80,6 +82,16 @@ function TerminalApp() {
   const [summary, setSummary] = useState<PortfolioSummary | null>(() => ApiService.getCachedPortfolio());
   const [loading, setLoading] = useState<boolean>(() => !ApiService.getCachedPortfolio());
   const [error, setError] = useState('');
+  const [currencyTick, setCurrencyTick] = useState(0);
+  useEffect(() => {
+    const onCurr = () => setCurrencyTick((t) => t + 1);
+    window.addEventListener('p212_currency_changed', onCurr);
+    return () => window.removeEventListener('p212_currency_changed', onCurr);
+  }, []);
+  const activeCurrency = resolveActiveCurrency(summary?.currency);
+  void currencyTick;
+  const [offlineStatus, setOfflineStatus] = useState<OfflineStatus>(() => getOfflineStatus());
+  useEffect(() => subscribeOfflineStatus(setOfflineStatus), []);
   const [commandOpen, setCommandOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [websitePage, setWebsitePage] = useState<WebsitePage | null>(() => {
@@ -90,7 +102,8 @@ function TerminalApp() {
     if (legacy === 'false') return null;
     return 'home';
   });
-  const [exited, setExited] = useState(false);
+  const [biometricLocked, setBiometricLocked] = useState<boolean>(() => isBiometricLockEnabled());
+  const [biometricFailed, setBiometricFailed] = useState(false);
   const [selectedStockStack, setSelectedStockStack] = useState<Array<{ ticker: string; fromLabel: string; pieName?: string }>>([]);
   const [selectedPieId, setSelectedPieId] = useState<string | number | null>(null);
   const historyInitRef = useRef(false);
@@ -215,7 +228,7 @@ function TerminalApp() {
 
   // Preload primary lazy view chunks during browser idle time for instant tab switches
   useEffect(() => {
-    if (websitePage !== null || exited || loading) return;
+    if (websitePage !== null || biometricLocked || loading) return;
     const preload = () => {
       void Promise.allSettled([
         loadAnalyticsView(),
@@ -240,10 +253,10 @@ function TerminalApp() {
     }
     const timer = window.setTimeout(preload, 1200);
     return () => window.clearTimeout(timer);
-  }, [websitePage, exited, loading]);
+  }, [websitePage, biometricLocked, loading]);
 
   useEffect(() => {
-    if (websitePage !== null || exited) return;
+    if (websitePage !== null || biometricLocked) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         loadPortfolio(false, true);
@@ -260,7 +273,7 @@ function TerminalApp() {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [websitePage, exited, loadPortfolio]);
+  }, [websitePage, biometricLocked, loadPortfolio]);
 
   useEffect(() => {
     localStorage.setItem('p212_active_tab', activeTab);
@@ -272,7 +285,7 @@ function TerminalApp() {
 
   // Custom pull-to-refresh for iOS Safari / iOS PWA (Android Chrome uses native pull-to-refresh)
   useEffect(() => {
-    if (websitePage !== null || exited || typeof window === 'undefined' || typeof navigator === 'undefined') return;
+    if (websitePage !== null || biometricLocked || typeof window === 'undefined' || typeof navigator === 'undefined') return;
     const isIos =
       /iPad|iPhone|iPod/.test(navigator.userAgent) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -351,11 +364,11 @@ function TerminalApp() {
       window.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('touchcancel', onTouchEnd);
     };
-  }, [websitePage, exited, mobileMenuOpen, commandOpen, pullRefreshing, loadPortfolio]);
+  }, [websitePage, biometricLocked, mobileMenuOpen, commandOpen, pullRefreshing, loadPortfolio]);
 
   // In-app left-edge swipe-back gesture with visual feedback
   useEffect(() => {
-    if (websitePage !== null || exited) return;
+    if (websitePage !== null || biometricLocked) return;
     const EDGE_PX = 28;
     const THRESHOLD_PX = 72;
     let backThresholdHit = false;
@@ -414,11 +427,11 @@ function TerminalApp() {
       window.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('touchcancel', onTouchCancel);
     };
-  }, [websitePage, exited, mobileMenuOpen, commandOpen]);
+  }, [websitePage, biometricLocked, mobileMenuOpen, commandOpen]);
 
   // Mobile horizontal screen-swipe to switch between bottom nav pill tabs (and More)
   useEffect(() => {
-    if (websitePage !== null || exited || commandOpen) return;
+    if (websitePage !== null || biometricLocked || commandOpen) return;
     if (selectedStockStack.length > 0 || selectedPieId !== null) return;
 
     const EDGE_GUARD = 28;
@@ -541,7 +554,7 @@ function TerminalApp() {
       window.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('touchcancel', onTouchCancel);
     };
-  }, [websitePage, exited, commandOpen, mobileMenuOpen, workspace, activeTab, selectedStockStack.length, selectedPieId]);
+  }, [websitePage, biometricLocked, commandOpen, mobileMenuOpen, workspace, activeTab, selectedStockStack.length, selectedPieId]);
 
   // Sync in-app navigation with browser history so mobile swipe-back navigates inside the app
   useEffect(() => {
@@ -565,7 +578,7 @@ function TerminalApp() {
   }, []);
 
   useEffect(() => {
-    if (websitePage !== null || exited) return;
+    if (websitePage !== null || biometricLocked) return;
 
     const snapshot = {
       __terminalNav: true as const,
@@ -620,7 +633,7 @@ function TerminalApp() {
         window.scrollTo(0, 0);
       }
     }
-  }, [websitePage, exited, workspace, activeTab, selectedStockStack, selectedPieId, mobileMenuOpen, commandOpen]);
+  }, [websitePage, biometricLocked, workspace, activeTab, selectedStockStack, selectedPieId, mobileMenuOpen, commandOpen]);
 
   useEffect(() => {
     const onPopState = (e: PopStateEvent) => {
@@ -677,47 +690,34 @@ function TerminalApp() {
     setWebsitePage(null);
   };
 
-  const handleResumeSession = useCallback(async () => {
-    if (!Capacitor.isNativePlatform()) {
-      setExited(false);
-      return;
-    }
-    try {
-      const { BiometricAuth } = await import('@aparajita/capacitor-biometric-auth');
-      const info = await BiometricAuth.checkBiometry();
-      if (!info.isAvailable && !info.deviceIsSecure) {
-        setExited(false);
-        return;
-      }
-      await BiometricAuth.authenticate({
-        reason: 'Unlock Terminal',
-        cancelTitle: 'Cancel',
-        allowDeviceCredential: true,
-      });
-      setExited(false);
-    } catch {
-      // User cancelled or authentication failed; stay locked
+  const handleBiometricUnlock = useCallback(async () => {
+    setBiometricFailed(false);
+    const ok = await authenticateBiometric('Unlock Terminal');
+    if (ok) {
+      setBiometricLocked(false);
+    } else {
+      setBiometricFailed(true);
     }
   }, []);
 
   useEffect(() => {
-    if (exited && Capacitor.isNativePlatform()) {
-      void handleResumeSession();
+    if (biometricLocked && websitePage === null) {
+      void handleBiometricUnlock();
     }
-  }, [exited, handleResumeSession]);
+  }, [biometricLocked, websitePage, handleBiometricUnlock]);
 
   const currentViewKey = selectedStockStack.length > 0
     ? `stock:${selectedStockStack[selectedStockStack.length - 1].ticker}`
     : activeTab;
 
   useEffect(() => {
-    if (websitePage !== null || exited) return;
+    if (websitePage !== null || biometricLocked) return;
     const savedY = scrollPositionsRef.current[currentViewKey] ?? 0;
     const raf = requestAnimationFrame(() => {
       window.scrollTo({ top: savedY, behavior: 'instant' as ScrollBehavior });
     });
     return () => cancelAnimationFrame(raf);
-  }, [currentViewKey, websitePage, exited]);
+  }, [currentViewKey, websitePage, biometricLocked]);
 
   if (websitePage === 'home') {
     return <LandingPage onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
@@ -734,36 +734,25 @@ function TerminalApp() {
     return <LegalPages page={websitePage} onNavigatePage={setWebsitePage} onEnter={enterTerminal} />;
   }
 
-  if (exited) {
+  if (biometricLocked) {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-[#f8fafc] dark:bg-[#08090c] p-4">
-        <div className="p-6 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs text-center space-y-4 max-w-sm w-full">
-          <div className="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center mx-auto">
-            <Lock className="w-5 h-5" />
+      <div className="min-h-dvh flex items-center justify-center bg-[#f8fafc] dark:bg-[#08090c] p-6">
+        <div className="p-7 rounded-3xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-sm text-center space-y-5 max-w-xs w-full">
+          <div className="w-14 h-14 rounded-2xl bg-sky-500/15 text-sky-500 flex items-center justify-center mx-auto">
+            <Fingerprint className="w-7 h-7" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">Session Locked</h2>
+            <h2 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">Terminal</h2>
             <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-              You exited Terminal.
+              {biometricFailed ? 'Authentication cancelled or failed. Try again.' : 'Verify with biometrics to open your portfolio.'}
             </p>
           </div>
-          <div className="space-y-2">
-            <button
-              onClick={() => void handleResumeSession()}
-              className="w-full py-2 rounded-lg bg-sky-500 text-white font-semibold text-xs hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
-            >
-              {Capacitor.isNativePlatform() ? 'Unlock with Biometrics' : 'Resume Session'}
-            </button>
-            <button
-              onClick={() => {
-                setExited(false);
-                setWebsitePage('home');
-              }}
-              className="w-full py-2 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 font-medium text-xs active:scale-[0.98] transition cursor-pointer"
-            >
-              Back to Home
-            </button>
-          </div>
+          <button
+            onClick={() => void handleBiometricUnlock()}
+            className="w-full py-2.5 rounded-xl bg-sky-500 text-white font-semibold text-xs hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
+          >
+            Unlock with Biometrics
+          </button>
         </div>
       </div>
     );
@@ -827,7 +816,6 @@ function TerminalApp() {
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
         summary={summary}
-        onExit={() => setExited(true)}
         onGoHome={() => setWebsitePage('home')}
       />
 
@@ -845,6 +833,7 @@ function TerminalApp() {
           onOpenCommand={() => setCommandOpen(true)}
           onPrintReport={() => summary && printExecutiveReport(summary)}
           onExportCsv={() => summary && exportPositionsCsv(summary.positions, summary.currency)}
+          hideOnMobile={currentStock !== null || selectedPieId !== null}
         />
 
         <main
@@ -888,6 +877,26 @@ function TerminalApp() {
               </div>
             );
           })()}
+          {offlineStatus.isOffline && (
+            <div className="px-3.5 py-2 rounded-xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-800/40 text-amber-800 dark:text-amber-300 text-xs flex items-center justify-between gap-2">
+              <div className="flex items-center space-x-2 min-w-0">
+                <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">
+                  Offline Snapshot
+                  {offlineStatus.lastSyncedAt
+                    ? ` • Synced ${Math.max(1, Math.round((Date.now() - offlineStatus.lastSyncedAt) / 60000))}m ago`
+                    : ''}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadPortfolio(true)}
+                className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-200 font-semibold text-[0.6875rem] active:scale-[0.98] transition cursor-pointer shrink-0"
+              >
+                Retry
+              </button>
+            </div>
+          )}
           {error && (
             <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 text-xs flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center space-x-2">
@@ -1121,7 +1130,7 @@ function TerminalApp() {
                   {(activeTab === 'fin_overview' || activeTab === 'fin_transactions' || activeTab === 'fin_household' || activeTab === 'fin_savings' || activeTab === 'fin_debt') && (
                     <FinancesView
                       activeTab={activeTab as FinanceTab}
-                      currency={summary.currency}
+                      currency={activeCurrency}
                       investingTotalValue={summary.totalValue}
                       onFinancesChanged={handleFinancesChanged}
                     />
@@ -1129,14 +1138,14 @@ function TerminalApp() {
                   {(activeTab === 'crypto_overview' || activeTab === 'crypto_holdings' || activeTab === 'crypto_staking') && (
                     <CryptoView
                       activeTab={activeTab as CryptoTab}
-                      currency={summary.currency}
+                      currency={activeCurrency}
                       onCryptoChanged={handleFinancesChanged}
                     />
                   )}
                   {(activeTab === 're_overview' || activeTab === 're_properties' || activeTab === 're_cashflow') && (
                     <RealEstateView
                       activeTab={activeTab as RealEstateTab}
-                      currency={summary.currency}
+                      currency={activeCurrency}
                       onRealEstateChanged={handleFinancesChanged}
                     />
                   )}
@@ -1186,7 +1195,6 @@ function TerminalApp() {
         drawerOpen={mobileMenuOpen}
         onSetDrawerOpen={setMobileMenuOpen}
         onOpenSearch={() => setCommandOpen(true)}
-        onExit={() => setExited(true)}
         onGoHome={() => setWebsitePage('home')}
         swipeProgress={tabSwipeX !== 0 ? Math.max(-1, Math.min(1, -tabSwipeX / 68)) : 0}
         onPopToRoot={() => {

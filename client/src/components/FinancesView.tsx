@@ -4,6 +4,9 @@ import { LiquidGlassLayer } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
 import { hapticTap } from '../utils/haptics';
 import { currencySymbol, formatCurrency, groupByMonth } from '../utils/format';
+import { convertCurrency, useFxRates } from '../utils/fx';
+import { downloadCsv } from '../utils/exportUtils';
+import { readStorage } from '../utils/storage';
 import { FinancesHouseholdTab } from './finances/FinancesHouseholdTab';
 import { FinancesDebtTab } from './finances/FinancesDebtTab';
 import { FinancesSavingsTab } from './finances/FinancesSavingsTab';
@@ -56,6 +59,7 @@ export interface HouseholdBudget {
   category: string;
   monthlyLimit: number;
   color: string;
+  currency?: string;
 }
 
 export interface FinanceAccount {
@@ -63,6 +67,7 @@ export interface FinanceAccount {
   name: string;
   type: 'CHECKING' | 'SAVINGS' | 'EMERGENCY' | 'DEBT';
   balance: number;
+  currency?: string;
 }
 
 export interface DebtItem {
@@ -72,6 +77,7 @@ export interface DebtItem {
   balance: number;
   apr: number;
   minPayment: number;
+  currency?: string;
 }
 
 const BUDGET_STORAGE_KEY = 'terminal_finances_budgets_v1';
@@ -154,37 +160,18 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
   const fmt = (n: number) => formatCurrency(n, currency);
   const { showUndo } = useUndoToast();
 
-  const [transactions, setTransactions] = useState<FinanceTransaction[]>(() => {
-    try {
-      const raw = localStorage.getItem(TX_STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch { /* ignore */ }
-    return defaultTransactions();
-  });
-
-  const [budgets, setBudgets] = useState<HouseholdBudget[]>(() => {
-    try {
-      const raw = localStorage.getItem(BUDGET_STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch { /* ignore */ }
-    return DEFAULT_BUDGETS;
-  });
-
-  const [accounts, setAccounts] = useState<FinanceAccount[]>(() => {
-    try {
-      const raw = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch { /* ignore */ }
-    return DEFAULT_ACCOUNTS;
-  });
-
-  const [debts, setDebts] = useState<DebtItem[]>(() => {
-    try {
-      const raw = localStorage.getItem(DEBTS_STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch { /* ignore */ }
-    return DEFAULT_DEBTS;
-  });
+  const [transactions, setTransactions] = useState<FinanceTransaction[]>(() =>
+    readStorage<FinanceTransaction[]>(TX_STORAGE_KEY, defaultTransactions())
+  );
+  const [budgets, setBudgets] = useState<HouseholdBudget[]>(() =>
+    readStorage<HouseholdBudget[]>(BUDGET_STORAGE_KEY, DEFAULT_BUDGETS)
+  );
+  const [accounts, setAccounts] = useState<FinanceAccount[]>(() =>
+    readStorage<FinanceAccount[]>(ACCOUNTS_STORAGE_KEY, DEFAULT_ACCOUNTS)
+  );
+  const [debts, setDebts] = useState<DebtItem[]>(() =>
+    readStorage<DebtItem[]>(DEBTS_STORAGE_KEY, DEFAULT_DEBTS)
+  );
 
   // Form states for adding transaction
   const [txDate, setTxDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -227,6 +214,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
   }, [debts]);
 
   const currentYm = currentMonthPrefix();
+  const fxRates = useFxRates();
 
   const stats = useMemo(() => {
     let monthIncome = 0;
@@ -236,7 +224,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
     const monthMap = new Map<string, { month: string; income: number; expense: number }>();
 
     transactions.forEach((t) => {
-      const amt = Number(t.amount) || 0;
+      const amt = convertCurrency(Number(t.amount) || 0, t.currency || 'EUR', currency, fxRates);
       const ym = t.date.slice(0, 7);
       if (!monthMap.has(ym)) monthMap.set(ym, { month: ym, income: 0, expense: 0 });
       const mEntry = monthMap.get(ym)!;
@@ -271,10 +259,10 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
 
     const cashAssets = accounts
       .filter((a) => a.type !== 'DEBT')
-      .reduce((s, a) => s + a.balance, 0);
+      .reduce((s, a) => s + convertCurrency(a.balance, a.currency || 'EUR', currency, fxRates), 0);
     const totalDebt = accounts
       .filter((a) => a.type === 'DEBT')
-      .reduce((s, a) => s + a.balance, 0);
+      .reduce((s, a) => s + convertCurrency(a.balance, a.currency || 'EUR', currency, fxRates), 0);
     const netWorth = cashAssets + investingTotalValue - totalDebt;
 
     return {
@@ -290,7 +278,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
       netWorth,
       catMap
     };
-  }, [transactions, accounts, investingTotalValue, currentYm]);
+  }, [transactions, accounts, investingTotalValue, currentYm, currency, fxRates]);
 
   const filteredTx = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -316,7 +304,8 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
       category: txCategory,
       description: txDesc.trim(),
       amount: Number(amt.toFixed(2)),
-      recurring: txRecurring
+      recurring: txRecurring,
+      currency
     };
     setTransactions((prev) => [next, ...prev]);
     setTxDesc('');
@@ -351,14 +340,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
       t.amount,
       t.recurring ? 'Yes' : 'No'
     ]);
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `personal-finances-${currentYm}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`personal-finances-${currentYm}.csv`, headers, rows);
   };
 
   const getCategoryIcon = (cat: string) => {
@@ -821,7 +803,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
           </div>
 
           {/* Mobile Apple Wallet Month-Grouped List (iOS Swipe-to-Delete) */}
-          <div className="sm:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
+          <div className="md:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
             {groupedMobileTx.length === 0 ? (
               <div className="py-8 text-center text-xs font-mono text-slate-400">
                 No matching transactions found.
@@ -867,7 +849,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
             )}
           </div>
 
-          <div className="hidden sm:block overflow-x-auto">
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] font-mono uppercase border-b border-slate-200 dark:border-[#1e222d]">

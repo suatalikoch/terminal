@@ -18,6 +18,9 @@ import { LiquidGlassChartTooltip, LiquidGlassLayer } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
 import { SwipeToDeleteRow, useUndoToast } from './AppleMotion';
 import { currencySymbol, formatCurrency } from '../utils/format';
+import { convertCurrency, useFxRates } from '../utils/fx';
+import { downloadCsv } from '../utils/exportUtils';
+import { readStorage } from '../utils/storage';
 import { hapticTap } from '../utils/haptics';
 
 import {
@@ -57,15 +60,12 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
 }) => {
   const curr = currencySymbol(currency);
   const fmt = (n: number) => formatCurrency(n, currency);
+  const fxRates = useFxRates();
   const { showUndo } = useUndoToast();
 
-  const [holdings, setHoldings] = useState<CryptoHolding[]>(() => {
-    try {
-      const raw = localStorage.getItem(CRYPTO_STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch { /* ignore */ }
-    return DEFAULT_HOLDINGS;
-  });
+  const [holdings, setHoldings] = useState<CryptoHolding[]>(() =>
+    readStorage<CryptoHolding[]>(CRYPTO_STORAGE_KEY, DEFAULT_HOLDINGS)
+  );
 
   const [quotes, setQuotes] = useState<CryptoAssetQuote[]>([]);
   const [fearGreed, setFearGreed] = useState<FearGreedResponse['crypto'] | null>(null);
@@ -94,21 +94,30 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    Promise.all([
-      ApiService.getCryptoPrices(currency).catch(() => ({ currency, quotes: [] })),
-      ApiService.getFearGreed().catch(() => null)
-    ])
-      .then(([priceRes, fgRes]) => {
-        if (cancelled) return;
-        setQuotes(priceRes.quotes || []);
-        if (fgRes?.crypto) setFearGreed(fgRes.crypto);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    const fetchLive = (showSpinner: boolean) => {
+      if (showSpinner) setLoading(true);
+      Promise.all([
+        ApiService.getCryptoPrices(currency).catch(() => ({ currency, quotes: [] })),
+        ApiService.getFearGreed().catch(() => null)
+      ])
+        .then(([priceRes, fgRes]) => {
+          if (cancelled) return;
+          setQuotes(priceRes.quotes || []);
+          if (fgRes?.crypto) setFearGreed(fgRes.crypto);
+        })
+        .finally(() => {
+          if (!cancelled && showSpinner) setLoading(false);
+        });
+    };
+    fetchLive(true);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchLive(false);
+      }
+    }, 60_000);
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
     };
   }, [currency]);
 
@@ -126,10 +135,11 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
 
     const rows = holdings.map((h) => {
       const q = quoteMap.get(h.symbol.toUpperCase());
-      const livePrice = q?.price ?? h.avgPrice;
+      const convertedAvg = convertCurrency(h.avgPrice, h.currency || 'EUR', currency, fxRates);
+      const livePrice = q?.price ?? convertedAvg;
       const change24h = q?.change24h ?? 0;
       const value = h.quantity * livePrice;
-      const invested = h.quantity * h.avgPrice;
+      const invested = h.quantity * convertedAvg;
       const ppl = value - invested;
       const returnPct = invested > 0 ? (ppl / invested) * 100 : 0;
       const annualReward = (value * (h.stakingApy || 0)) / 100;
@@ -141,6 +151,7 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
 
       return {
         ...h,
+        avgPrice: convertedAvg,
         name: q?.name || h.symbol,
         livePrice,
         change24h,
@@ -169,7 +180,7 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
       totalAnnualYield,
       weightedApy
     };
-  }, [holdings, quoteMap]);
+  }, [holdings, quoteMap, currency, fxRates]);
 
   const handleAddHolding = (e: React.FormEvent) => {
     e.preventDefault();
@@ -185,6 +196,7 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
         symbol: symbol.toUpperCase(),
         quantity: qty,
         avgPrice: avg,
+        currency,
         wallet: wallet.trim() || 'Wallet',
         stakingApy: apy
       }
@@ -208,14 +220,7 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
       r.returnPct.toFixed(2),
       r.stakingApy
     ]);
-    const csv = [headers.join(','), ...lines.map((l) => l.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'crypto-holdings.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv('crypto-holdings.csv', headers, lines);
   };
 
   if (loading && quotes.length === 0) {
@@ -565,7 +570,7 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
           </div>
 
           {/* Mobile Card List (iOS Swipe-to-Delete) */}
-          <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+          <div className="md:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
             {enriched.rows.map((r) => (
               <SwipeToDeleteRow
                 key={r.id}
@@ -609,7 +614,7 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
             ))}
           </div>
 
-          <div className="hidden sm:block overflow-x-auto">
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] font-mono uppercase border-b border-slate-200 dark:border-[#1e222d]">

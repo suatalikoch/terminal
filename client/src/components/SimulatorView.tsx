@@ -4,10 +4,11 @@ import { TrendingUp, Settings, User, Target, SlidersHorizontal } from 'lucide-re
 import { PortfolioSummary } from '../types';
 import { useTheme } from '../context/ThemeContext';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { LiquidGlassLayer } from './LiquidGlass';
+import { LiquidGlassLayer, GlassTooltipCard } from './LiquidGlass';
 import { SegmentedControl } from './SegmentedControl';
 import { GlassPopover } from './GlassOverlay';
 import { hapticSelection, hapticTap } from '../utils/haptics';
+import { readStorage } from '../utils/storage';
 
 interface SimulatorViewProps {
   summary: PortfolioSummary;
@@ -30,12 +31,7 @@ interface FireSavedSettings {
 }
 
 function loadFireSettings(): FireSavedSettings {
-  try {
-    const raw = localStorage.getItem('p212_fire_settings');
-    return raw ? (JSON.parse(raw) as FireSavedSettings) : {};
-  } catch {
-    return {};
-  }
+  return readStorage<FireSavedSettings>('p212_fire_settings', {});
 }
 
 const DraftNumberInput: React.FC<{
@@ -848,9 +844,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                       if (!active || !payload || !payload.length) return null;
                       const pt = payload[0].payload;
                       return (
-                        <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] text-slate-900 dark:text-zinc-100 overflow-hidden">
-                          <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
-                          <div className="relative z-10 space-y-1">
+                        <GlassTooltipCard>
                           <div className="text-[0.625rem] font-semibold text-slate-600 dark:text-zinc-300 border-b border-slate-200/80 dark:border-zinc-800 pb-1">
                             {pt.ageLabel} &bull; {pt.year}
                           </div>
@@ -874,8 +868,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                               +{fmt(Number(pt.growth ?? 0))}
                             </span>
                           </div>
-                          </div>
-                        </div>
+                        </GlassTooltipCard>
                       );
                     }}
                   />

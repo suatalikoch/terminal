@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { LiquidGlassLayer } from './LiquidGlass';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 export interface GlassPopoverProps {
   open: boolean;
@@ -32,9 +33,7 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
   onClose,
   children,
 }) => {
-  const [isMobile, setIsMobile] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
-  );
+  const isMobile = useIsMobile();
   const [dragY, setDragY] = useState(0);
   const startYRef = useRef<number | null>(null);
   const desktopRef = useRef<HTMLDivElement | null>(null);
@@ -58,14 +57,6 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
       window.removeEventListener('keydown', onKey);
     };
   }, [open, isMobile, onClose]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(max-width: 767px)');
-    const onChange = () => setIsMobile(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
 
   useEffect(() => {
     if (!open || !isMobile) return;

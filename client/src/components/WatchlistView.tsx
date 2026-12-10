@@ -263,7 +263,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelect
       {/* Watchlist Table */}
       <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
         {/* Mobile Card List */}
-        <div ref={mobileFlipRef} className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+        <div ref={mobileFlipRef} className="md:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
           {items.length > 0 ? (
             items.map((item) => {
               const q = quotes[item.ticker];
@@ -336,7 +336,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelect
           )}
         </div>
 
-        <div className="hidden sm:block overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] uppercase border-b border-slate-200 dark:border-[#1e222d]">

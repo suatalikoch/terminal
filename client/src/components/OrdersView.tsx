@@ -200,7 +200,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
       </div>
 
       {/* Mobile Apple Wallet-Style Month-Grouped Orders */}
-      <div className="sm:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
+      <div className="md:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
         {groupedMobileOrders.length === 0 ? (
           <div className="py-8 text-center text-xs font-mono text-slate-400">
             No matching orders found.
@@ -274,7 +274,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
         )}
       </div>
 
-      <div className="hidden sm:block overflow-x-auto">
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] font-mono uppercase tracking-wider border-b border-slate-200 dark:border-[#1e222d]">

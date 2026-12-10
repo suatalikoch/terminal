@@ -6,7 +6,6 @@ import {
   Activity,
   PanelLeftClose,
   PanelLeftOpen,
-  LogOut,
   Folder,
   FolderOpen,
   ChevronRight,
@@ -33,6 +32,7 @@ import {
 } from '../utils/workspaceStats';
 import { ExpandingSection } from './AppleMotion';
 import { LiquidGlassLayer } from './LiquidGlass';
+import { readStorage } from '../utils/storage';
 import {
   CRYPTO_GROUPS,
   DEFAULT_GROUPS,
@@ -52,20 +52,13 @@ import { MobileBottomNav } from './nav/MobileBottomNav';
 export { MobileBottomNav, MOBILE_WORKSPACE_TABS, loadUserProfile };
 export type { NavTab, TerminalWorkspace, UserProfile };
 function loadSavedGroups(): SidebarFolderGroup[] {
-  try {
-    const raw = localStorage.getItem('p212_sidebar_groups');
-    if (raw) {
-      const parsed = JSON.parse(raw) as SidebarFolderGroup[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const present = new Set(parsed.flatMap((g) => g.items));
-        const expected = Array.from(INVESTING_TABS);
-        if (expected.every((k) => present.has(k))) {
-          return parsed;
-        }
-      }
+  const parsed = readStorage<SidebarFolderGroup[] | null>('p212_sidebar_groups', null);
+  if (Array.isArray(parsed) && parsed.length > 0) {
+    const present = new Set(parsed.flatMap((g) => g.items));
+    const expected = Array.from(INVESTING_TABS);
+    if (expected.every((k) => present.has(k))) {
+      return parsed;
     }
-  } catch {
-    // ignore
   }
   return DEFAULT_GROUPS;
 }
@@ -76,7 +69,6 @@ interface SidebarProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   summary: PortfolioSummary | null;
-  onExit: () => void;
   onGoHome?: () => void;
 }
 
@@ -90,7 +82,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   onSelectTab,
   summary,
-  onExit,
   onGoHome
 }) => {
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
@@ -355,8 +346,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           { type: 'separator' },
           { id: 'reset-layout', label: 'Reset Sidebar Layout', icon: <RotateCcw className="w-3.5 h-3.5" />, onClick: resetSidebarLayout },
           { type: 'separator' },
-          { id: 'settings', label: 'Open Settings', icon: <Settings className="w-3.5 h-3.5" />, onClick: () => onSelectTab('settings') },
-          { id: 'lock', label: 'Lock Session', icon: <LogOut className="w-3.5 h-3.5" />, danger: true, onClick: onExit }
+          { id: 'settings', label: 'Open Settings', icon: <Settings className="w-3.5 h-3.5" />, onClick: () => onSelectTab('settings') }
         ])
       }
       className={`relative sticky top-0 h-dvh shrink-0 hidden md:flex flex-col border-r border-slate-200 dark:border-[#1e222d] bg-white dark:bg-[#0b0c10] ${isResizing ? '' : 'transition-[width] duration-200'
@@ -882,14 +872,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }`}
           >
             <Settings className="w-3.5 h-3.5 shrink-0" />
-          </button>
-
-          <button
-            onClick={onExit}
-            title="Exit Terminal"
-            className="w-8 h-8 flex items-center justify-center rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-900/40 dark:border-rose-900/60 transition active:scale-[0.98] cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5 shrink-0" />
           </button>
         </div>
       </div>

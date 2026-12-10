@@ -85,7 +85,48 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
 }
 
 const PORTFOLIO_STORAGE_KEY = 'p212_cache_portfolio_v1';
+const SNAPSHOT_PREFIX = 'p212_snap_v1:';
 const NEWS_CLIENT_CACHE_TTL_MS = 5 * 60 * 1000;
+
+export interface OfflineStatus {
+  isOffline: boolean;
+  lastSyncedAt: number | null;
+}
+
+let offlineStatus: OfflineStatus = {
+  isOffline: typeof navigator !== 'undefined' ? !navigator.onLine : false,
+  lastSyncedAt: null
+};
+const offlineListeners = new Set<(status: OfflineStatus) => void>();
+
+function notifyOfflineStatus(next: Partial<OfflineStatus>): void {
+  const merged: OfflineStatus = {
+    isOffline: next.isOffline ?? offlineStatus.isOffline,
+    lastSyncedAt: next.lastSyncedAt !== undefined ? next.lastSyncedAt : offlineStatus.lastSyncedAt
+  };
+  if (merged.isOffline === offlineStatus.isOffline && merged.lastSyncedAt === offlineStatus.lastSyncedAt) {
+    return;
+  }
+  offlineStatus = merged;
+  offlineListeners.forEach((cb) => cb(offlineStatus));
+}
+
+export function getOfflineStatus(): OfflineStatus {
+  return offlineStatus;
+}
+
+export function subscribeOfflineStatus(cb: (status: OfflineStatus) => void): () => void {
+  offlineListeners.add(cb);
+  cb(offlineStatus);
+  return () => {
+    offlineListeners.delete(cb);
+  };
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => notifyOfflineStatus({ isOffline: false }));
+  window.addEventListener('offline', () => notifyOfflineStatus({ isOffline: true }));
+}
 
 const apiCache = new Map<string, { data: unknown; fetchedAt: number }>();
 const inFlightRequests = new Map<string, Promise<unknown>>();
@@ -97,6 +138,9 @@ function readStoredPortfolio(): PortfolioSummary | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { data?: PortfolioSummary; fetchedAt?: number };
     if (parsed?.data && Array.isArray(parsed.data.positions)) {
+      if (parsed.fetchedAt && !offlineStatus.lastSyncedAt) {
+        offlineStatus = { ...offlineStatus, lastSyncedAt: parsed.fetchedAt };
+      }
       return parsed.data;
     }
   } catch {
@@ -114,16 +158,64 @@ function writeStoredPortfolio(data: PortfolioSummary): void {
   }
 }
 
+function readSnapshot<T>(key: string): { data: T; fetchedAt: number } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(`${SNAPSHOT_PREFIX}${key}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { data?: T; fetchedAt?: number };
+    if (parsed && parsed.data !== undefined) {
+      return { data: parsed.data, fetchedAt: parsed.fetchedAt || Date.now() };
+    }
+  } catch {
+    // ignore corrupt cache
+  }
+  return null;
+}
+
+function writeSnapshot<T>(key: string, data: T): void {
+  if (typeof window === 'undefined') return;
+  const payload = JSON.stringify({ data, fetchedAt: Date.now() });
+  try {
+    localStorage.setItem(`${SNAPSHOT_PREFIX}${key}`, payload);
+  } catch {
+    // Evict older instrument snapshots on quota exceeded and retry once
+    try {
+      const toRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(`${SNAPSHOT_PREFIX}instrument:`)) {
+          toRemove.push(k);
+        }
+      }
+      toRemove.slice(0, 10).forEach((k) => localStorage.removeItem(k));
+      localStorage.setItem(`${SNAPSHOT_PREFIX}${key}`, payload);
+    } catch {
+      // ignore if still full
+    }
+  }
+}
+
 function cachedGet<T>(
   key: string,
   url: string,
   ttlMs: number,
-  options?: { forceRefresh?: boolean; onSuccess?: (data: T) => void }
+  options?: { forceRefresh?: boolean; persistSnapshot?: boolean; onSuccess?: (data: T) => void }
 ): Promise<T> {
+  const persist = options?.persistSnapshot !== false;
+
   if (!options?.forceRefresh) {
     const cached = apiCache.get(key);
     if (cached && Date.now() - cached.fetchedAt < ttlMs) {
       return Promise.resolve(cached.data as T);
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false && persist) {
+      const snap = readSnapshot<T>(key);
+      if (snap) {
+        apiCache.set(key, { data: snap.data, fetchedAt: Date.now() });
+        notifyOfflineStatus({ isOffline: true, lastSyncedAt: snap.fetchedAt });
+        return Promise.resolve(snap.data);
+      }
     }
   }
 
@@ -134,9 +226,23 @@ function cachedGet<T>(
 
   const p = request<T>(url)
     .then((data) => {
-      apiCache.set(key, { data, fetchedAt: Date.now() });
+      const now = Date.now();
+      apiCache.set(key, { data, fetchedAt: now });
+      if (persist) writeSnapshot(key, data);
+      notifyOfflineStatus({ isOffline: false, lastSyncedAt: now });
       options?.onSuccess?.(data);
       return data;
+    })
+    .catch((err) => {
+      if (persist) {
+        const snap = readSnapshot<T>(key);
+        if (snap) {
+          apiCache.set(key, { data: snap.data, fetchedAt: Date.now() });
+          notifyOfflineStatus({ isOffline: true, lastSyncedAt: snap.fetchedAt });
+          return snap.data;
+        }
+      }
+      throw err;
     })
     .finally(() => {
       inFlightRequests.delete(key);
@@ -153,6 +259,12 @@ export const ApiService = {
     if (typeof window !== 'undefined') {
       try {
         localStorage.removeItem(PORTFOLIO_STORAGE_KEY);
+        const snapKeys: string[] = [];
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(SNAPSHOT_PREFIX)) snapKeys.push(k);
+        }
+        snapKeys.forEach((k) => localStorage.removeItem(k));
       } catch {
         // ignore
       }
@@ -242,12 +354,73 @@ export const ApiService = {
   getFearGreed: () =>
     cachedGet<FearGreedResponse>('market:fear-greed', '/api/market/fear-greed', 5 * 60 * 1000),
 
-  getCryptoPrices: (currency: string = 'EUR') =>
-    cachedGet<CryptoPricesResponse>(
-      `crypto:prices:${currency}`,
-      `/api/crypto/prices?currency=${encodeURIComponent(currency)}`,
-      30_000
-    ),
+  getCryptoPrices: async (currency: string = 'EUR'): Promise<CryptoPricesResponse> => {
+    const key = `crypto:prices:${currency}`;
+    const cached = apiCache.get(key);
+    if (cached && Date.now() - cached.fetchedAt < 30_000) {
+      return cached.data as CryptoPricesResponse;
+    }
+    try {
+      const res = await request<CryptoPricesResponse>(
+        `/api/crypto/prices?currency=${encodeURIComponent(currency)}`
+      );
+      if (res?.quotes?.length) {
+        apiCache.set(key, { data: res, fetchedAt: Date.now() });
+        writeSnapshot(key, res);
+        return res;
+      }
+    } catch {
+      // Fallback to direct CoinGecko spot API below
+    }
+
+    try {
+      const vs = currency.toLowerCase();
+      const map: Array<{ id: string; symbol: string; name: string }> = [
+        { id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin' },
+        { id: 'ethereum', symbol: 'ETH', name: 'Ethereum' },
+        { id: 'solana', symbol: 'SOL', name: 'Solana' },
+        { id: 'binancecoin', symbol: 'BNB', name: 'BNB' },
+        { id: 'ripple', symbol: 'XRP', name: 'XRP' },
+        { id: 'cardano', symbol: 'ADA', name: 'Cardano' },
+        { id: 'avalanche-2', symbol: 'AVAX', name: 'Avalanche' },
+        { id: 'chainlink', symbol: 'LINK', name: 'Chainlink' },
+        { id: 'polkadot', symbol: 'DOT', name: 'Polkadot' },
+        { id: 'sui', symbol: 'SUI', name: 'Sui' }
+      ];
+      const ids = map.map((m) => m.id).join(',');
+      const cgRes = await fetch(
+        `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=${encodeURIComponent(vs)}&include_24hr_change=true&include_market_cap=true`
+      );
+      if (cgRes.ok) {
+        const json = (await cgRes.json()) as Record<string, Record<string, number>>;
+        const quotes = map
+          .filter((m) => typeof json[m.id]?.[vs] === 'number')
+          .map((m) => ({
+            id: m.id,
+            symbol: m.symbol,
+            name: m.name,
+            price: Number(json[m.id][vs]),
+            change24h: Number((json[m.id][`${vs}_24h_change`] ?? 0).toFixed(2)),
+            marketCap: Number(json[m.id][`${vs}_market_cap`] ?? 0)
+          }));
+        if (quotes.length > 0) {
+          const out: CryptoPricesResponse = { currency: currency.toUpperCase(), quotes };
+          apiCache.set(key, { data: out, fetchedAt: Date.now() });
+          writeSnapshot(key, out);
+          return out;
+        }
+      }
+    } catch {
+      // ignore direct CoinGecko failure; fallback to offline snapshot
+    }
+
+    const snap = readSnapshot<CryptoPricesResponse>(key);
+    if (snap) {
+      notifyOfflineStatus({ isOffline: true, lastSyncedAt: snap.fetchedAt });
+      return snap.data;
+    }
+    return { currency: currency.toUpperCase(), quotes: [] };
+  },
 
   getSnapshots: () =>
     cachedGet<{ count: number; snapshots: PortfolioSnapshotRecord[] }>('snapshots', '/api/snapshots', 60_000)

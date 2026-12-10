@@ -8,11 +8,24 @@ import {
   RefreshCw,
   TrendingDown,
   TrendingUp,
-  ChevronRight
+  ChevronRight,
+  Plus,
+  Trash2
 } from 'lucide-react';
 import { PortfolioSummary } from '../types';
 import { ApiService } from '../services/api';
 import { loadWatchlist } from '../utils/watchlist';
+import {
+  loadPriceAlerts,
+  addPriceAlert,
+  removePriceAlert,
+  togglePriceAlert,
+  PriceAlert,
+  AlertAssetType,
+  AlertCondition
+} from '../utils/alerts';
+import { readStorage } from '../utils/storage';
+import { currentMonthPrefix, FinanceTransaction, TX_STORAGE_KEY } from '../utils/workspaceStats';
 import { SegmentedControl } from './SegmentedControl';
 import { LiquidGlassLayer } from './LiquidGlass';
 import { MobileSkeleton, SwipeToDeleteRow, showStatusToast } from './AppleMotion';
@@ -68,6 +81,18 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [readIds, setReadIds] = useState<Set<string>>(() => loadIdSet(READ_STORAGE_KEY));
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => loadIdSet(DISMISSED_STORAGE_KEY));
+  const [priceAlerts, setPriceAlerts] = useState<PriceAlert[]>(() => loadPriceAlerts());
+  const [showNewAlert, setShowNewAlert] = useState(false);
+  const [alertAssetType, setAlertAssetType] = useState<AlertAssetType>('STOCK');
+  const [alertTicker, setAlertTicker] = useState('');
+  const [alertCondition, setAlertCondition] = useState<AlertCondition>('BELOW');
+  const [alertTarget, setAlertTarget] = useState('');
+
+  useEffect(() => {
+    const syncAlerts = () => setPriceAlerts(loadPriceAlerts());
+    window.addEventListener('p212_alerts_changed', syncAlerts);
+    return () => window.removeEventListener('p212_alerts_changed', syncAlerts);
+  }, []);
 
   const fmt = (n: number) => formatCurrency(n, currency);
 
@@ -83,15 +108,63 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
     setLoading(true);
     try {
       const watchlist = loadWatchlist();
-      const [calRes, divRes] = await Promise.all([
+      const customAlerts = loadPriceAlerts().filter((a) => a.active);
+      const hasCryptoAlerts = customAlerts.some((a) => a.assetType === 'CRYPTO');
+
+      const [calRes, divRes, piesRes, cryptoRes] = await Promise.all([
         ApiService.getUnifiedCalendar().catch(() => ({ events: [] })),
-        ApiService.getDividends().catch(() => ({ records: [] }))
+        ApiService.getDividends().catch(() => ({ records: [] })),
+        ApiService.getPies().catch(() => ({ pies: [] })),
+        hasCryptoAlerts ? ApiService.getCryptoPrices(currency).catch(() => ({ quotes: [] })) : Promise.resolve({ quotes: [] })
       ]);
 
       const next: NotificationItem[] = [];
+      const posMap = new Map((summary?.positions || []).map((p) => [p.ticker, p]));
+      const cryptoMap = new Map((cryptoRes.quotes || []).map((q) => [q.symbol.toUpperCase(), q]));
+
+      // 0. Custom Actionable Price Alerts (Stocks & Crypto)
+      await Promise.all(
+        customAlerts.slice(0, 15).map(async (al) => {
+          let price: number | undefined;
+          let labelName = al.name || al.ticker;
+          if (al.assetType === 'CRYPTO') {
+            const q = cryptoMap.get(al.ticker.toUpperCase());
+            price = q?.price;
+            if (q?.name) labelName = q.name;
+          } else {
+            const pos = posMap.get(al.ticker);
+            price = pos?.currentPrice;
+            if (pos?.name) labelName = pos.name;
+            if (typeof price !== 'number') {
+              try {
+                const detail = await ApiService.getInstrumentDetail(al.ticker, '1D');
+                const pts = detail.market?.points || [];
+                price = detail.market?.regularMarketPrice ?? (pts.length > 0 ? pts[pts.length - 1].price : undefined);
+                labelName = detail.metadata?.name || labelName;
+              } catch {
+                // ignore
+              }
+            }
+          }
+          if (typeof price === 'number') {
+            const triggered = al.condition === 'ABOVE' ? price >= al.targetPrice : price <= al.targetPrice;
+            if (triggered) {
+              next.push({
+                id: `custom-alert-${al.id}`,
+                category: 'ALERT',
+                title: `${al.ticker} moved ${al.condition === 'ABOVE' ? 'above' : 'below'} ${fmt(al.targetPrice)}`,
+                subtitle: `${labelName} is now ${fmt(price)}`,
+                timeLabel: 'Price Alert Triggered',
+                ticker: al.assetType === 'STOCK' ? al.ticker : undefined,
+                targetTab: al.assetType === 'CRYPTO' ? 'crypto_overview' : 'overview',
+                tone: al.condition === 'ABOVE' ? 'emerald' : 'rose'
+              });
+            }
+          }
+        })
+      );
 
       // 1. Watchlist Price Target Alerts
-      const posMap = new Map((summary?.positions || []).map((p) => [p.ticker, p]));
       const watchWithTargets = watchlist.filter((w) => typeof w.targetPrice === 'number' && w.targetPrice > 0);
       await Promise.all(
         watchWithTargets.slice(0, 10).map(async (w) => {
@@ -203,6 +276,84 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
         });
       }
 
+      // 5. Pie Drift Alerts (> 5% off target)
+      for (const pie of piesRes.pies || []) {
+        const pieTotal = (pie.instruments || []).reduce((s, ins) => s + (ins.value || 0), 0);
+        if (pieTotal <= 0) continue;
+        const maxDrift = (pie.instruments || []).reduce((max, ins) => {
+          const actualPct = ins.currentShare || ((ins.value || 0) / pieTotal) * 100;
+          const targetPct = ins.targetShare || 0;
+          return Math.max(max, Math.abs(actualPct - targetPct));
+        }, 0);
+        if (maxDrift >= 5) {
+          next.push({
+            id: `pie-drift-${pie.id}`,
+            category: 'ALERT',
+            title: `${pie.name} drifted ${maxDrift.toFixed(1)}% from target`,
+            subtitle: 'Tap to review allocation or rebalance slices',
+            timeLabel: 'Pie Drift',
+            targetTab: 'rebalancer',
+            tone: 'amber'
+          });
+        }
+      }
+
+      // 6. Monthly Budget Overspend Alerts (>= 90%)
+      const budgets = readStorage<Array<{ category: string; monthlyLimit: number }>>('terminal_finances_budgets_v1', []);
+      const finTxs = readStorage<FinanceTransaction[]>(TX_STORAGE_KEY, []);
+      if (budgets.length > 0 && finTxs.length > 0) {
+        const ym = currentMonthPrefix();
+        const spendByCat = new Map<string, number>();
+        finTxs.forEach((t) => {
+          if (t.type === 'EXPENSE' && t.date?.startsWith(ym)) {
+            spendByCat.set(t.category, (spendByCat.get(t.category) || 0) + (Number(t.amount) || 0));
+          }
+        });
+        for (const b of budgets) {
+          if (!b.monthlyLimit || b.monthlyLimit <= 0) continue;
+          const spent = spendByCat.get(b.category) || 0;
+          const pct = (spent / b.monthlyLimit) * 100;
+          if (pct >= 90) {
+            next.push({
+              id: `budget-${b.category}-${ym}`,
+              category: 'ALERT',
+              title: `${b.category} at ${pct.toFixed(0)}% of monthly budget`,
+              subtitle: `${fmt(spent)} spent of ${fmt(b.monthlyLimit)} limit`,
+              timeLabel: pct >= 100 ? 'Over Budget' : 'Near Limit',
+              targetTab: 'fin_household',
+              tone: pct >= 100 ? 'rose' : 'amber'
+            });
+          }
+        }
+      }
+
+      // 7. Goal Milestone Alerts (>= 90% or 100%)
+      const goals = readStorage<Array<{ id: string; title: string; metric: string; targetAmount: number }>>('p212_goals', []);
+      if (goals.length > 0 && summary) {
+        const metricVal = (m: string) => {
+          if (m === 'PORTFOLIO_VALUE') return summary.totalValue;
+          if (m === 'FREE_CASH') return summary.freeCash;
+          if (m === 'INVESTED_COST') return summary.investedValue;
+          if (m === 'MONTHLY_DIVIDEND') return (summary.projectedAnnualDividends || 0) / 12;
+          return 0;
+        };
+        for (const g of goals) {
+          if (!g.targetAmount || g.targetAmount <= 0) continue;
+          const pct = (metricVal(g.metric) / g.targetAmount) * 100;
+          if (pct >= 90) {
+            next.push({
+              id: `goal-${g.id}`,
+              category: 'ALERT',
+              title: pct >= 100 ? `Goal reached: ${g.title}` : `Goal ${pct.toFixed(0)}% complete: ${g.title}`,
+              subtitle: `Target ${fmt(g.targetAmount)}`,
+              timeLabel: pct >= 100 ? 'Milestone Hit' : 'Almost There',
+              targetTab: 'goals',
+              tone: 'emerald'
+            });
+          }
+        }
+      }
+
       setItems(next);
     } finally {
       setLoading(false);
@@ -211,7 +362,25 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
 
   useEffect(() => {
     void loadNotifications();
-  }, [summary?.positions?.length]);
+  }, [summary?.positions?.length, priceAlerts.length]);
+
+  const handleCreateAlert = (e: React.FormEvent) => {
+    e.preventDefault();
+    const target = Number(alertTarget);
+    if (!alertTicker.trim() || !target || target <= 0) return;
+    hapticTap();
+    addPriceAlert({
+      ticker: alertTicker.trim().toUpperCase(),
+      assetType: alertAssetType,
+      condition: alertCondition,
+      targetPrice: target,
+      currency
+    });
+    setAlertTicker('');
+    setAlertTarget('');
+    setShowNewAlert(false);
+    showStatusToast('Price alert added');
+  };
 
   const visibleItems = useMemo(() => {
     return items
@@ -285,6 +454,18 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              setShowNewAlert((p) => !p);
+            }}
+            aria-label="New Price Alert"
+            className="relative h-10 w-10 rounded-full flex items-center justify-center text-sky-600 dark:text-sky-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden"
+          >
+            <LiquidGlassLayer variant="dock" className="rounded-full" />
+            <Plus className="relative z-10 w-4 h-4" />
+          </button>
           {unreadCount > 0 && (
             <button
               type="button"
@@ -325,6 +506,17 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               { id: 'PAYOUT', label: 'Payouts' }
             ]}
           />
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              setShowNewAlert((p) => !p);
+            }}
+            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-white hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New Alert</span>
+          </button>
           {unreadCount > 0 && (
             <button
               type="button"
@@ -337,6 +529,119 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
           )}
         </div>
       </div>
+
+      {/* New Price Alert Creator */}
+      {showNewAlert && (
+        <form
+          onSubmit={handleCreateAlert}
+          className="p-4 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] space-y-3"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+              Create Price Alert
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowNewAlert(false)}
+              className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <select
+              aria-label="Asset Type"
+              value={alertAssetType}
+              onChange={(e) => setAlertAssetType(e.target.value as AlertAssetType)}
+              className="rounded-xl px-3 py-2 text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+            >
+              <option value="STOCK">Stock / ETF</option>
+              <option value="CRYPTO">Crypto</option>
+            </select>
+            <input
+              type="text"
+              placeholder={alertAssetType === 'CRYPTO' ? 'BTC, ETH, SOL' : 'AAPL, NVDA'}
+              value={alertTicker}
+              onChange={(e) => setAlertTicker(e.target.value)}
+              className="rounded-xl px-3 py-2 text-xs font-mono uppercase border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+              required
+            />
+            <select
+              aria-label="Alert Condition"
+              value={alertCondition}
+              onChange={(e) => setAlertCondition(e.target.value as AlertCondition)}
+              className="rounded-xl px-3 py-2 text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+            >
+              <option value="BELOW">Drops Below</option>
+              <option value="ABOVE">Rises Above</option>
+            </select>
+            <input
+              type="number"
+              step="any"
+              min="0"
+              placeholder={`Target (${currency})`}
+              value={alertTarget}
+              onChange={(e) => setAlertTarget(e.target.value)}
+              className="rounded-xl px-3 py-2 text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+              required
+            />
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-sky-500 text-white text-xs font-semibold hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
+            >
+              Save Alert
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Active Custom Price Alerts */}
+      {priceAlerts.length > 0 && (
+        <div className="rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
+          <div className="px-3.5 py-2.5 bg-slate-50/80 dark:bg-[#0d0f14] flex items-center justify-between">
+            <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+              Watched Price Alerts ({priceAlerts.length})
+            </span>
+          </div>
+          {priceAlerts.map((al) => (
+            <div key={al.id} className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    togglePriceAlert(al.id);
+                  }}
+                  className={`w-2.5 h-2.5 rounded-full shrink-0 cursor-pointer ${
+                    al.active ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-zinc-600'
+                  }`}
+                  title={al.active ? 'Active (click to pause)' : 'Paused (click to resume)'}
+                />
+                <span className="font-mono font-bold text-slate-900 dark:text-white">{al.ticker}</span>
+                <span className="text-[0.625rem] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#181c26] text-slate-500 dark:text-zinc-400">
+                  {al.assetType}
+                </span>
+                <span className="text-slate-600 dark:text-zinc-300 truncate">
+                  {al.condition === 'ABOVE' ? '≥' : '≤'} {formatCurrency(al.targetPrice, al.currency)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  removePriceAlert(al.id);
+                }}
+                aria-label={`Remove ${al.ticker} alert`}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Notifications List */}
       {visibleItems.length === 0 ? (

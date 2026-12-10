@@ -32,6 +32,9 @@ import { LiquidGlassChartTooltip, LiquidGlassLayer } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
 import { SwipeToDeleteRow, useUndoToast } from './AppleMotion';
 import { currencySymbol, formatCurrency } from '../utils/format';
+import { convertCurrency, useFxRates } from '../utils/fx';
+import { downloadCsv } from '../utils/exportUtils';
+import { readStorage } from '../utils/storage';
 import { hapticTap } from '../utils/haptics';
 
 import {
@@ -62,15 +65,12 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
   const curr = currencySymbol(currency);
   const fmt = (n: number) => formatCurrency(n, currency, 0);
   const fmtDec = (n: number) => formatCurrency(n, currency, 2);
+  const fxRates = useFxRates();
   const { showUndo } = useUndoToast();
 
-  const [properties, setProperties] = useState<PropertyAsset[]>(() => {
-    try {
-      const raw = localStorage.getItem(RE_STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch { /* ignore */ }
-    return DEFAULT_PROPERTIES;
-  });
+  const [properties, setProperties] = useState<PropertyAsset[]>(() =>
+    readStorage<PropertyAsset[]>(RE_STORAGE_KEY, DEFAULT_PROPERTIES)
+  );
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -115,23 +115,38 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
     let totalNoiAnnual = 0;
 
     const enriched = properties.map((p) => {
-      const equity = p.currentValue - p.mortgageRemaining;
-      const equityPct = p.currentValue > 0 ? Math.max(0, Math.min(100, (equity / p.currentValue) * 100)) : 0;
-      const gainPct = p.purchasePrice > 0 ? ((p.currentValue - p.purchasePrice) / p.purchasePrice) * 100 : 0;
-      const netMonthly = p.monthlyRent - p.monthlyMortgage - p.monthlyExpenses;
-      const noiAnnual = (p.monthlyRent - p.monthlyExpenses) * 12;
-      const capRate = p.currentValue > 0 && p.monthlyRent > 0 ? (noiAnnual / p.currentValue) * 100 : 0;
-      const pricePerSqm = p.areaSqm > 0 ? p.currentValue / p.areaSqm : 0;
+      const srcCurr = p.currency || 'EUR';
+      const cv = (v: number) => convertCurrency(v, srcCurr, currency, fxRates);
+      const currentValueConv = cv(p.currentValue);
+      const purchasePriceConv = cv(p.purchasePrice);
+      const mortgageRemainingConv = cv(p.mortgageRemaining);
+      const monthlyRentConv = cv(p.monthlyRent);
+      const monthlyMortgageConv = cv(p.monthlyMortgage);
+      const monthlyExpensesConv = cv(p.monthlyExpenses);
 
-      totalValue += p.currentValue;
-      totalMortgage += p.mortgageRemaining;
-      totalPurchase += p.purchasePrice;
-      totalRent += p.monthlyRent;
-      totalCosts += p.monthlyMortgage + p.monthlyExpenses;
+      const equity = currentValueConv - mortgageRemainingConv;
+      const equityPct = currentValueConv > 0 ? Math.max(0, Math.min(100, (equity / currentValueConv) * 100)) : 0;
+      const gainPct = purchasePriceConv > 0 ? ((currentValueConv - purchasePriceConv) / purchasePriceConv) * 100 : 0;
+      const netMonthly = monthlyRentConv - monthlyMortgageConv - monthlyExpensesConv;
+      const noiAnnual = (monthlyRentConv - monthlyExpensesConv) * 12;
+      const capRate = currentValueConv > 0 && monthlyRentConv > 0 ? (noiAnnual / currentValueConv) * 100 : 0;
+      const pricePerSqm = p.areaSqm > 0 ? currentValueConv / p.areaSqm : 0;
+
+      totalValue += currentValueConv;
+      totalMortgage += mortgageRemainingConv;
+      totalPurchase += purchasePriceConv;
+      totalRent += monthlyRentConv;
+      totalCosts += monthlyMortgageConv + monthlyExpensesConv;
       totalNoiAnnual += Math.max(0, noiAnnual);
 
       return {
         ...p,
+        purchasePrice: purchasePriceConv,
+        currentValue: currentValueConv,
+        mortgageRemaining: mortgageRemainingConv,
+        monthlyRent: monthlyRentConv,
+        monthlyMortgage: monthlyMortgageConv,
+        monthlyExpenses: monthlyExpensesConv,
         equity,
         equityPct,
         gainPct,
@@ -158,7 +173,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
       avgCapRate,
       totalAppreciationPct
     };
-  }, [properties]);
+  }, [properties, currency, fxRates]);
 
   useEffect(() => {
     if (activeTab !== 're_overview' || !mapInstanceRef.current) return;
@@ -323,7 +338,8 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
         monthlyRent: Math.max(0, Number(monthlyRent) || 0),
         monthlyMortgage: Math.max(0, Number(monthlyMortgage) || 0),
         monthlyExpenses: Math.max(0, Number(monthlyExpenses) || 0),
-        areaSqm: Math.max(1, Number(areaSqm) || 50)
+        areaSqm: Math.max(1, Number(areaSqm) || 50),
+        currency
       }
     ]);
     setName('');
@@ -351,14 +367,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
       p.monthlyRent,
       p.netMonthly
     ]);
-    const csv = [headers.join(','), ...lines.map((l) => l.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'real-estate-portfolio.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv('real-estate-portfolio.csv', headers, lines);
   };
 
   // ─── OVERVIEW & INTERACTIVE MAP TAB ────────────────────────────────────────

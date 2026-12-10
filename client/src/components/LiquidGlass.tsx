@@ -7,6 +7,7 @@ import {
   generateGlassMaps,
   supportsBackdropRefraction,
 } from '../utils/liquidGlass';
+import { useIsMobile } from '../hooks/useIsMobile';
 
 export interface LiquidGlassLayerProps {
   variant?: LiquidGlassVariant;
@@ -35,17 +36,7 @@ function useIsDark() {
 }
 
 function useIsDesktop() {
-  const [desktop, setDesktop] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches
-  );
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(min-width: 768px)');
-    const onChange = () => setDesktop(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-  return desktop;
+  return !useIsMobile();
 }
 
 const DESKTOP_SOLID_CLASSES: Record<LiquidGlassVariant, string> = {
@@ -183,13 +174,25 @@ export interface LiquidGlassChartTooltipProps {
   valueFormatter?: (value: number, name: string) => string;
 }
 
+/** Shared Liquid Glass tooltip shell for custom Recharts tooltips. */
+export const GlassTooltipCard: React.FC<{
+  className?: string;
+  contentClassName?: string;
+  children: React.ReactNode;
+}> = ({ className = 'p-2.5', contentClassName = 'space-y-1', children }) => (
+  <div
+    className={`relative rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] text-slate-900 dark:text-zinc-100 overflow-hidden ${className}`}
+  >
+    <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
+    <div className={`relative z-10 ${contentClassName}`}>{children}</div>
+  </div>
+);
+
 /** Recharts tooltip rendered on Liquid Glass. */
 export const LiquidGlassChartTooltip: React.FC<LiquidGlassChartTooltipProps> = ({ active, label, payload, valueFormatter }) => {
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div className="relative rounded-2xl px-3.5 py-2.5 text-[11px] font-mono shadow-[0_12px_32px_-8px_rgba(0,0,0,0.45)] min-w-[155px]">
-      <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
-      <div className="relative z-10 space-y-1">
+    <GlassTooltipCard className="px-3.5 py-2.5 text-[11px] min-w-[155px]">
         {label !== undefined && label !== '' && (
           <div className="text-[11px] font-semibold text-slate-600 dark:text-zinc-300 pb-0.5">{label}</div>
         )}
@@ -211,7 +214,6 @@ export const LiquidGlassChartTooltip: React.FC<LiquidGlassChartTooltipProps> = (
             </div>
           );
         })}
-      </div>
-    </div>
+    </GlassTooltipCard>
   );
 };

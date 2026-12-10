@@ -5,6 +5,7 @@ import { LiquidGlassLayer } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
 import { hapticTap } from '../utils/haptics';
 import { currencySymbol, formatCurrency } from '../utils/format';
+import { readStorage } from '../utils/storage';
 
 interface GoalsViewProps {
   summary: PortfolioSummary;
@@ -36,16 +37,8 @@ const METRIC_LABELS: Record<GoalMetric, string> = {
 };
 
 function loadGoals(): PortfolioGoal[] {
-  try {
-    const raw = localStorage.getItem(GOALS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // ignore
-  }
-  return DEFAULT_GOALS;
+  const parsed = readStorage<PortfolioGoal[] | null>(GOALS_STORAGE_KEY, null);
+  return Array.isArray(parsed) ? parsed : DEFAULT_GOALS;
 }
 
 function estimateMonthsToTarget(current: number, target: number, monthlyContribution: number, metric: GoalMetric): number | null {

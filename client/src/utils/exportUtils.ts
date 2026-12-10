@@ -1,4 +1,20 @@
 import { EnrichedPosition, PortfolioSummary } from '../types';
+import { formatCurrency } from './format';
+
+export function downloadCsv(
+  filename: string,
+  headers: string[],
+  rows: Array<Array<string | number | boolean | null | undefined>>
+): void {
+  const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export function exportPositionsCsv(positions: EnrichedPosition[], currency: string) {
   const headers = [
@@ -33,20 +49,15 @@ export function exportPositionsCsv(positions: EnrichedPosition[], currency: stri
     p.weight
   ]);
 
-  const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `portfolio212-export-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadCsv(
+    `portfolio212-export-${new Date().toISOString().slice(0, 10)}.csv`,
+    headers,
+    rows
+  );
 }
 
 export function printExecutiveReport(summary: PortfolioSummary) {
-  const curr =
-    summary.currency === 'EUR' ? '€' : summary.currency === 'USD' ? '$' : summary.currency === 'GBP' ? '£' : `${summary.currency} `;
-  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fmt = (n: number) => formatCurrency(n, summary.currency);
   const isGain = summary.totalPpl >= 0;
 
   const rowsHtml = summary.positions

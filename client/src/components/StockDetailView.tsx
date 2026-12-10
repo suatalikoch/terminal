@@ -24,21 +24,24 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Copy,
-  Star
+  Star,
+  Bell,
+  MoreHorizontal
 } from 'lucide-react';
 import { InstrumentDetailResponse, InstrumentFinancials } from '../types';
 import { ApiService } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
 import { useContextMenu } from '../context/ContextMenuContext';
-import { LiquidGlassLayer } from './LiquidGlass';
+import { LiquidGlassLayer, GlassTooltipCard } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
-import { MobileSkeleton } from './AppleMotion';
+import { MobileSkeleton, showStatusToast } from './AppleMotion';
 import { HoldingLogo } from './HoldingLogo';
 import { StockFinancialsSection } from './StockFinancialsSection';
 import { StockEtfDistributionSection } from './StockEtfDistributionSection';
 import { RoundedBarCursor } from './RoundedBarCursor';
 import { SegmentedControl } from './SegmentedControl';
 import { isInWatchlist, toggleWatchlistTicker } from '../utils/watchlist';
+import { addPriceAlert, AlertCondition } from '../utils/alerts';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { hapticSelection, hapticTap } from '../utils/haptics';
 import { currencySymbol } from '../utils/format';
@@ -75,6 +78,11 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
     return localStorage.getItem('p212_stock_chart_style') === 'candles' ? 'candles' : 'line';
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [moreMenuView, setMoreMenuView] = useState<'menu' | 'alert'>('menu');
+  const [alertModalOpen, setAlertModalOpen] = useState(false);
+  const [alertCondition, setAlertCondition] = useState<AlertCondition>('BELOW');
+  const [alertTargetInput, setAlertTargetInput] = useState('');
   const [watched, setWatched] = useState<boolean>(() => isInWatchlist(ticker));
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
   const [scrubPoint, setScrubPoint] = useState<{ date: string; price: number } | null>(null);
@@ -487,7 +495,8 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Mobile-Only Apple Stocks Floating Circular Controls */}
-      <div className="md:hidden sticky top-[calc(3.75rem+env(safe-area-inset-top))] z-20 flex items-center justify-between gap-2 pointer-events-none">
+      {/* Mobile-Only iOS 26 Single Navigation Bar (replaces TopBar on StockDetailView) */}
+      <div className="md:hidden sticky top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex items-center justify-between gap-2 pointer-events-none">
         <button
           type="button"
           onClick={() => {
@@ -495,7 +504,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
             onBack();
           }}
           aria-label="Go Back"
-          className="pointer-events-auto relative h-11 w-11 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_8px_24px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform"
+          className="pointer-events-auto relative h-12 w-12 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] cursor-pointer active:scale-[0.94] transition-transform"
         >
           <LiquidGlassLayer variant="dock" className="rounded-full" />
           <ArrowLeft className="relative z-10 w-5 h-5" />
@@ -522,16 +531,16 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
           type="button"
           onClick={() => {
             hapticTap();
-            setWatched(toggleWatchlistTicker(ticker));
+            setMoreMenuView('menu');
+            setAlertTargetInput(curMktPrice > 0 ? curMktPrice.toFixed(2) : '');
+            setMoreMenuOpen(true);
           }}
-          title={watched ? 'In Watchlist' : 'Add to Watchlist'}
-          aria-label={watched ? 'Remove from Watchlist' : 'Add to Watchlist'}
-          className={`pointer-events-auto relative h-11 w-11 rounded-full flex items-center justify-center shadow-[0_8px_24px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform ${
-            watched ? 'text-amber-500 dark:text-amber-400' : 'text-slate-700 dark:text-zinc-200'
-          }`}
+          title="Stock Actions"
+          aria-label="Stock Actions"
+          className="pointer-events-auto relative h-12 w-12 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] cursor-pointer active:scale-[0.94] transition-transform"
         >
           <LiquidGlassLayer variant="dock" className="rounded-full" />
-          <Star className={`relative z-10 w-5 h-5 ${watched ? 'fill-current' : ''}`} />
+          <MoreHorizontal className="relative z-10 w-5 h-5" />
         </button>
       </div>
 
@@ -588,23 +597,39 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            hapticTap();
-            setWatched(toggleWatchlistTicker(ticker));
-          }}
-          title={watched ? 'In Watchlist' : 'Add to Watchlist'}
-          aria-label={watched ? 'Remove from Watchlist' : 'Add to Watchlist'}
-          className={`relative z-10 h-8 px-2.5 sm:px-3 rounded-lg border text-xs font-medium inline-flex items-center justify-center space-x-1.5 transition active:scale-[0.95] cursor-pointer shrink-0 ${
-            watched
-              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-600 dark:text-amber-400'
-              : 'bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200'
-          }`}
-        >
-          <Star className={`w-3.5 h-3.5 ${watched ? 'fill-current' : ''}`} />
-          <span>{watched ? 'In Watchlist' : 'Add to Watchlist'}</span>
-        </button>
+        <div className="relative z-10 flex items-center space-x-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              setAlertTargetInput(curMktPrice > 0 ? curMktPrice.toFixed(2) : '');
+              setAlertModalOpen(true);
+            }}
+            title="Set Price Alert"
+            className="h-8 px-2.5 sm:px-3 rounded-lg border text-xs font-medium inline-flex items-center justify-center space-x-1.5 bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200 transition active:scale-[0.95] cursor-pointer shrink-0"
+          >
+            <Bell className="w-3.5 h-3.5 text-sky-500" />
+            <span>Set Alert</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              setWatched(toggleWatchlistTicker(ticker));
+            }}
+            title={watched ? 'In Watchlist' : 'Add to Watchlist'}
+            aria-label={watched ? 'Remove from Watchlist' : 'Add to Watchlist'}
+            className={`h-8 px-2.5 sm:px-3 rounded-lg border text-xs font-medium inline-flex items-center justify-center space-x-1.5 transition active:scale-[0.95] cursor-pointer shrink-0 ${
+              watched
+                ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-600 dark:text-amber-400'
+                : 'bg-white dark:bg-[#101217] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200'
+            }`}
+          >
+            <Star className={`w-3.5 h-3.5 ${watched ? 'fill-current' : ''}`} />
+            <span>{watched ? 'In Watchlist' : 'Add to Watchlist'}</span>
+          </button>
+        </div>
       </div>
 
       {loading && !data ? (
@@ -879,9 +904,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                           const pt = payload[0].payload;
                           const isUp = pt.close >= pt.open;
                           return (
-                            <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] text-slate-900 dark:text-zinc-100 overflow-hidden">
-                              <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
-                              <div className="relative z-10 space-y-1">
+                            <GlassTooltipCard>
                               <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400">{pt.date}</div>
                               <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[0.6875rem]">
                                 <span className="text-slate-400">O: <span className="text-slate-900 dark:text-white">{fmt(pt.open, mktCurr)}</span></span>
@@ -889,8 +912,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                                 <span className="text-slate-400">L: <span className="text-slate-900 dark:text-white">{fmt(pt.low, mktCurr)}</span></span>
                                 <span className="text-slate-400">C: <span className={`font-bold ${isUp ? 'text-emerald-500' : 'text-rose-500'}`}>{fmt(pt.close, mktCurr)}</span></span>
                               </div>
-                              </div>
-                            </div>
+                            </GlassTooltipCard>
                           );
                         }}
                       />
@@ -976,13 +998,10 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                           if (!active || !payload || !payload.length) return null;
                           const pt = payload[0].payload;
                           return (
-                            <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] text-slate-900 dark:text-zinc-100 overflow-hidden">
-                              <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
-                              <div className="relative z-10 space-y-1">
+                            <GlassTooltipCard>
                               <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400">{pt.date}</div>
                               <div className="font-bold text-slate-900 dark:text-white">{fmt(pt.price, mktCurr)}</div>
-                              </div>
-                            </div>
+                            </GlassTooltipCard>
                           );
                         }}
                       />
@@ -1253,6 +1272,191 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
           )}
         </>
       )}
+
+      {/* Mobile iOS Liquid Glass ••• Action Sheet */}
+      <GlassPopover
+        open={moreMenuOpen}
+        onClose={() => {
+          setMoreMenuOpen(false);
+          setMoreMenuView('menu');
+        }}
+        title={moreMenuView === 'alert' ? `Price Alert • ${ticker}` : meta?.name || ticker}
+        widthClass="w-80"
+        className="p-3.5"
+      >
+        {moreMenuView === 'menu' ? (
+          <div className="divide-y divide-slate-200/60 dark:divide-white/[0.08] rounded-2xl overflow-hidden bg-white/60 dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/[0.08]">
+            <button
+              type="button"
+              onClick={() => {
+                hapticTap();
+                const next = toggleWatchlistTicker(ticker);
+                setWatched(next);
+                setMoreMenuOpen(false);
+                showStatusToast(next ? `${ticker} added to Watchlist` : `${ticker} removed from Watchlist`);
+              }}
+              className="w-full px-4 py-3.5 flex items-center justify-between text-left text-sm font-medium text-slate-900 dark:text-white active:bg-slate-100/70 dark:active:bg-white/10 cursor-pointer"
+            >
+              <span>{watched ? 'Remove from Watchlist' : 'Add to Watchlist'}</span>
+              <Star className={`w-4 h-4 ${watched ? 'text-amber-500 fill-current' : 'text-slate-400 dark:text-zinc-400'}`} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                hapticTap();
+                setAlertTargetInput(curMktPrice > 0 ? curMktPrice.toFixed(2) : '');
+                setMoreMenuView('alert');
+              }}
+              className="w-full px-4 py-3.5 flex items-center justify-between text-left text-sm font-medium text-slate-900 dark:text-white active:bg-slate-100/70 dark:active:bg-white/10 cursor-pointer"
+            >
+              <span>Set Price Alert</span>
+              <Bell className="w-4 h-4 text-sky-500" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                hapticTap();
+                navigator.clipboard?.writeText(ticker);
+                setMoreMenuOpen(false);
+                showStatusToast(`Copied ${ticker}`);
+              }}
+              className="w-full px-4 py-3.5 flex items-center justify-between text-left text-sm font-medium text-slate-900 dark:text-white active:bg-slate-100/70 dark:active:bg-white/10 cursor-pointer"
+            >
+              <span>Copy Ticker ({ticker})</span>
+              <Copy className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
+            </button>
+          </div>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const target = Number(alertTargetInput);
+              if (!target || target <= 0) return;
+              hapticTap();
+              addPriceAlert({
+                ticker,
+                name: meta?.name || ticker,
+                assetType: 'STOCK',
+                condition: alertCondition,
+                targetPrice: target,
+                currency: mktCurr || currency
+              });
+              setMoreMenuOpen(false);
+              setMoreMenuView('menu');
+              showStatusToast(`Alert set for ${ticker}`);
+            }}
+            className="space-y-3"
+          >
+            <SegmentedControl
+              value={alertCondition}
+              onChange={setAlertCondition}
+              options={[
+                { id: 'BELOW', label: 'Drops Below' },
+                { id: 'ABOVE', label: 'Rises Above' }
+              ]}
+            />
+            <div>
+              <label className="block text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+                Target Price ({mktCurr || currency})
+              </label>
+              <input
+                type="number"
+                step="any"
+                min="0"
+                value={alertTargetInput}
+                onChange={(e) => setAlertTargetInput(e.target.value)}
+                className="w-full rounded-xl px-3 py-2 text-sm font-mono border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+                required
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setMoreMenuView('menu')}
+                className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-zinc-200 text-xs font-semibold cursor-pointer"
+              >
+                Back
+              </button>
+              <button
+                type="submit"
+                className="flex-2 py-2.5 rounded-xl bg-sky-500 text-white text-xs font-semibold hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
+              >
+                Save Alert
+              </button>
+            </div>
+          </form>
+        )}
+      </GlassPopover>
+
+      <GlassPopover
+        open={alertModalOpen}
+        onClose={() => setAlertModalOpen(false)}
+        title={`Price Alert • ${ticker}`}
+        widthClass="w-80"
+        className="p-4 space-y-3"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <Bell className="w-4 h-4 text-sky-500" />
+            <span className="text-sm font-bold text-slate-900 dark:text-white">Price Alert • {ticker}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAlertModalOpen(false)}
+            className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 cursor-pointer"
+          >
+            Cancel
+          </button>
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const target = Number(alertTargetInput);
+            if (!target || target <= 0) return;
+            hapticTap();
+            addPriceAlert({
+              ticker,
+              name: meta?.name || ticker,
+              assetType: 'STOCK',
+              condition: alertCondition,
+              targetPrice: target,
+              currency: mktCurr || currency
+            });
+            setAlertModalOpen(false);
+            showStatusToast(`Alert set for ${ticker}`);
+          }}
+          className="space-y-3"
+        >
+          <SegmentedControl
+            value={alertCondition}
+            onChange={setAlertCondition}
+            options={[
+              { id: 'BELOW', label: 'Drops Below' },
+              { id: 'ABOVE', label: 'Rises Above' }
+            ]}
+          />
+          <div>
+            <label className="block text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400 mb-1">
+              Target Price ({mktCurr || currency})
+            </label>
+            <input
+              type="number"
+              step="any"
+              min="0"
+              value={alertTargetInput}
+              onChange={(e) => setAlertTargetInput(e.target.value)}
+              className="w-full rounded-xl px-3 py-2 text-sm font-mono border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+              required
+            />
+          </div>
+          <button
+            type="submit"
+            className="w-full py-2.5 rounded-xl bg-sky-500 text-white text-xs font-semibold hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
+          >
+            Save Price Alert
+          </button>
+        </form>
+      </GlassPopover>
     </div>
   );
 };

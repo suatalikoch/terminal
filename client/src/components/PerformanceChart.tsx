@@ -18,9 +18,10 @@ import { useContextMenu } from '../context/ContextMenuContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { hapticSelection, hapticTap } from '../utils/haptics';
 import { SegmentedControl } from './SegmentedControl';
-import { LiquidGlassLayer } from './LiquidGlass';
+import { GlassTooltipCard } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
 import { currencySymbol, formatCurrency } from '../utils/format';
+import { downloadCsv } from '../utils/exportUtils';
 
 interface PerformanceChartProps {
   summary: PortfolioSummary;
@@ -103,14 +104,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
       p.msciWorldValue,
       p.msciWorldReturnPercent
     ]);
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `portfolio-performance-${range.toLowerCase()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`portfolio-performance-${range.toLowerCase()}.csv`, headers, rows);
   };
 
   useEffect(() => {
@@ -212,9 +206,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
       : 'text-rose-600 dark:text-rose-400';
 
     return (
-      <div className="relative p-3.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] min-w-[230px] text-slate-900 dark:text-zinc-100 overflow-hidden">
-        <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
-        <div className="relative z-10 space-y-1.5">
+      <GlassTooltipCard className="p-3.5 min-w-[230px]" contentClassName="space-y-1.5">
         {/* Header */}
         <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400 border-b border-slate-200/80 dark:border-zinc-800 pb-1.5 flex justify-between items-center">
           <span className="font-semibold text-slate-800 dark:text-zinc-200">{point.date}</span>
@@ -287,8 +279,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
             )}
           </>
         )}
-        </div>
-      </div>
+      </GlassTooltipCard>
     );
   };
 

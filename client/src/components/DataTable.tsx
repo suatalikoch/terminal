@@ -267,7 +267,7 @@ export function DataTable<T>({
 
       {/* Optional Mobile Card Layout */}
       {mobileCardRender && (
-        <div ref={mobileFlipRef} className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+        <div ref={mobileFlipRef} className="md:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
           {visibleRows.length > 0 ? (
             visibleRows.map((row, idx) => {
               const id = getRowId(row, idx);
@@ -286,7 +286,7 @@ export function DataTable<T>({
       )}
 
       {/* Desktop / Standard Table */}
-      <div className={`${mobileCardRender ? 'hidden sm:block' : ''} overflow-x-auto`}>
+      <div className={`${mobileCardRender ? 'hidden md:block' : ''} overflow-x-auto`}>
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] font-mono uppercase tracking-wider border-b border-slate-200 dark:border-[#1e222d]">

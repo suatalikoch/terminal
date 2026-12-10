@@ -15,6 +15,7 @@ import { GlassPopover } from './GlassOverlay';
 import { MobileSkeleton } from './AppleMotion';
 import { hapticTap } from '../utils/haptics';
 import { currencySymbol, formatCurrency } from '../utils/format';
+import { readStorage } from '../utils/storage';
 
 interface TaxViewProps {
   currency: string;
@@ -35,19 +36,11 @@ interface RealizedEvent {
 }
 
 function loadTaxRates(): { capGainsRate: number; divTaxRate: number } {
-  try {
-    const raw = localStorage.getItem('p212_tax_rates');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        capGainsRate: typeof parsed.capGainsRate === 'number' ? parsed.capGainsRate : 10,
-        divTaxRate: typeof parsed.divTaxRate === 'number' ? parsed.divTaxRate : 5
-      };
-    }
-  } catch {
-    // ignore
-  }
-  return { capGainsRate: 10, divTaxRate: 5 };
+  const parsed = readStorage<Partial<{ capGainsRate: number; divTaxRate: number }>>('p212_tax_rates', {});
+  return {
+    capGainsRate: typeof parsed.capGainsRate === 'number' ? parsed.capGainsRate : 10,
+    divTaxRate: typeof parsed.divTaxRate === 'number' ? parsed.divTaxRate : 5
+  };
 }
 
 type DisposalSortKey = 'date' | 'name' | 'qty' | 'proceeds' | 'costBasis' | 'gain';
@@ -540,7 +533,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
           </div>
         </div>
         {/* Mobile Card List */}
-        <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+        <div className="md:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
           {paginated.length > 0 ? (
             paginated.map((e) => (
               <div
@@ -574,7 +567,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
           )}
         </div>
 
-        <div className="hidden sm:block overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] uppercase border-b border-slate-200 dark:border-[#1e222d]">

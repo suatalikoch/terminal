@@ -5,6 +5,7 @@ import { MacroCategory, NewsArticle, FearGreedResponse } from '../types';
 import { ApiService } from '../services/api';
 import { SegmentedControl } from './SegmentedControl';
 import { MobileSkeleton } from './AppleMotion';
+import { GlassTooltipCard } from './LiquidGlass';
 
 type MacroFilter = 'ALL' | MacroCategory;
 
@@ -199,18 +200,20 @@ export const MacroNewsView: React.FC = () => {
                     <XAxis dataKey="date" hide />
                     <YAxis orientation="right" width={28} domain={[0, 100]} tick={{ fontSize: 9, fill: '#94a3b8' }} tickLine={false} axisLine={false} />
                     <RechartsTooltip
-                      contentStyle={{
-                        backgroundColor: 'rgba(14, 18, 27, 0.75)',
-                        backdropFilter: 'blur(12px) saturate(150%)',
-                        WebkitBackdropFilter: 'blur(12px) saturate(150%)',
-                        borderColor: 'rgba(255, 255, 255, 0.1)',
-                        borderRadius: '10px',
-                        fontSize: '0.6875rem',
-                        fontFamily: 'monospace',
-                        color: '#f4f4f5',
-                        boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
+                      wrapperStyle={{ pointerEvents: 'none', zIndex: 20 }}
+                      content={({ active, payload }) => {
+                        if (!active || !payload?.length) return null;
+                        const pt = payload[0].payload as { date?: string; score?: number };
+                        const score = Number(pt.score ?? 0);
+                        return (
+                          <GlassTooltipCard>
+                            {pt.date && <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400">{pt.date}</div>}
+                            <div className="font-semibold text-slate-900 dark:text-white">
+                              {score} ({scoreToRatingLabel(score)})
+                            </div>
+                          </GlassTooltipCard>
+                        );
                       }}
-                      formatter={(val: any) => [`${val} (${scoreToRatingLabel(Number(val))})`, 'Score']}
                     />
                     <Area
                       type="monotone"

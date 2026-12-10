@@ -8,7 +8,7 @@ import { TablePagination } from './TablePagination';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
 import { RoundedBarCursor } from './RoundedBarCursor';
-import { LiquidGlassLayer } from './LiquidGlass';
+import { GlassTooltipCard } from './LiquidGlass';
 import { SegmentedControl } from './SegmentedControl';
 import { MobileSkeleton } from './AppleMotion';
 import { currencySymbol, formatCurrency, groupByMonth } from '../utils/format';
@@ -256,15 +256,12 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
                     if (!active || !payload?.length) return null;
                     const pt = payload[0].payload;
                     return (
-                      <div className="relative p-2.5 rounded-2xl text-xs font-mono shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] overflow-hidden">
-                        <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
-                        <div className="relative z-10">
-                          <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400">{pt.month}</div>
-                          <div className={`font-semibold privacy-mask ${pt.net >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                            {pt.net >= 0 ? '+' : ''}{fmt(pt.net)}
-                          </div>
+                      <GlassTooltipCard contentClassName="">
+                        <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400">{pt.month}</div>
+                        <div className={`font-semibold privacy-mask ${pt.net >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                          {pt.net >= 0 ? '+' : ''}{fmt(pt.net)}
                         </div>
-                      </div>
+                      </GlassTooltipCard>
                     );
                   }}
                 />
@@ -318,7 +315,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
         </div>
 
         {/* Mobile Apple Wallet-Style Month-Grouped Cash Ledger */}
-        <div className="sm:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
+        <div className="md:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
           {groupedMobileCash.length > 0 ? (
             groupedMobileCash.map((group) => (
               <div key={group.key} className="space-y-1.5">
@@ -372,7 +369,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
           )}
         </div>
 
-        <div className="hidden sm:block overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
               <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] uppercase border-b border-slate-200 dark:border-[#1e222d]">

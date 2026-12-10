@@ -3,7 +3,7 @@ import { LayoutGrid, Settings, RefreshCw } from 'lucide-react';
 import { EnrichedPosition } from '../types';
 import { HoldingLogo } from './HoldingLogo';
 import { ApiService } from '../services/api';
-import { LiquidGlassLayer } from './LiquidGlass';
+import { GlassTooltipCard } from './LiquidGlass';
 import { SegmentedControl } from './SegmentedControl';
 import { GlassPopover } from './GlassOverlay';
 
@@ -454,10 +454,9 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
               left: pointer.x + 240 > pointer.w ? Math.max(8, pointer.x - 230) : pointer.x + 14,
               top: pointer.y + 135 > pointer.h ? Math.max(8, pointer.y - 125) : Math.max(8, pointer.y + 14)
             }}
-            className="pointer-events-none absolute z-20 p-3 rounded-2xl bg-transparent text-slate-900 dark:text-zinc-100 shadow-[0_14px_34px_-8px_rgba(0,0,0,0.5)] min-w-[210px] text-xs font-mono overflow-hidden"
+            className="pointer-events-none absolute z-20"
           >
-            <LiquidGlassLayer variant="tooltip" className="rounded-2xl" />
-            <div className="relative z-10 space-y-1.5">
+            <GlassTooltipCard className="p-3 min-w-[210px]" contentClassName="space-y-1.5">
             <div className="flex items-center space-x-2 border-b border-slate-200/80 dark:border-zinc-800 pb-1.5">
               <HoldingLogo ticker={hovered.ticker} logoUrl={hovered.logoUrl} name={hovered.name} />
               <div className="min-w-0 font-sans">
@@ -489,7 +488,7 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
                 {getDisplayReturn(hovered)}%
               </span>
             </div>
-            </div>
+            </GlassTooltipCard>
           </div>
         )}
       </div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Shield, Trash2, Activity, User, Terminal, Pause, Play, Server, ChevronRight, Moon, Sun, Cookie, RefreshCw } from 'lucide-react';
+import { Shield, Trash2, Activity, User, Terminal, Pause, Play, Server, ChevronRight, Moon, Sun, Cookie, RefreshCw, Fingerprint } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { usePrivacy } from '../context/PrivacyContext';
 import { useConsent } from '../context/ConsentContext';
@@ -9,6 +9,18 @@ import { loadUserProfile } from './Sidebar';
 import { GlassPopover } from './GlassOverlay';
 import { showStatusToast } from './AppleMotion';
 import { hapticTap } from '../utils/haptics';
+import { Capacitor } from '@capacitor/core';
+import {
+  isBiometricLockEnabled,
+  setBiometricLockEnabled,
+  isWebAuthnPlatformAvailable,
+  registerWebAuthnBiometric
+} from '../utils/biometric';
+import {
+  SUPPORTED_CURRENCIES,
+  getDisplayCurrencyOverride,
+  setDisplayCurrencyOverride
+} from '../utils/fx';
 
 interface SettingsViewProps {
   onCacheCleared: () => void;
@@ -32,6 +44,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
   const [testingApi, setTestingApi] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<'profile' | 'server' | 'rates' | 'logs' | null>(null);
   const [confirmEraseOpen, setConfirmEraseOpen] = useState(false);
+  const [biometricEnabled, setBiometricEnabled] = useState(() => isBiometricLockEnabled());
+  const [displayCurr, setDisplayCurr] = useState(() => getDisplayCurrencyOverride());
+
+  const handleCurrencyChange = (nextCurr: string) => {
+    hapticTap();
+    setDisplayCurrencyOverride(nextCurr);
+    setDisplayCurr(nextCurr);
+    showStatusToast(nextCurr === 'AUTO' ? 'Currency set to Auto (Broker)' : `Base currency set to ${nextCurr}`);
+  };
+
+  const handleToggleBiometric = async () => {
+    hapticTap();
+    const next = !biometricEnabled;
+    if (next && !Capacitor.isNativePlatform()) {
+      const avail = await isWebAuthnPlatformAvailable();
+      if (avail) {
+        await registerWebAuthnBiometric();
+      }
+    }
+    setBiometricLockEnabled(next);
+    setBiometricEnabled(next);
+    showStatusToast(next ? 'Biometric app lock enabled' : 'Biometric app lock disabled');
+  };
 
   useEffect(() => {
     ApiService.getRateLimits().then(setRateLimits).catch(() => {});
@@ -249,6 +284,54 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
                   }`}
                 />
               </button>
+            </div>
+
+            {/* Biometric App Lock */}
+            <div className="px-3.5 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-7 h-7 rounded-lg bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                  <Fingerprint className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[0.875rem] font-medium text-slate-900 dark:text-white">Biometric App Lock</div>
+                  <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">Require Face ID / Touch ID on launch</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={biometricEnabled}
+                aria-label="Toggle Biometric App Lock"
+                onClick={() => void handleToggleBiometric()}
+                className={`h-7 w-12 rounded-full transition-colors p-0.5 cursor-pointer shrink-0 ${
+                  biometricEnabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-[#242838]'
+                }`}
+              >
+                <div
+                  className={`h-6 w-6 rounded-full bg-white shadow-sm transition-transform ${
+                    biometricEnabled ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Base Currency (Crypto, Finances, Real Estate) */}
+            <div className="px-3.5 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[0.875rem] font-medium text-slate-900 dark:text-white">Workspace Currency</div>
+                <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">FX across Crypto, Finances &amp; Real Estate</div>
+              </div>
+              <select
+                aria-label="Workspace Base Currency"
+                value={displayCurr}
+                onChange={(e) => handleCurrencyChange(e.target.value)}
+                className="rounded-lg px-2.5 py-1.5 text-xs font-mono font-semibold border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+              >
+                <option value="AUTO">Auto</option>
+                {SUPPORTED_CURRENCIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
             </div>
 
             {/* Cookie & Embed Consent */}
@@ -750,6 +833,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
               className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-50 dark:bg-[#141824] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 cursor-pointer"
             >
               {resolvedTheme === 'dark' ? 'Dark Mode' : 'Light Mode'}
+            </button>
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-semibold text-slate-900 dark:text-white">Workspace Base Currency (FX Sync)</div>
+              <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">Convert Crypto, Personal Finances &amp; Real Estate to your chosen currency</div>
+            </div>
+            <select
+              aria-label="Desktop Workspace Base Currency"
+              value={displayCurr}
+              onChange={(e) => handleCurrencyChange(e.target.value)}
+              className="rounded-lg px-3 py-1.5 text-xs font-mono font-semibold border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141824] text-slate-900 dark:text-white cursor-pointer focus:outline-none focus:border-sky-500"
+            >
+              <option value="AUTO">Auto (Broker)</option>
+              {SUPPORTED_CURRENCIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="py-3.5 flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-semibold text-slate-900 dark:text-white">Biometric App Lock</div>
+              <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">Require biometric verification when opening Terminal</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleToggleBiometric()}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer shrink-0 ${
+                biometricEnabled
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/50 text-emerald-700 dark:text-emerald-400'
+                  : 'bg-slate-50 dark:bg-[#141824] border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300'
+              }`}
+            >
+              {biometricEnabled ? 'Enabled' : 'Disabled'}
             </button>
           </div>
 
