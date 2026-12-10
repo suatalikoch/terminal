@@ -606,8 +606,8 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
               <input
                 type="number"
                 min="0"
-                value={mortgageBalance}
-                onChange={(e) => setMortgageBalance(e.target.value)}
+                value={mortgageRemaining}
+                onChange={(e) => setMortgageRemaining(e.target.value)}
                 placeholder={`Mortgage (${curr.trim()})`}
                 className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
               />
