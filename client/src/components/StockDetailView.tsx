@@ -24,27 +24,24 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Copy,
-  Globe,
-  Building2,
-  Search,
   Star
 } from 'lucide-react';
 import { InstrumentDetailResponse, InstrumentFinancials } from '../types';
 import { ApiService } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
 import { useContextMenu } from '../context/ContextMenuContext';
-import { useConsent } from '../context/ConsentContext';
 import { LiquidGlassLayer } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
 import { MobileSkeleton } from './AppleMotion';
 import { HoldingLogo } from './HoldingLogo';
 import { StockFinancialsSection } from './StockFinancialsSection';
+import { StockEtfDistributionSection } from './StockEtfDistributionSection';
 import { RoundedBarCursor } from './RoundedBarCursor';
 import { SegmentedControl } from './SegmentedControl';
-import { TablePagination } from './TablePagination';
 import { isInWatchlist, toggleWatchlistTicker } from '../utils/watchlist';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { hapticSelection, hapticTap } from '../utils/haptics';
+import { currencySymbol } from '../utils/format';
 
 interface StockDetailViewProps {
   ticker: string;
@@ -57,54 +54,6 @@ interface StockDetailViewProps {
 
 const RANGES = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', 'MAX'] as const;
 type RangeType = (typeof RANGES)[number];
-
-const DIST_COLORS = [
-  '#0ea5e9',
-  '#10b981',
-  '#f59e0b',
-  '#8b5cf6',
-  '#ec4899',
-  '#14b8a6',
-  '#f97316',
-  '#6366f1',
-  '#84cc16',
-  '#06b6d4'
-];
-
-const COUNTRY_ISO_CODES: Record<string, string> = {
-  'United States': 'us',
-  Japan: 'jp',
-  'United Kingdom': 'gb',
-  China: 'cn',
-  Canada: 'ca',
-  Taiwan: 'tw',
-  Switzerland: 'ch',
-  'Switzerland (Physical Vault)': 'ch',
-  Germany: 'de',
-  Netherlands: 'nl',
-  France: 'fr',
-  India: 'in',
-  'South Korea': 'kr',
-  Brazil: 'br',
-  Sweden: 'se',
-  Italy: 'it'
-};
-
-const CountryFlag: React.FC<{ country: string }> = ({ country }) => {
-  const { consent } = useConsent();
-  const code = COUNTRY_ISO_CODES[country];
-  if (!code || !consent.thirdPartyEmbeds) {
-    return <Globe aria-hidden="true" className="w-3.5 h-3.5 text-slate-400 inline-block shrink-0" />;
-  }
-  return (
-    <img
-      src={`https://flagcdn.com/w40/${code}.png`}
-      alt={`${country} flag`}
-      className="w-4 h-3 rounded-[2px] object-cover inline-block shrink-0 border border-slate-200/70 dark:border-zinc-700/70"
-      loading="lazy"
-    />
-  );
-};
 
 export const StockDetailView: React.FC<StockDetailViewProps> = ({
   ticker,
@@ -126,28 +75,22 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
     return localStorage.getItem('p212_stock_chart_style') === 'candles' ? 'candles' : 'line';
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [holdingSearch, setHoldingSearch] = useState('');
-  const [holdingPage, setHoldingPage] = useState(1);
-  const [holdingPageSize, setHoldingPageSize] = useState(25);
   const [watched, setWatched] = useState<boolean>(() => isInWatchlist(ticker));
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
   const [scrubPoint, setScrubPoint] = useState<{ date: string; price: number } | null>(null);
   const lastScrubDateRef = useRef<string | null>(null);
   const heroRef = useRef<HTMLDivElement | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
   const livePillYRef = useRef<number | null>(null);
   const prevPillYRef = useRef<number | null>(null);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const { openContextMenu } = useContextMenu();
 
-  const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
+  const curr = currencySymbol(currency);
   const fmt = (n: number, c = curr) =>
     `${c}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   useEffect(() => {
-    setHoldingSearch('');
-    setHoldingPage(1);
     setWatched(isInWatchlist(ticker));
     setScrolledPastHero(false);
     setScrubPoint(null);
@@ -196,10 +139,6 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
   }, [chartStyle]);
 
   useEffect(() => {
-    setHoldingPage(1);
-  }, [holdingSearch, holdingPageSize]);
-
-  useEffect(() => {
     let cancelled = false;
     setFinLoading(true);
     ApiService.getInstrumentFinancials(ticker)
@@ -232,23 +171,11 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
     };
   }, [ticker, range]);
 
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setSettingsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, [settingsOpen]);
-
   const pos = data?.position;
   const meta = data?.metadata;
   const market = data?.market;
   const mktCurrCode = market?.marketCurrency || meta?.currency || currency;
-  const mktCurr =
-    mktCurrCode === 'EUR' ? '€' : mktCurrCode === 'USD' ? '$' : mktCurrCode === 'GBP' ? '£' : `${mktCurrCode} `;
+  const mktCurr = currencySymbol(mktCurrCode);
 
   const periodPct = market?.periodChangePercent ?? 0;
   const isPeriodPos = periodPct >= 0;
@@ -847,7 +774,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                   />
                 </div>
 
-                <div className="relative shrink-0" ref={menuRef}>
+                <div className="relative shrink-0">
                   <button
                     type="button"
                     onClick={() => setSettingsOpen((p) => !p)}
@@ -1317,137 +1244,12 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
           </div>
 
           {/* Distribution: Country Exposure & Constituent Companies (ETFs only) */}
-          {meta?.assetClass === 'ETF' && data?.distribution && (data.distribution.countries.length > 0 || data.distribution.holdings.length > 0) && (
-            <div className="space-y-4">
-              {/* By Country */}
-              {data.distribution.countries.length > 0 && (
-                <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
-                  <div className="flex items-center space-x-2">
-                    <Globe className="w-4 h-4 text-sky-500" />
-                    <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
-                      Geographic Distribution (By Country)
-                    </h3>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {data.distribution.countries.map((c, idx) => {
-                      const barColor = DIST_COLORS[idx % DIST_COLORS.length];
-                      return (
-                        <div key={c.country} className="space-y-1">
-                          <div className="flex items-center justify-between text-xs font-mono">
-                            <span className="font-sans font-medium text-slate-700 dark:text-zinc-200 flex items-center space-x-1.5">
-                              <CountryFlag country={c.country} />
-                              <span>{c.country}</span>
-                            </span>
-                            <span className="font-semibold text-slate-900 dark:text-white">{c.percentage}%</span>
-                          </div>
-                          <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-[#1a1e28] overflow-hidden">
-                            <div
-                              className="h-full rounded-full"
-                              style={{ width: `${Math.min(100, c.percentage)}%`, backgroundColor: barColor }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* By Company / Constituent Holdings */}
-              {data.distribution.holdings.length > 0 && (() => {
-                const q = holdingSearch.trim().toLowerCase();
-                const filteredHoldings = q
-                  ? data.distribution.holdings.filter(
-                      (h) =>
-                        h.ticker.toLowerCase().includes(q) ||
-                        h.name.toLowerCase().includes(q) ||
-                        h.country.toLowerCase().includes(q)
-                    )
-                  : data.distribution.holdings;
-                const totalHoldings = filteredHoldings.length;
-                const effSize = holdingPageSize === 0 ? Math.max(1, totalHoldings) : holdingPageSize;
-                const totalPages = Math.max(1, Math.ceil(totalHoldings / effSize));
-                const safePage = Math.min(holdingPage, totalPages);
-                const pageHoldings =
-                  holdingPageSize === 0
-                    ? filteredHoldings
-                    : filteredHoldings.slice((safePage - 1) * effSize, safePage * effSize);
-
-                return (
-                  <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-                    <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-center space-x-2">
-                        <Building2 className="w-4 h-4 text-emerald-500" />
-                        <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
-                          Holdings Distribution (By Company)
-                        </h3>
-                        <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
-                          {totalHoldings}
-                        </span>
-                      </div>
-
-                      <div className="relative w-full sm:w-auto">
-                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="text"
-                          value={holdingSearch}
-                          onChange={(e) => setHoldingSearch(e.target.value)}
-                          placeholder="Search company or ticker..."
-                          className="w-full sm:w-56 pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {pageHoldings.map((h, idx) => {
-                        const barColor = DIST_COLORS[((safePage - 1) * effSize + idx) % DIST_COLORS.length];
-                        return (
-                          <button
-                            key={h.ticker}
-                            type="button"
-                            onClick={() => onSelectStock?.(h.ticker)}
-                            className="text-left p-3 rounded-lg bg-slate-50 dark:bg-[#0d0f14] hover:bg-slate-100 dark:hover:bg-[#141720] border border-slate-200/80 dark:border-[#1a1e28] hover:border-sky-300 dark:hover:border-sky-800/60 transition cursor-pointer space-y-2"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center space-x-2.5 min-w-0">
-                                <HoldingLogo ticker={h.ticker} logoUrl={h.logoUrl} name={h.name} />
-                                <div className="min-w-0">
-                                  <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{h.name}</div>
-                                  <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 flex items-center space-x-1">
-                                    <span>{h.ticker} &bull;</span>
-                                    <CountryFlag country={h.country} />
-                                    <span>{h.country}</span>
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="flex items-center space-x-1.5 shrink-0 font-mono text-xs font-bold text-slate-900 dark:text-white">
-                                <span>{h.percentage}%</span>
-                                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                              </div>
-                            </div>
-                            <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-[#1a1e28] overflow-hidden">
-                              <div
-                                className="h-full rounded-full"
-                                style={{ width: `${Math.min(100, h.percentage * 4)}%`, backgroundColor: barColor }}
-                              />
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <TablePagination
-                      totalItems={totalHoldings}
-                      page={safePage}
-                      pageSize={holdingPageSize}
-                      onPageChange={setHoldingPage}
-                      onPageSizeChange={setHoldingPageSize}
-                    />
-                  </div>
-                );
-              })()}
-            </div>
+          {meta?.assetClass === 'ETF' && data?.distribution && (
+            <StockEtfDistributionSection
+              ticker={ticker}
+              distribution={data.distribution}
+              onSelectStock={onSelectStock}
+            />
           )}
         </>
       )}

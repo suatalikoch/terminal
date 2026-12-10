@@ -37,6 +37,27 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
   );
   const [dragY, setDragY] = useState(0);
   const startYRef = useRef<number | null>(null);
+  const desktopRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open || isMobile || !onClose) return;
+    const onDocDown = (e: MouseEvent) => {
+      const el = desktopRef.current;
+      if (!el) return;
+      const target = e.target as Node;
+      if (el.contains(target) || el.parentElement?.contains(target)) return;
+      onClose();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('mousedown', onDocDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, isMobile, onClose]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -132,6 +153,7 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
   const posClass = align === 'left' ? 'left-0 origin-top-left' : 'right-0 origin-top-right';
   return (
     <div
+      ref={desktopRef}
       className={`absolute ${posClass} mt-2 ${widthClass} rounded-2xl bg-transparent shadow-[0_20px_50px_-12px_rgba(0,0,0,0.5)] p-3.5 z-30 animate-apple-pop overflow-hidden ${className}`}
     >
       <LiquidGlassLayer variant="popover" className="rounded-2xl" />

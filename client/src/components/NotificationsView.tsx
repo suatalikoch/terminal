@@ -18,6 +18,7 @@ import { LiquidGlassLayer } from './LiquidGlass';
 import { MobileSkeleton, SwipeToDeleteRow, showStatusToast } from './AppleMotion';
 import { hapticTap } from '../utils/haptics';
 import type { NavTab } from './Sidebar';
+import { formatCurrency } from '../utils/format';
 
 interface NotificationsViewProps {
   summary: PortfolioSummary | null;
@@ -68,8 +69,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   const [readIds, setReadIds] = useState<Set<string>>(() => loadIdSet(READ_STORAGE_KEY));
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => loadIdSet(DISMISSED_STORAGE_KEY));
 
-  const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
-  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fmt = (n: number) => formatCurrency(n, currency);
 
   useEffect(() => {
     localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(Array.from(readIds)));

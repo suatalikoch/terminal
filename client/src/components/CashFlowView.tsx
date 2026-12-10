@@ -11,6 +11,7 @@ import { RoundedBarCursor } from './RoundedBarCursor';
 import { LiquidGlassLayer } from './LiquidGlass';
 import { SegmentedControl } from './SegmentedControl';
 import { MobileSkeleton } from './AppleMotion';
+import { currencySymbol, formatCurrency, groupByMonth } from '../utils/format';
 
 interface CashFlowViewProps {
   currency: string;
@@ -40,8 +41,8 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
       .finally(() => setLoading(false));
   }, []);
 
-  const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
-  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const curr = currencySymbol(currency);
+  const fmt = (n: number) => formatCurrency(n, currency);
 
   const { totalDeposits, totalWithdrawals, netFlow, monthlyData } = useMemo(() => {
     let deposits = 0;
@@ -164,23 +165,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
   }
 
   // Apple Wallet-style monthly grouping for mobile cash transactions
-  const groupedMobileCash: Array<{ key: string; label: string; items: typeof paginated }> = [];
-  {
-    const map = new Map<string, { key: string; label: string; items: typeof paginated }>();
-    for (const tx of paginated) {
-      const dt = new Date(tx.dateTime);
-      const valid = !Number.isNaN(dt.getTime());
-      const key = valid ? `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}` : 'other';
-      const label = valid ? dt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'Other';
-      let g = map.get(key);
-      if (!g) {
-        g = { key, label, items: [] };
-        map.set(key, g);
-        groupedMobileCash.push(g);
-      }
-      g.items.push(tx);
-    }
-  }
+  const groupedMobileCash = groupByMonth(paginated, (tx) => tx.dateTime, 'Other');
 
   return (
     <div className="space-y-4">

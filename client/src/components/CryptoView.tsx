@@ -16,7 +16,8 @@ import { CryptoAssetQuote, FearGreedResponse } from '../types';
 import { ApiService } from '../services/api';
 import { LiquidGlassChartTooltip, LiquidGlassLayer } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
-import { SwipeToDeleteRow } from './AppleMotion';
+import { SwipeToDeleteRow, useUndoToast } from './AppleMotion';
+import { currencySymbol, formatCurrency } from '../utils/format';
 import { hapticTap } from '../utils/haptics';
 
 import {
@@ -54,8 +55,9 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
   currency = 'EUR',
   onCryptoChanged
 }) => {
-  const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
-  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const curr = currencySymbol(currency);
+  const fmt = (n: number) => formatCurrency(n, currency);
+  const { showUndo } = useUndoToast();
 
   const [holdings, setHoldings] = useState<CryptoHolding[]>(() => {
     try {
@@ -565,7 +567,24 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
           {/* Mobile Card List (iOS Swipe-to-Delete) */}
           <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
             {enriched.rows.map((r) => (
-              <SwipeToDeleteRow key={r.id} onDelete={() => setHoldings((prev) => prev.filter((item) => item.id !== r.id))}>
+              <SwipeToDeleteRow
+                key={r.id}
+                onDelete={() => {
+                  const idx = holdings.findIndex((item) => item.id === r.id);
+                  const removed = idx >= 0 ? holdings[idx] : null;
+                  setHoldings((prev) => prev.filter((item) => item.id !== r.id));
+                  if (removed) {
+                    showUndo(`Removed ${removed.symbol}`, () => {
+                      setHoldings((prev) => {
+                        if (prev.some((x) => x.id === removed.id)) return prev;
+                        const copy = [...prev];
+                        copy.splice(Math.min(idx, copy.length), 0, removed);
+                        return copy;
+                      });
+                    });
+                  }
+                }}
+              >
                 <div className="px-3.5 py-3 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: r.color }} />

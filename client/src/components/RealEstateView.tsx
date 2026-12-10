@@ -30,7 +30,8 @@ import { AnimateInView } from './AnimateInView';
 import { RoundedBarCursor } from './RoundedBarCursor';
 import { LiquidGlassChartTooltip, LiquidGlassLayer } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
-import { SwipeToDeleteRow } from './AppleMotion';
+import { SwipeToDeleteRow, useUndoToast } from './AppleMotion';
+import { currencySymbol, formatCurrency } from '../utils/format';
 import { hapticTap } from '../utils/haptics';
 
 import {
@@ -58,9 +59,10 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
   const isDark = resolvedTheme === 'dark';
   const [mapFullscreen, setMapFullscreen] = useState(false);
   const [addPropOpen, setAddPropOpen] = useState(false);
-  const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
-  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
-  const fmtDec = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const curr = currencySymbol(currency);
+  const fmt = (n: number) => formatCurrency(n, currency, 0);
+  const fmtDec = (n: number) => formatCurrency(n, currency, 2);
+  const { showUndo } = useUndoToast();
 
   const [properties, setProperties] = useState<PropertyAsset[]>(() => {
     try {
@@ -791,7 +793,24 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
           {/* Mobile Card List (iOS Swipe-to-Delete) */}
           <div className="sm:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
             {metrics.enriched.map((p) => (
-              <SwipeToDeleteRow key={p.id} onDelete={() => setProperties((prev) => prev.filter((item) => item.id !== p.id))}>
+              <SwipeToDeleteRow
+                key={p.id}
+                onDelete={() => {
+                  const idx = properties.findIndex((item) => item.id === p.id);
+                  const removed = idx >= 0 ? properties[idx] : null;
+                  setProperties((prev) => prev.filter((item) => item.id !== p.id));
+                  if (removed) {
+                    showUndo(`Removed ${removed.name}`, () => {
+                      setProperties((prev) => {
+                        if (prev.some((x) => x.id === removed.id)) return prev;
+                        const copy = [...prev];
+                        copy.splice(Math.min(idx, copy.length), 0, removed);
+                        return copy;
+                      });
+                    });
+                  }
+                }}
+              >
                 <div className="px-3.5 py-3 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-[0.8125rem] font-semibold text-slate-900 dark:text-white truncate">{p.name}</div>

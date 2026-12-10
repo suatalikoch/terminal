@@ -1,14 +1,16 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { SwipeToDeleteRow } from './AppleMotion';
+import { SwipeToDeleteRow, useUndoToast } from './AppleMotion';
 import { LiquidGlassLayer } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
 import { hapticTap } from '../utils/haptics';
+import { currencySymbol, formatCurrency, groupByMonth } from '../utils/format';
+import { FinancesHouseholdTab } from './finances/FinancesHouseholdTab';
+import { FinancesDebtTab } from './finances/FinancesDebtTab';
+import { FinancesSavingsTab } from './finances/FinancesSavingsTab';
 import {
   ResponsiveContainer,
   BarChart,
   Bar,
-  AreaChart,
-  Area,
   PieChart,
   Pie,
   Cell,
@@ -33,11 +35,7 @@ import {
   PiggyBank,
   Repeat,
   Search,
-  Download,
-  CheckCircle2,
-  AlertTriangle,
-  CreditCard,
-  Flame
+  Download
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { RoundedBarCursor } from './RoundedBarCursor';
@@ -137,70 +135,6 @@ const DEFAULT_DEBTS: DebtItem[] = [
   { id: 'debt-2', name: 'Auto Loan', type: 'AUTO', balance: 11200, apr: 5.9, minPayment: 280 }
 ];
 
-function simulateDebtPayoff(
-  debts: DebtItem[],
-  extraMonthly: number,
-  strategy: 'AVALANCHE' | 'SNOWBALL'
-): { months: number; totalInterest: number; schedule: Array<{ month: number; balance: number }> } {
-  if (debts.length === 0) return { months: 0, totalInterest: 0, schedule: [] };
-  const active = debts
-    .filter((d) => d.balance > 0)
-    .map((d) => ({ ...d, rem: d.balance }));
-
-  if (active.length === 0) return { months: 0, totalInterest: 0, schedule: [{ month: 0, balance: 0 }] };
-
-  const totalMin = active.reduce((s, d) => s + Math.max(1, d.minPayment), 0);
-  const monthlyBudget = totalMin + Math.max(0, extraMonthly);
-  const schedule: Array<{ month: number; balance: number }> = [
-    { month: 0, balance: Number(active.reduce((s, d) => s + d.rem, 0).toFixed(2)) }
-  ];
-
-  let totalInterest = 0;
-  let month = 0;
-  const MAX_MONTHS = 480; // 40-year cap
-
-  while (month < MAX_MONTHS && active.some((d) => d.rem > 0.01)) {
-    month++;
-    // 1. Accrue monthly interest
-    for (const d of active) {
-      if (d.rem <= 0) continue;
-      const interest = (d.rem * (d.apr / 100)) / 12;
-      totalInterest += interest;
-      d.rem += interest;
-    }
-
-    // 2. Pay minimum on each debt first
-    let remainingBudget = monthlyBudget;
-    for (const d of active) {
-      if (d.rem <= 0) continue;
-      const pay = Math.min(d.rem, Math.max(1, d.minPayment), remainingBudget);
-      d.rem -= pay;
-      remainingBudget -= pay;
-    }
-
-    // 3. Apply remaining budget (extra + freed minimums) by strategy
-    const ordered = active
-      .filter((d) => d.rem > 0.01)
-      .sort((a, b) => (strategy === 'AVALANCHE' ? b.apr - a.apr : a.rem - b.rem));
-
-    for (const d of ordered) {
-      if (remainingBudget <= 0) break;
-      const pay = Math.min(d.rem, remainingBudget);
-      d.rem -= pay;
-      remainingBudget -= pay;
-    }
-
-    const totalRem = active.reduce((s, d) => s + Math.max(0, d.rem), 0);
-    if (month <= 24 || month % 3 === 0 || totalRem <= 0.01) {
-      schedule.push({ month, balance: Number(totalRem.toFixed(2)) });
-    }
-  }
-
-  return { months: month, totalInterest: Number(totalInterest.toFixed(2)), schedule };
-}
-
-
-
 interface FinancesViewProps {
   activeTab: FinanceTab;
   currency?: string;
@@ -216,8 +150,9 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
 }) => {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
-  const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
-  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const curr = currencySymbol(currency);
+  const fmt = (n: number) => formatCurrency(n, currency);
+  const { showUndo } = useUndoToast();
 
   const [transactions, setTransactions] = useState<FinanceTransaction[]>(() => {
     try {
@@ -250,13 +185,6 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
     } catch { /* ignore */ }
     return DEFAULT_DEBTS;
   });
-  const [debtStrategy, setDebtStrategy] = useState<'AVALANCHE' | 'SNOWBALL'>('AVALANCHE');
-  const [extraMonthly, setExtraMonthly] = useState<number>(250);
-  const [debtName, setDebtName] = useState('');
-  const [debtType, setDebtType] = useState<DebtItem['type']>('MORTGAGE');
-  const [debtBalance, setDebtBalance] = useState('');
-  const [debtApr, setDebtApr] = useState('');
-  const [debtMinPay, setDebtMinPay] = useState('');
 
   // Form states for adding transaction
   const [txDate, setTxDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -270,15 +198,8 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
   // Filters
   const [search, setSearch] = useState('');
   const [txSheetOpen, setTxSheetOpen] = useState(false);
-  const [debtSheetOpen, setDebtSheetOpen] = useState(false);
-  const [accSheetOpen, setAccSheetOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'INCOME' | 'EXPENSE'>('ALL');
   const [scopeFilter, setScopeFilter] = useState<'ALL' | 'HOUSEHOLD' | 'PERSONAL'>('ALL');
-
-  // Account form
-  const [accName, setAccName] = useState('');
-  const [accType, setAccType] = useState<FinanceAccount['type']>('SAVINGS');
-  const [accBalance, setAccBalance] = useState('');
 
   const isFirstTxEffect = useRef(true);
   const onFinancesChangedRef = useRef(onFinancesChanged);
@@ -404,7 +325,19 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
   };
 
   const handleDeleteTx = (id: string) => {
+    const idx = transactions.findIndex((t) => t.id === id);
+    const removed = idx >= 0 ? transactions[idx] : null;
     setTransactions((prev) => prev.filter((t) => t.id !== id));
+    if (removed) {
+      showUndo(`Deleted ${removed.description}`, () => {
+        setTransactions((prev) => {
+          if (prev.some((x) => x.id === removed.id)) return prev;
+          const copy = [...prev];
+          copy.splice(Math.min(idx, copy.length), 0, removed);
+          return copy;
+        });
+      });
+    }
   };
 
   const handleExportCsv = () => {
@@ -426,18 +359,6 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
     a.download = `personal-finances-${currentYm}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-  };
-
-  const handleAddAccount = (e: React.FormEvent) => {
-    e.preventDefault();
-    const bal = Number(accBalance);
-    if (!accName.trim() || isNaN(bal)) return;
-    setAccounts((prev) => [
-      ...prev,
-      { id: `acc-${Date.now()}`, name: accName.trim(), type: accType, balance: Number(bal.toFixed(2)) }
-    ]);
-    setAccName('');
-    setAccBalance('');
   };
 
   const getCategoryIcon = (cat: string) => {
@@ -821,23 +742,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
 
   // ─── TRANSACTIONS LEDGER TAB ───────────────────────────────────────────────
   if (activeTab === 'fin_transactions') {
-    const groupedMobileTx: Array<{ key: string; label: string; items: typeof filteredTx }> = [];
-    {
-      const map = new Map<string, { key: string; label: string; items: typeof filteredTx }>();
-      for (const t of filteredTx) {
-        const dt = new Date(t.date);
-        const valid = !Number.isNaN(dt.getTime());
-        const key = valid ? `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}` : 'other';
-        const label = valid ? dt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'Other';
-        let g = map.get(key);
-        if (!g) {
-          g = { key, label, items: [] };
-          map.set(key, g);
-          groupedMobileTx.push(g);
-        }
-        g.items.push(t);
-      }
-    }
+    const groupedMobileTx = groupByMonth(filteredTx, (t) => t.date);
 
     return (
       <div className="space-y-4">
@@ -1025,780 +930,42 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
     );
   }
 
-  // ─── HOUSEHOLD & BUDGETS TAB ───────────────────────────────────────────────
   if (activeTab === 'fin_household') {
-    const seenBills = new Set<string>();
-    const recurringBills = transactions.filter((t) => {
-      if (!t.recurring || t.type !== 'EXPENSE') return false;
-      const key = `${t.category}|${t.description.trim().toLowerCase()}|${t.amount}`;
-      if (seenBills.has(key)) return false;
-      seenBills.add(key);
-      return true;
-    });
-    const totalBudgeted = budgets.reduce((s, b) => s + b.monthlyLimit, 0);
-    const totalBudgetSpent = budgets.reduce((s, b) => s + (stats.catMap.get(b.category) || 0), 0);
-    const recurringTotal = recurringBills.reduce((s, b) => s + b.amount, 0);
-
     return (
-      <div className="space-y-4">
-        {/* Mobile-Only iOS Large Title + Peek Summary */}
-        <div className="md:hidden px-1 pt-1 space-y-3">
-          <div>
-            <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
-              Household
-            </h1>
-            <p className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-0.5">
-              Budgets &amp; Recurring &bull; {currentYm}
-            </p>
-          </div>
-
-          <div className="apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
-            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Spent / Limit</div>
-              <div className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums privacy-mask">
-                {fmt(totalBudgetSpent)}
-              </div>
-              <div className="text-[0.625rem] font-mono text-slate-400 truncate privacy-mask">of {fmt(totalBudgeted)}</div>
-            </div>
-            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Remaining</div>
-              <div className={`text-base font-bold font-mono mt-1 tabular-nums privacy-mask ${totalBudgeted - totalBudgetSpent >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
-                {fmt(totalBudgeted - totalBudgetSpent)}
-              </div>
-            </div>
-            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Recurring Bills</div>
-              <div className="text-base font-bold font-mono text-rose-500 mt-1 tabular-nums privacy-mask">
-                {fmt(recurringTotal)}/mo
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-5 rounded-2xl sm:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white flex items-center space-x-2">
-              <Home className="w-4 h-4 text-emerald-500" />
-              <span>Monthly Household Budgets ({currentYm})</span>
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {budgets.map((b, idx) => {
-              const spent = stats.catMap.get(b.category) || 0;
-              const pct = b.monthlyLimit > 0 ? Math.min(100, Math.round((spent / b.monthlyLimit) * 100)) : 0;
-              const over = spent > b.monthlyLimit;
-              return (
-                <div key={b.category} className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-800 dark:text-zinc-200 flex items-center space-x-1.5">
-                      {getCategoryIcon(b.category)}
-                      <span>{b.category}</span>
-                    </span>
-                    <div className="flex items-center space-x-2 font-mono">
-                      <span className={`font-bold privacy-mask ${over ? 'text-rose-500' : 'text-slate-900 dark:text-white'}`}>
-                        {fmt(spent)}
-                      </span>
-                      <span className="text-slate-400">/</span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="10"
-                        value={b.monthlyLimit}
-                        onChange={(e) => {
-                          const val = Math.max(0, Number(e.target.value) || 0);
-                          setBudgets((prev) => prev.map((item, i) => (i === idx ? { ...item, monthlyLimit: val } : item)));
-                        }}
-                        className="w-20 px-1.5 py-0.5 text-right rounded border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-700 dark:text-zinc-200"
-                      />
-                    </div>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-[#1a1e28] overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{ width: `${pct}%`, backgroundColor: over ? '#f43f5e' : b.color }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[0.625rem] font-mono">
-                    <span className={over ? 'text-rose-500 flex items-center space-x-1' : 'text-emerald-600 dark:text-emerald-400 flex items-center space-x-1'}>
-                      {over ? <AlertTriangle className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
-                      <span>{over ? `Over by ${fmt(spent - b.monthlyLimit)}` : `${fmt(b.monthlyLimit - spent)} remaining`}</span>
-                    </span>
-                    <span className="text-slate-400">{pct}% used</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
-          <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white flex items-center space-x-2">
-            <Repeat className="w-4 h-4 text-emerald-500" />
-            <span>Recurring Household Bills &amp; Subscriptions</span>
-          </h3>
-          {recurringBills.length === 0 ? (
-            <p className="text-xs font-mono text-slate-400">No recurring bills added yet.</p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {recurringBills.map((bill) => (
-                <div key={bill.id} className="p-3 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] flex items-center justify-between text-xs">
-                  <div className="min-w-0">
-                    <div className="font-semibold text-slate-900 dark:text-white truncate">{bill.description}</div>
-                    <div className="text-[0.625rem] font-mono text-slate-400">{bill.category}</div>
-                  </div>
-                  <span className="font-mono font-bold text-rose-500 privacy-mask shrink-0 ml-2">{fmt(bill.amount)}/mo</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+      <FinancesHouseholdTab
+        currentYm={currentYm}
+        budgets={budgets}
+        setBudgets={setBudgets}
+        catMap={stats.catMap}
+        transactions={transactions}
+        fmt={fmt}
+        getCategoryIcon={getCategoryIcon}
+      />
     );
   }
 
-  // ─── DEBT & MORTGAGE PAYOFF TAB ────────────────────────────────────────────
   if (activeTab === 'fin_debt') {
-    const totalDebtBalance = debts.reduce((s, d) => s + d.balance, 0);
-    const totalMinPayments = debts.reduce((s, d) => s + d.minPayment, 0);
-    const weightedApr =
-      totalDebtBalance > 0
-        ? Number((debts.reduce((s, d) => s + d.balance * d.apr, 0) / totalDebtBalance).toFixed(2))
-        : 0;
-
-    const baseline = simulateDebtPayoff(debts, 0, debtStrategy);
-    const accelerated = simulateDebtPayoff(debts, extraMonthly, debtStrategy);
-    const interestSaved = Math.max(0, Number((baseline.totalInterest - accelerated.totalInterest).toFixed(2)));
-    const monthsSaved = Math.max(0, baseline.months - accelerated.months);
-
-    const payoffDate = new Date();
-    payoffDate.setMonth(payoffDate.getMonth() + accelerated.months);
-    const payoffLabel =
-      accelerated.months === 0
-        ? 'Debt-Free'
-        : payoffDate.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
-
-    const chartData = accelerated.schedule.map((pt) => {
-      const basePt = baseline.schedule.find((b) => b.month === pt.month);
-      return {
-        month: pt.month,
-        accelerated: pt.balance,
-        baseline: basePt ? basePt.balance : undefined
-      };
-    });
-
-    const handleAddDebt = (e: React.FormEvent) => {
-      e.preventDefault();
-      const bal = Number(debtBalance);
-      const aprVal = Number(debtApr);
-      const minVal = Number(debtMinPay);
-      if (!debtName.trim() || isNaN(bal) || bal <= 0 || isNaN(aprVal) || isNaN(minVal) || minVal <= 0) return;
-      setDebts((prev) => [
-        ...prev,
-        {
-          id: `debt-${Date.now()}`,
-          name: debtName.trim(),
-          type: debtType,
-          balance: Number(bal.toFixed(2)),
-          apr: Number(aprVal.toFixed(2)),
-          minPayment: Number(minVal.toFixed(2))
-        }
-      ]);
-      setDebtName('');
-      setDebtBalance('');
-      setDebtApr('');
-      setDebtMinPay('');
-    };
-
     return (
-      <div className="space-y-4">
-        {/* Mobile-Only iOS Large Title + Floating Liquid Glass + Button & Peek Strip */}
-        <div className="md:hidden px-1 pt-1 space-y-3">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
-                Debt &amp; Loans
-              </h1>
-              <div className="text-[2rem] leading-none font-bold font-mono tracking-tight text-rose-600 dark:text-rose-400 tabular-nums privacy-mask mt-2">
-                {fmt(totalDebtBalance)}
-              </div>
-              <div className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-1">
-                {payoffLabel} &bull; {weightedApr}% avg APR
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                hapticTap();
-                setDebtSheetOpen(true);
-              }}
-              aria-label="Add Loan"
-              className="relative h-10 w-10 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden shrink-0 mt-1"
-            >
-              <LiquidGlassLayer variant="dock" className="rounded-full" />
-              <Plus className="relative z-10 w-5 h-5" />
-            </button>
-          </div>
-
-          <div className="apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
-            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Monthly Pay</div>
-              <div className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums privacy-mask">
-                {fmt(totalMinPayments + extraMonthly)}
-              </div>
-            </div>
-            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Interest Saved</div>
-              <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums privacy-mask">
-                {fmt(interestSaved)}
-              </div>
-            </div>
-            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Time Saved</div>
-              <div className="text-base font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 tabular-nums">
-                {monthsSaved} mos
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <GlassPopover
-          open={debtSheetOpen}
-          onClose={() => setDebtSheetOpen(false)}
-          title="Add Loan or Mortgage"
-          contentClassName="space-y-3"
-        >
-          <form
-            onSubmit={(e) => {
-              handleAddDebt(e);
-              setDebtSheetOpen(false);
-            }}
-            className="space-y-2.5"
-          >
-            <input
-              type="text"
-              value={debtName}
-              onChange={(e) => setDebtName(e.target.value)}
-              placeholder="Loan name (e.g. Mortgage)"
-              className="w-full px-3 py-2.5 rounded-xl text-xs border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
-              required
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <select
-                value={debtType}
-                onChange={(e) => setDebtType(e.target.value as DebtItem['type'])}
-                className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
-              >
-                <option value="MORTGAGE">Mortgage</option>
-                <option value="AUTO">Auto Loan</option>
-                <option value="CREDIT_CARD">Credit Card</option>
-                <option value="PERSONAL">Personal Loan</option>
-              </select>
-              <input
-                type="number"
-                step="0.01"
-                min="1"
-                value={debtBalance}
-                onChange={(e) => setDebtBalance(e.target.value)}
-                placeholder={`Balance (${curr.trim()})`}
-                className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
-                required
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={debtApr}
-                onChange={(e) => setDebtApr(e.target.value)}
-                placeholder="APR %"
-                className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
-                required
-              />
-              <input
-                type="number"
-                step="0.01"
-                min="1"
-                value={debtMinPay}
-                onChange={(e) => setDebtMinPay(e.target.value)}
-                placeholder={`Min/mo (${curr.trim()})`}
-                className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
-                required
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-emerald-500 text-white text-sm font-semibold active:scale-[0.98] transition cursor-pointer"
-            >
-              Add Loan
-            </button>
-          </form>
-        </GlassPopover>
-
-        {/* Desktop KPI Row (Unchanged) */}
-        <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
-              <span>Total Debt Balance</span>
-              <CreditCard className="w-3.5 h-3.5 text-rose-500" />
-            </div>
-            <div className="text-xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-1.5 privacy-mask">
-              {fmt(totalDebtBalance)}
-            </div>
-            <div className="text-[0.6875rem] font-mono text-slate-400 mt-0.5">
-              Weighted APR: <span className="font-semibold text-slate-700 dark:text-zinc-300">{weightedApr}%</span>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
-              <span>Monthly Payment</span>
-              <Wallet className="w-3.5 h-3.5 text-emerald-500" />
-            </div>
-            <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1.5 privacy-mask">
-              {fmt(totalMinPayments + extraMonthly)}
-            </div>
-            <div className="text-[0.6875rem] font-mono text-slate-400 mt-0.5 privacy-mask">
-              Min {fmt(totalMinPayments)} + Extra {fmt(extraMonthly)}
-            </div>
-          </div>
-
-          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
-              <span>Debt-Free Target</span>
-              <Flame className="w-3.5 h-3.5 text-amber-500" />
-            </div>
-            <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1.5">
-              {payoffLabel}
-            </div>
-            <div className="text-[0.6875rem] font-mono text-slate-400 mt-0.5">
-              {accelerated.months} mos ({monthsSaved} mos faster)
-            </div>
-          </div>
-
-          <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-            <div className="flex items-center justify-between text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
-              <span>Interest Saved</span>
-              <TrendingDown className="w-3.5 h-3.5 text-emerald-500" />
-            </div>
-            <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1.5 privacy-mask">
-              {fmt(interestSaved)}
-            </div>
-            <div className="text-[0.6875rem] font-mono text-slate-400 mt-0.5 privacy-mask">
-              Total Interest: {fmt(accelerated.totalInterest)}
-            </div>
-          </div>
-        </div>
-
-        {/* Strategy & Payoff Curve */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
-            <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
-              Payoff Simulator
-            </h2>
-
-            <div className="space-y-1.5">
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Strategy</div>
-              <SegmentedControl
-                fullWidth
-                size="sm"
-                value={debtStrategy}
-                onChange={setDebtStrategy}
-                options={[
-                  { id: 'AVALANCHE', label: 'Avalanche (APR)' },
-                  { id: 'SNOWBALL', label: 'Snowball (Bal)' }
-                ]}
-              />
-              <p className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">
-                {debtStrategy === 'AVALANCHE'
-                  ? 'Targets highest interest rate first to minimize total interest paid.'
-                  : 'Targets smallest balance first to eliminate individual loans faster.'}
-              </p>
-            </div>
-
-            <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-[#1e222d]">
-              <div className="flex justify-between text-xs font-mono">
-                <span className="text-slate-600 dark:text-zinc-300">Extra Monthly Payment</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400 privacy-mask">+{fmt(extraMonthly)}/mo</span>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="2000"
-                step="25"
-                value={extraMonthly}
-                onChange={(e) => setExtraMonthly(Number(e.target.value))}
-                className="w-full accent-emerald-500 cursor-pointer"
-              />
-              <div className="flex justify-between text-[0.625rem] font-mono text-slate-400">
-                <span>{curr}0</span>
-                <span>{curr}1,000</span>
-                <span>{curr}2,000</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="lg:col-span-2 p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
-            <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
-              Remaining Balance Trajectory
-            </h2>
-            <div className="h-60">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="debtAccGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1a1d26' : '#e2e8f0'} vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(m) => `${m}m`} />
-                  <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${curr}${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
-                  <Tooltip
-                    wrapperStyle={{ pointerEvents: 'none', zIndex: 20 }}
-                    content={(p: any) => (
-                      <LiquidGlassChartTooltip
-                        {...p}
-                        label={p.label !== undefined ? `Month ${p.label}` : undefined}
-                        payload={p.payload?.map((entry: any) => ({
-                          ...entry,
-                          name: entry.dataKey === 'accelerated' ? `${debtStrategy} (+Extra)` : 'Minimums Only'
-                        }))}
-                        valueFormatter={(v) => fmt(v)}
-                      />
-                    )}
-                  />
-                  <Area type="monotone" dataKey="baseline" stroke="#94a3b8" strokeDasharray="4 4" fill="none" strokeWidth={1.6} isAnimationActive animationDuration={750} animationEasing="ease-out" connectNulls />
-                  <Area type="monotone" dataKey="accelerated" stroke="#10b981" fill="url(#debtAccGrad)" strokeWidth={2.2} isAnimationActive animationDuration={750} animationEasing="ease-out" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </div>
-
-        {/* Desktop Add Loan / Mortgage Form (Unchanged) */}
-        <form
-          onSubmit={handleAddDebt}
-          className="hidden md:grid p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
-        >
-          <input
-            type="text"
-            value={debtName}
-            onChange={(e) => setDebtName(e.target.value)}
-            placeholder="Loan name (e.g. Mortgage)"
-            className="px-3 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-            required
-          />
-          <select
-            value={debtType}
-            onChange={(e) => setDebtType(e.target.value as DebtItem['type'])}
-            className="px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-          >
-            <option value="MORTGAGE">Mortgage</option>
-            <option value="AUTO">Auto Loan</option>
-            <option value="CREDIT_CARD">Credit Card</option>
-            <option value="PERSONAL">Personal Loan</option>
-          </select>
-          <input
-            type="number"
-            step="0.01"
-            min="1"
-            value={debtBalance}
-            onChange={(e) => setDebtBalance(e.target.value)}
-            placeholder={`Balance (${curr.trim()})`}
-            className="px-3 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-            required
-          />
-          <input
-            type="number"
-            step="0.01"
-            min="0"
-            value={debtApr}
-            onChange={(e) => setDebtApr(e.target.value)}
-            placeholder="APR %"
-            className="px-3 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-            required
-          />
-          <input
-            type="number"
-            step="0.01"
-            min="1"
-            value={debtMinPay}
-            onChange={(e) => setDebtMinPay(e.target.value)}
-            placeholder={`Min/mo (${curr.trim()})`}
-            className="px-3 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-            required
-          />
-          <button
-            type="submit"
-            className="px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition cursor-pointer"
-          >
-            Add Loan
-          </button>
-        </form>
-
-        {/* Mobile Inset-Grouped Loans (Swipe-to-Delete) */}
-        <div className="md:hidden rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
-          {debts.map((d) => (
-            <SwipeToDeleteRow key={d.id} onDelete={() => setDebts((prev) => prev.filter((item) => item.id !== d.id))}>
-              <div className="px-3.5 py-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[0.8125rem] font-semibold text-slate-900 dark:text-white truncate">{d.name}</span>
-                    <span className="text-[0.625rem] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#1a1e28] text-slate-500 dark:text-zinc-400 shrink-0">
-                      {d.type.replace('_', ' ')}
-                    </span>
-                  </div>
-                  <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">
-                    {d.apr}% APR &bull; <span className="privacy-mask">{fmt(d.minPayment)}/mo</span>
-                  </div>
-                </div>
-                <div className="text-[0.8125rem] font-bold font-mono text-rose-500 tabular-nums privacy-mask shrink-0">
-                  {fmt(d.balance)}
-                </div>
-              </div>
-            </SwipeToDeleteRow>
-          ))}
-        </div>
-
-        {/* Desktop Active Loans List (Unchanged) */}
-        <div className="hidden md:grid grid-cols-1 md:grid-cols-2 gap-4">
-          {debts.map((d) => (
-            <div key={d.id} className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex items-center justify-between">
-              <div className="space-y-1">
-                <div className="flex items-center space-x-2">
-                  <span className="text-[0.625rem] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#1a1e28] text-slate-500 dark:text-zinc-400">
-                    {d.type.replace('_', ' ')}
-                  </span>
-                  <span className="text-sm font-semibold text-slate-900 dark:text-white">{d.name}</span>
-                </div>
-                <div className="flex items-center space-x-3 text-xs font-mono">
-                  <span className="font-bold text-rose-500 privacy-mask">{fmt(d.balance)}</span>
-                  <span className="text-slate-400">&bull;</span>
-                  <span className="text-amber-500">{d.apr}% APR</span>
-                  <span className="text-slate-400">&bull;</span>
-                  <span className="text-slate-600 dark:text-zinc-300 privacy-mask">{fmt(d.minPayment)}/mo min</span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDebts((prev) => prev.filter((item) => item.id !== d.id))}
-                className="p-1.5 text-slate-400 hover:text-rose-500 transition cursor-pointer"
-                title="Delete loan"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
+      <FinancesDebtTab
+        debts={debts}
+        setDebts={setDebts}
+        curr={curr}
+        fmt={fmt}
+        isDark={isDark}
+      />
     );
   }
 
-  // ─── SAVINGS & NET WORTH TAB ───────────────────────────────────────────────
   return (
-    <div className="space-y-4">
-      {/* Mobile-Only Apple Wallet Net Worth Hero + Floating + Button & Peek Strip */}
-      <div className="md:hidden px-1 pt-1 space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
-              Savings &amp; Net Worth
-            </h1>
-            <div className="text-[2rem] leading-none font-bold font-mono tracking-tight text-slate-900 dark:text-white tabular-nums privacy-mask mt-2">
-              {fmt(stats.netWorth)}
-            </div>
-            <div className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-1">
-              {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'} &bull; Swipe left to delete
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              hapticTap();
-              setAccSheetOpen(true);
-            }}
-            aria-label="Add Account"
-            className="relative h-10 w-10 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden shrink-0 mt-1"
-          >
-            <LiquidGlassLayer variant="dock" className="rounded-full" />
-            <Plus className="relative z-10 w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
-          <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Cash &amp; Savings</div>
-            <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums privacy-mask">
-              {fmt(stats.cashAssets)}
-            </div>
-          </div>
-          <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Investing Live</div>
-            <div className="text-base font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 tabular-nums privacy-mask">
-              {fmt(investingTotalValue)}
-            </div>
-          </div>
-          {stats.totalDebt > 0 && (
-            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Total Debt</div>
-              <div className="text-base font-bold font-mono text-rose-500 mt-1 tabular-nums privacy-mask">
-                -{fmt(stats.totalDebt)}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <GlassPopover
-        open={accSheetOpen}
-        onClose={() => setAccSheetOpen(false)}
-        title="Add Savings or Cash Account"
-        contentClassName="space-y-3"
-      >
-        <form
-          onSubmit={(e) => {
-            handleAddAccount(e);
-            setAccSheetOpen(false);
-          }}
-          className="space-y-2.5"
-        >
-          <input
-            type="text"
-            value={accName}
-            onChange={(e) => setAccName(e.target.value)}
-            placeholder="Account name (e.g. Emergency Vault)"
-            className="w-full px-3 py-2.5 rounded-xl text-xs border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
-            required
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <select
-              value={accType}
-              onChange={(e) => setAccType(e.target.value as FinanceAccount['type'])}
-              className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
-            >
-              <option value="CHECKING">Checking</option>
-              <option value="SAVINGS">Savings</option>
-              <option value="EMERGENCY">Emergency Fund</option>
-              <option value="DEBT">Debt / Loan</option>
-            </select>
-            <input
-              type="number"
-              step="0.01"
-              value={accBalance}
-              onChange={(e) => setAccBalance(e.target.value)}
-              placeholder={`Balance (${curr.trim()})`}
-              className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
-              required
-            />
-          </div>
-          <button
-            type="submit"
-            className="w-full py-2.5 rounded-xl bg-emerald-500 text-white text-sm font-semibold active:scale-[0.98] transition cursor-pointer"
-          >
-            Add Account
-          </button>
-        </form>
-      </GlassPopover>
-
-      {/* Desktop KPI Strip (Unchanged) */}
-      <div className="hidden md:grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Cash &amp; Savings Accounts</div>
-          <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 sm:mt-1.5 truncate privacy-mask">{fmt(stats.cashAssets)}</div>
-        </div>
-        <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Investing Portfolio (Live)</div>
-          <div className="text-base sm:text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 sm:mt-1.5 truncate privacy-mask">{fmt(investingTotalValue)}</div>
-        </div>
-        <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Combined Net Worth</div>
-          <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 sm:mt-1.5 truncate privacy-mask">{fmt(stats.netWorth)}</div>
-          {stats.totalDebt > 0 && (
-            <div className="text-[0.625rem] font-mono text-rose-500 mt-0.5 truncate privacy-mask">Debt: -{fmt(stats.totalDebt)}</div>
-          )}
-        </div>
-      </div>
-
-      <form
-        onSubmit={handleAddAccount}
-        className="hidden md:grid p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs grid-cols-1 sm:grid-cols-4 gap-3"
-      >
-        <input
-          type="text"
-          value={accName}
-          onChange={(e) => setAccName(e.target.value)}
-          placeholder="Account name (e.g. Emergency Vault)"
-          className="px-3 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-          required
-        />
-        <select
-          value={accType}
-          onChange={(e) => setAccType(e.target.value as FinanceAccount['type'])}
-          className="px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-        >
-          <option value="CHECKING">Checking</option>
-          <option value="SAVINGS">Savings</option>
-          <option value="EMERGENCY">Emergency Fund</option>
-          <option value="DEBT">Debt / Loan</option>
-        </select>
-        <input
-          type="number"
-          step="0.01"
-          value={accBalance}
-          onChange={(e) => setAccBalance(e.target.value)}
-          placeholder={`Balance (${curr.trim()})`}
-          className="px-3 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-          required
-        />
-        <button
-          type="submit"
-          className="px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition cursor-pointer"
-        >
-          Add Account
-        </button>
-      </form>
-
-      {/* Mobile Inset-Grouped Accounts (Swipe-to-Delete) */}
-      <div className="md:hidden rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
-        {accounts.map((acc) => (
-          <SwipeToDeleteRow key={acc.id} onDelete={() => setAccounts((prev) => prev.filter((a) => a.id !== acc.id))}>
-            <div className="px-3.5 py-3 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-[0.8125rem] font-semibold text-slate-900 dark:text-white truncate">{acc.name}</div>
-                <div className="text-[0.625rem] font-mono uppercase text-slate-400 mt-0.5">{acc.type}</div>
-              </div>
-              <div className={`text-[0.8125rem] font-bold font-mono tabular-nums privacy-mask shrink-0 ${acc.type === 'DEBT' ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                {acc.type === 'DEBT' ? '-' : ''}{fmt(acc.balance)}
-              </div>
-            </div>
-          </SwipeToDeleteRow>
-        ))}
-      </div>
-
-      {/* Desktop Accounts Grid (Unchanged) */}
-      <div className="hidden md:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {accounts.map((acc) => (
-          <div key={acc.id} className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex items-center justify-between">
-            <div>
-              <div className="text-[0.625rem] font-mono uppercase text-slate-400">{acc.type}</div>
-              <div className="text-sm font-semibold text-slate-900 dark:text-white">{acc.name}</div>
-              <div className={`text-base font-bold font-mono mt-1 privacy-mask ${acc.type === 'DEBT' ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                {acc.type === 'DEBT' ? '-' : ''}{fmt(acc.balance)}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setAccounts((prev) => prev.filter((a) => a.id !== acc.id))}
-              className="p-1.5 text-slate-400 hover:text-rose-500 transition cursor-pointer"
-              title="Remove account"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
+    <FinancesSavingsTab
+      accounts={accounts}
+      setAccounts={setAccounts}
+      cashAssets={stats.cashAssets}
+      investingTotalValue={investingTotalValue}
+      netWorth={stats.netWorth}
+      totalDebt={stats.totalDebt}
+      curr={curr}
+      fmt={fmt}
+    />
   );
 };

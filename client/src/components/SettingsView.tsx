@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Shield, Trash2, Activity, User, Terminal, Pause, Play, Server, ChevronRight, Moon, Sun, Cookie, RefreshCw } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { usePrivacy } from '../context/PrivacyContext';
@@ -24,11 +24,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
   const [profile, setProfile] = useState(() => loadUserProfile());
   const [logs, setLogs] = useState<Array<{ id: number; timestamp: string; level: string; source: string; message: string }>>([]);
   const [logsPaused, setLogsPaused] = useState(false);
+  const logsPausedRef = useRef(false);
+  logsPausedRef.current = logsPaused;
   const [apiUrlInput, setApiUrlInput] = useState(() => getApiBaseUrl());
   const [activeApiUrl, setActiveApiUrl] = useState(() => getApiBaseUrl());
   const [apiTestStatus, setApiTestStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [testingApi, setTestingApi] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<'profile' | 'server' | 'rates' | 'logs' | null>(null);
+  const [confirmEraseOpen, setConfirmEraseOpen] = useState(false);
 
   useEffect(() => {
     ApiService.getRateLimits().then(setRateLimits).catch(() => {});
@@ -37,7 +40,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
   useEffect(() => {
     const es = new EventSource(buildApiUrl('/api/logs/stream'));
     es.onmessage = (evt) => {
-      if (logsPaused) return;
+      if (logsPausedRef.current) return;
       try {
         const entry = JSON.parse(evt.data);
         setLogs((prev) => [...prev.slice(-149), entry]);
@@ -46,7 +49,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
       }
     };
     return () => es.close();
-  }, [logsPaused, activeApiUrl]);
+  }, [activeApiUrl]);
 
   const handleTestApiUrl = async () => {
     const candidate = apiUrlInput.trim().replace(/\/+$/, '');
@@ -105,9 +108,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
   };
 
   const handleEraseLocalData = () => {
-    if (!window.confirm('Erase all locally stored preferences, watchlist, and workspace data from this browser?')) {
-      return;
-    }
+    setConfirmEraseOpen(true);
+  };
+
+  const confirmEraseLocalData = () => {
     localStorage.clear();
     window.location.reload();
   };
@@ -908,6 +912,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
         </div>
       </div>
       </div>
+
+      {/* Unified Erase Local Data Confirmation Sheet / Dialog */}
+      <GlassPopover
+        open={confirmEraseOpen}
+        onClose={() => setConfirmEraseOpen(false)}
+        title="Erase All Local Data?"
+        widthClass="w-80"
+        contentClassName="space-y-3"
+      >
+        <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
+          This will permanently delete your locally stored profile, watchlist, budgets, debts, crypto, and real estate data from this browser.
+        </p>
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => setConfirmEraseOpen(false)}
+            className="py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-zinc-200 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={confirmEraseLocalData}
+            className="py-2 rounded-xl text-xs font-semibold bg-rose-500 text-white cursor-pointer"
+          >
+            Erase Data
+          </button>
+        </div>
+      </GlassPopover>
     </div>
   );
 };

@@ -33,6 +33,7 @@ import { RoundedBarCursor } from './RoundedBarCursor';
 import { LiquidGlassLayer, LiquidGlassChartTooltip } from './LiquidGlass';
 import { SegmentedControl } from './SegmentedControl';
 import { GlassPopover } from './GlassOverlay';
+import { formatCurrency, currencySymbol } from '../utils/format';
 
 const SLICE_COLORS = [
   '#0ea5e9',
@@ -76,28 +77,12 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pieSettingsOpen, setPieSettingsOpen] = useState(false);
   const isMobile = useIsMobile();
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const pieMenuRef = useRef<HTMLDivElement | null>(null);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const { isPrivacyMode, togglePrivacyMode } = usePrivacy();
   const { openContextMenu } = useContextMenu();
-  const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
-  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-  useEffect(() => {
-    if (!settingsOpen && !pieSettingsOpen) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (settingsOpen && menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setSettingsOpen(false);
-      }
-      if (pieSettingsOpen && pieMenuRef.current && !pieMenuRef.current.contains(e.target as Node)) {
-        setPieSettingsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, [settingsOpen, pieSettingsOpen]);
+  const curr = currencySymbol(currency);
+  const fmt = (n: number) => formatCurrency(n, currency);
 
   const sortedPies = [...(pies || [])].sort((a, b) => b.value - a.value);
 
@@ -249,7 +234,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
             <nav className="flex items-center space-x-1.5 text-slate-500 dark:text-zinc-400">
               <button
                 type="button"
-                onClick={() => setSelectedPieId(null)}
+                onClick={() => selectPie(null)}
                 className="hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
               >
                 AutoInvest Pies
@@ -272,7 +257,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                 </h3>
               </div>
 
-              <div className="relative" ref={menuRef}>
+              <div className="relative">
                 <button
                   type="button"
                   onClick={() => setSettingsOpen((p) => !p)}
@@ -484,7 +469,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
         <div
           onContextMenu={(e) =>
             openContextMenu(e, `Pie: ${selectedPie.name}`, [
-              { id: 'back', label: 'Back to All Pies', icon: <ArrowLeft className="w-3.5 h-3.5" />, onClick: () => setSelectedPieId(null) },
+              { id: 'back', label: 'Back to All Pies', icon: <ArrowLeft className="w-3.5 h-3.5" />, onClick: () => selectPie(null) },
               { type: 'separator' },
               { id: 'copy-pie', label: 'Copy Pie Name', icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(selectedPie.name) },
               { id: 'copy-val', label: `Copy Pie Value (${fmt(selectedPie.value)})`, icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(fmt(selectedPie.value)) },
@@ -525,7 +510,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
               </div>
 
               {/* Pie Settings Gear Popover */}
-              <div className="relative" ref={pieMenuRef}>
+              <div className="relative">
                 <button
                   type="button"
                   onClick={() => setPieSettingsOpen((p) => !p)}
@@ -702,12 +687,12 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                setSelectedPieId(pie.id);
+                selectPie(pie.id);
               }
             }}
             onContextMenu={(e) =>
               openContextMenu(e, `Pie: ${pie.name}`, [
-                { id: 'open-pie', label: 'Open Pie Details', icon: <ChevronRight className="w-3.5 h-3.5" />, onClick: () => setSelectedPieId(pie.id) },
+                { id: 'open-pie', label: 'Open Pie Details', icon: <ChevronRight className="w-3.5 h-3.5" />, onClick: () => selectPie(pie.id) },
                 { type: 'separator' },
                 { id: 'copy-pie', label: 'Copy Pie Name', icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(pie.name) },
                 { id: 'copy-val', label: `Copy Pie Value (${fmt(pie.value)})`, icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(fmt(pie.value)) },

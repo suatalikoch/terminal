@@ -919,6 +919,24 @@ function TerminalApp() {
                 <SettingsView onCacheCleared={() => loadPortfolio(true)} />
               </div>
             </Suspense>
+          ) : activeTab === 'notifications' && currentStock === null ? (
+            <Suspense
+              fallback={
+                <div className="h-72 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
+                  <RefreshCw className="w-4 h-4 animate-spin text-sky-500" />
+                  <span>Loading notifications...</span>
+                </div>
+              }
+            >
+              <div key="notifications" className="animate-apple-view">
+                <NotificationsView
+                  summary={summary}
+                  currency={summary?.currency || 'EUR'}
+                  onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Notifications' }])}
+                  onNavigate={handleSelectTab}
+                />
+              </div>
+            </Suspense>
           ) : loading || !summary ? (
             <div className="space-y-4 animate-pulse">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { Coins, RefreshCw, ArrowUpDown, ArrowUp, ArrowDown, Settings, BarChart2, Grid3X3, Copy, RotateCcw } from 'lucide-react';
 import { DividendsResponse, DividendCalendarResponse } from '../types';
@@ -14,6 +14,7 @@ import { SegmentedControl } from './SegmentedControl';
 import { LiquidGlassLayer } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
 import { MobileSkeleton } from './AppleMotion';
+import { currencySymbol, formatCurrency, groupByMonth } from '../utils/format';
 
 interface DividendsViewProps {
   currency: string;
@@ -51,7 +52,6 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
     const saved = localStorage.getItem('p212_div_chart_grid');
     return saved === null ? true : saved === 'true';
   });
-  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     localStorage.setItem('p212_div_chart_layout', barLayout);
@@ -68,17 +68,6 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
   useEffect(() => {
     localStorage.setItem('p212_div_chart_grid', String(showGrid));
   }, [showGrid]);
-
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setSettingsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, [settingsOpen]);
 
   useEffect(() => {
     localStorage.setItem('p212_dividends_page_size', String(pageSize));
@@ -131,8 +120,8 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
   const isDark = resolvedTheme === 'dark';
   const { openContextMenu } = useContextMenu();
 
-  const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
-  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const curr = currencySymbol(currency);
+  const fmt = (n: number) => formatCurrency(n, currency);
 
   useEffect(() => {
     Promise.all([ApiService.getDividends(), ApiService.getDividendCalendar()])
@@ -170,29 +159,10 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
   const paginatedRecords = pageSize === 0 ? allRecords : allRecords.slice((safePage - 1) * effectiveSize, safePage * effectiveSize);
 
   // Apple Wallet-style monthly grouping for mobile payout ledger
-  const groupedMobileRecords: Array<{ key: string; label: string; total: number; items: typeof paginatedRecords }> = [];
-  {
-    const map = new Map<string, { key: string; label: string; total: number; items: typeof paginatedRecords }>();
-    for (const d of paginatedRecords) {
-      const dt = new Date(d.paidOn);
-      const valid = !Number.isNaN(dt.getTime());
-      const key = valid ? `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}` : 'unknown';
-      const label = valid
-        ? dt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
-        : 'Other Payouts';
-      let g = map.get(key);
-      if (!g) {
-        g = { key, label, total: 0, items: [] };
-        map.set(key, g);
-        groupsPush(g);
-      }
-      g.total += Number(d.amount || 0);
-      g.items.push(d);
-    }
-    function groupsPush(g: { key: string; label: string; total: number; items: typeof paginatedRecords }) {
-      groupedMobileRecords.push(g);
-    }
-  }
+  const groupedMobileRecords = groupByMonth(paginatedRecords, (d) => d.paidOn, 'Other Payouts').map((g) => ({
+    ...g,
+    total: g.items.reduce((sum, d) => sum + Number(d.amount || 0), 0)
+  }));
 
   return (
     <div className="space-y-4">
@@ -255,7 +225,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
             </h3>
           </div>
 
-          <div className="relative" ref={menuRef}>
+          <div className="relative">
             <button
               onClick={() => setSettingsOpen((prev) => !prev)}
               title="Chart Settings"

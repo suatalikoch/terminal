@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Coins, Landmark, RefreshCw, TrendingUp, Settings, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ApiService } from '../services/api';
 import { UnifiedCalendarEvent } from '../types';
@@ -8,6 +8,7 @@ import { GlassPopover } from './GlassOverlay';
 import { LiquidGlassLayer } from './LiquidGlass';
 import { MobileSkeleton } from './AppleMotion';
 import { hapticTap } from '../utils/haptics';
+import { currencySymbol } from '../utils/format';
 
 interface CalendarViewProps {
   currency: string;
@@ -40,7 +41,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
     return localStorage.getItem('p212_calendar_view_mode') === 'MONTH' ? 'MONTH' : 'TIMELINE';
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const settingsRef = useRef<HTMLDivElement>(null);
   const [monthCursor, setMonthCursor] = useState<Date>(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -51,18 +51,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
     localStorage.setItem('p212_calendar_view_mode', viewMode);
   }, [viewMode]);
 
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
-        setSettingsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, [settingsOpen]);
-
-  const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
+  const curr = currencySymbol(currency);
 
   const loadEvents = async () => {
     setLoading(true);
@@ -222,7 +211,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
             options={FILTERS}
           />
 
-          <div className="relative" ref={settingsRef}>
+          <div className="relative">
             <button
               type="button"
               onClick={() => setSettingsOpen((prev) => !prev)}

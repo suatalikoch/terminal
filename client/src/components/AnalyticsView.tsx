@@ -12,6 +12,7 @@ import { RoundedBarCursor } from './RoundedBarCursor';
 import { SegmentedControl } from './SegmentedControl';
 import { LiquidGlassLayer } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
+import { currencySymbol, formatCurrency } from '../utils/format';
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -38,24 +39,12 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
   });
   const [pnlSettingsOpen, setPnlSettingsOpen] = useState(false);
   const [mobileSection, setMobileSection] = useState<'SUMMARY' | 'RETURNS' | 'HOLDINGS'>('SUMMARY');
-  const pnlMenuRef = useRef<HTMLDivElement>(null);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
 
   useEffect(() => {
     localStorage.setItem('p212_pnl_contrib_mode', pnlMode);
   }, [pnlMode]);
-
-  useEffect(() => {
-    if (!pnlSettingsOpen) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (pnlMenuRef.current && !pnlMenuRef.current.contains(e.target as Node)) {
-        setPnlSettingsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, [pnlSettingsOpen]);
 
   useEffect(() => {
     ApiService.getPerformance('MAX')
@@ -392,7 +381,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
             <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
               Top P&amp;L Contributors
             </h2>
-            <div className="relative" ref={pnlMenuRef}>
+            <div className="relative">
               <button
                 type="button"
                 onClick={() => setPnlSettingsOpen((prev) => !prev)}

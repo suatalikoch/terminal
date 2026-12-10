@@ -14,6 +14,7 @@ import { SegmentedControl } from './SegmentedControl';
 import { GlassPopover } from './GlassOverlay';
 import { MobileSkeleton } from './AppleMotion';
 import { hapticTap } from '../utils/haptics';
+import { currencySymbol, formatCurrency } from '../utils/format';
 
 interface TaxViewProps {
   currency: string;
@@ -86,8 +87,8 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
     localStorage.setItem('p212_tax_rates', JSON.stringify({ capGainsRate, divTaxRate }));
   }, [capGainsRate, divTaxRate]);
 
-  const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
-  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const curr = currencySymbol(currency);
+  const fmt = (n: number) => formatCurrency(n, currency);
 
   const { realizedEvents, availableYears } = useMemo(() => {
     const filled = [...orders]

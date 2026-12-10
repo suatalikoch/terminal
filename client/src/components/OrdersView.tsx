@@ -20,6 +20,7 @@ import { hapticSelection, hapticTap } from '../utils/haptics';
 import { TablePagination } from './TablePagination';
 import { SegmentedControl } from './SegmentedControl';
 import { MobileSkeleton } from './AppleMotion';
+import { formatCurrency, groupByMonth } from '../utils/format';
 import { useContextMenu } from '../context/ContextMenuContext';
 
 interface OrdersViewProps {
@@ -71,8 +72,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
     );
   };
 
-  const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
-  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fmt = (n: number) => formatCurrency(n, currency);
   const { openContextMenu } = useContextMenu();
 
   useEffect(() => {
@@ -135,25 +135,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
   }
 
   // Apple Wallet-style monthly grouping for mobile orders
-  const groupedMobileOrders: Array<{ key: string; label: string; items: typeof paginated }> = [];
-  {
-    const map = new Map<string, { key: string; label: string; items: typeof paginated }>();
-    for (const o of paginated) {
-      const dt = new Date(o.dateExecuted || o.dateCreated);
-      const valid = !Number.isNaN(dt.getTime());
-      const key = valid ? `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}` : 'unknown';
-      const label = valid
-        ? dt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
-        : 'Other Orders';
-      let g = map.get(key);
-      if (!g) {
-        g = { key, label, items: [] };
-        map.set(key, g);
-        groupedMobileOrders.push(g);
-      }
-      g.items.push(o);
-    }
-  }
+  const groupedMobileOrders = groupByMonth(paginated, (o) => o.dateExecuted || o.dateCreated, 'Other Orders');
 
   return (
     <div className="space-y-4 sm:space-y-0">

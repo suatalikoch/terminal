@@ -20,6 +20,7 @@ import { hapticSelection, hapticTap } from '../utils/haptics';
 import { SegmentedControl } from './SegmentedControl';
 import { LiquidGlassLayer } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
+import { currencySymbol, formatCurrency } from '../utils/format';
 
 interface PerformanceChartProps {
   summary: PortfolioSummary;
@@ -57,7 +58,6 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
     return saved === 'true';
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<PerformanceSummaryData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [scrubPoint, setScrubPoint] = useState<PerformancePoint | null>(null);
@@ -66,11 +66,8 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
 
   const isDark = resolvedTheme === 'dark';
   const { openContextMenu } = useContextMenu();
-  const curr =
-    summary?.currency === 'EUR' ? '€' : summary?.currency === 'USD' ? '$' : summary?.currency === 'GBP' ? '£' : `${summary?.currency || 'EUR'} `;
-
-  const formatCurr = (v: number) =>
-    `${curr}${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const curr = currencySymbol(summary?.currency || 'EUR');
+  const formatCurr = (v: number) => formatCurrency(v, summary?.currency || 'EUR');
 
   /** Compact axis label: 1 234 567 → "1.23M", 12 345 → "12.3k", 999 → "999" */
   const formatAxisVal = (v: number): string => {
@@ -176,17 +173,6 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
   useEffect(() => {
     localStorage.setItem('p212_chart_lumpsum', String(showLumpSum));
   }, [showLumpSum]);
-
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setSettingsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
-  }, [settingsOpen]);
 
   const isReturnPositive = (data?.totalReturnPercent ?? 0) >= 0;
   const alphaValue =
@@ -462,7 +448,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
             />
           </div>
 
-          <div className="relative shrink-0" ref={menuRef}>
+          <div className="relative shrink-0">
             <button
               onClick={() => {
                 hapticTap();

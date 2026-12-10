@@ -4,6 +4,7 @@ import { PortfolioSummary } from '../types';
 import { LiquidGlassLayer } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
 import { hapticTap } from '../utils/haptics';
+import { currencySymbol, formatCurrency } from '../utils/format';
 
 interface GoalsViewProps {
   summary: PortfolioSummary;
@@ -85,8 +86,8 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ summary }) => {
     localStorage.setItem(GOALS_STORAGE_KEY, JSON.stringify(goals));
   }, [goals]);
 
-  const curr = summary.currency === 'EUR' ? '€' : summary.currency === 'USD' ? '$' : summary.currency === 'GBP' ? '£' : `${summary.currency} `;
-  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const curr = currencySymbol(summary.currency);
+  const fmt = (n: number) => formatCurrency(n, summary.currency);
 
   const currentMetricValue = (m: GoalMetric): number => {
     switch (m) {

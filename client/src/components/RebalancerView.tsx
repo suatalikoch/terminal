@@ -6,6 +6,7 @@ import { ApiService } from '../services/api';
 import { HoldingLogo } from './HoldingLogo';
 import { LiquidGlassLayer } from './LiquidGlass';
 import { hapticSelection, hapticTap } from '../utils/haptics';
+import { currencySymbol, formatCurrency } from '../utils/format';
 
 interface RebalancerViewProps {
   summary: PortfolioSummary;
@@ -19,8 +20,8 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
   const [actions, setActions] = useState<RebalanceAction[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const curr = summary.currency === 'EUR' ? '€' : summary.currency === 'USD' ? '$' : summary.currency === 'GBP' ? '£' : `${summary.currency} `;
-  const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const curr = currencySymbol(summary.currency);
+  const fmt = (n: number) => formatCurrency(n, summary.currency);
 
   const totalTargetPct = Number(targets.reduce((acc, t) => acc + t.targetPercent, 0).toFixed(1));
 
