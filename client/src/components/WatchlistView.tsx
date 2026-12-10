@@ -150,18 +150,6 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelect
             type="button"
             onClick={() => {
               hapticTap();
-              fetchQuotes(items);
-            }}
-            aria-label="Refresh Quotes"
-            className="relative h-10 w-10 rounded-full flex items-center justify-center text-slate-700 dark:text-zinc-200 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden"
-          >
-            <LiquidGlassLayer variant="dock" className="rounded-full" />
-            <RefreshCw className="relative z-10 w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              hapticTap();
               setAddSheetOpen(true);
             }}
             aria-label="Add Ticker to Watchlist"

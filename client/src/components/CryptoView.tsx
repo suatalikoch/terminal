@@ -645,7 +645,45 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
   // ─── STAKING & YIELD TAB ───────────────────────────────────────────────────
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+      {/* Mobile-Only Apple Stocks Staking Hero + Half-Card Peek Strip */}
+      <div className="md:hidden px-1 pt-1 space-y-3">
+        <div>
+          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+            Staking &amp; Yield
+          </h1>
+          <div className="text-[2rem] leading-none font-bold font-mono tracking-tight text-amber-600 dark:text-amber-400 tabular-nums privacy-mask mt-2">
+            +{fmt(enriched.totalAnnualYield)}
+            <span className="text-sm font-normal text-slate-400 dark:text-zinc-500"> / yr</span>
+          </div>
+          <div className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-1">
+            Weighted APY: <span className="font-semibold text-slate-700 dark:text-zinc-200">{enriched.weightedApy.toFixed(2)}%</span>
+          </div>
+        </div>
+
+        <div className="apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Monthly Rewards</div>
+            <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums privacy-mask">
+              +{fmt(enriched.totalAnnualYield / 12)}
+            </div>
+          </div>
+          <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Weighted APY</div>
+            <div className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
+              {enriched.weightedApy.toFixed(2)}%
+            </div>
+          </div>
+          <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Staked Assets</div>
+            <div className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
+              {enriched.rows.filter((r) => r.stakingApy > 0).length} / {enriched.rows.length}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop KPI Strip (Unchanged) */}
+      <div className="hidden md:grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
           <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Projected Annual Yield</div>
           <div className="text-base sm:text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 sm:mt-1.5 truncate privacy-mask">{fmt(enriched.totalAnnualYield)}</div>

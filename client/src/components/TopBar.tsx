@@ -11,6 +11,7 @@ import { AnimatedNumber, MorphIcon } from './AppleMotion';
 interface TopBarProps {
   workspace?: TerminalWorkspace;
   onOpenMobileMenu?: () => void;
+  isMoreOpen?: boolean;
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   freeCash?: number;
@@ -48,12 +49,14 @@ const TAB_TITLES: Record<NavTab, string> = {
   re_overview: 'Real Estate Map & Portfolio',
   re_properties: 'Owned Properties & Assets',
   re_cashflow: 'Rental Cash Flow & Cap Rate',
+  notifications: 'Notifications & Alerts',
   settings: 'Terminal Settings'
 };
 
 export const TopBar: React.FC<TopBarProps> = ({
   workspace = 'investing',
   onOpenMobileMenu,
+  isMoreOpen = false,
   activeTab,
   onSelectTab,
   freeCash,
@@ -123,10 +126,10 @@ export const TopBar: React.FC<TopBarProps> = ({
         )}
         <h1
           className={`text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white truncate min-w-0 drop-shadow-[0_1px_4px_rgba(255,255,255,0.6)] dark:drop-shadow-[0_1px_6px_rgba(0,0,0,0.75)] md:drop-shadow-none transition-all duration-200 ${
-            scrolled ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1 md:opacity-100 md:translate-y-0'
+            scrolled && !isMoreOpen ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1 md:opacity-100 md:translate-y-0'
           }`}
         >
-          {TAB_TITLES[activeTab]}
+          {isMoreOpen ? 'More' : TAB_TITLES[activeTab]}
         </h1>
       </div>
 
@@ -196,12 +199,12 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={() => {
             hapticTap();
-            onSelectTab('watchlist');
+            onSelectTab('notifications');
           }}
-          title="Watchlist & Alerts"
+          title="Notifications & Alerts"
           aria-label="Notifications"
           className={`flex md:hidden relative h-12 w-12 items-center justify-center rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] overflow-hidden cursor-pointer ${
-            activeTab === 'watchlist' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-800 dark:text-white'
+            !isMoreOpen && activeTab === 'notifications' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-800 dark:text-white'
           }`}
         >
           <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-full" />
@@ -217,7 +220,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           title="Settings"
           aria-label="Settings"
           className={`flex md:hidden relative h-12 w-12 items-center justify-center rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] overflow-hidden cursor-pointer ${
-            activeTab === 'settings' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-800 dark:text-white'
+            !isMoreOpen && activeTab === 'settings' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-800 dark:text-white'
           }`}
         >
           <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-full" />

@@ -857,9 +857,47 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
   }
 
   // ─── RENTAL CASH FLOW & YIELD TAB ──────────────────────────────────────────
+  const isCashflowPos = metrics.netMonthlyCashFlow >= 0;
   return (
     <div className="space-y-4">
-      <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
+      {/* Mobile-Only Apple Maps Rental Cash Flow Hero + Half-Card Peek Strip */}
+      <div className="md:hidden px-1 pt-1 space-y-3">
+        <div>
+          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+            Rental Cash Flow
+          </h1>
+          <div className={`text-[2rem] leading-none font-bold font-mono tracking-tight tabular-nums privacy-mask mt-2 ${isCashflowPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+            {isCashflowPos ? '+' : ''}{fmtDec(metrics.netMonthlyCashFlow)}
+            <span className="text-sm font-normal text-slate-400 dark:text-zinc-500"> / mo</span>
+          </div>
+          <div className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-1">
+            Avg Cap Rate: <span className="font-semibold text-indigo-600 dark:text-indigo-400">{metrics.avgCapRate.toFixed(2)}%</span>
+          </div>
+        </div>
+
+        <div className="apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Gross Rent</div>
+            <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums privacy-mask">
+              {fmt(metrics.totalRent)}/mo
+            </div>
+          </div>
+          <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Mortgage &amp; Costs</div>
+            <div className="text-base font-bold font-mono text-rose-500 mt-1 tabular-nums privacy-mask">
+              {fmt(metrics.totalCosts)}/mo
+            </div>
+          </div>
+          <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Properties</div>
+            <div className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
+              {metrics.enriched.length}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="p-4 sm:p-5 rounded-2xl sm:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
         <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white flex items-center space-x-2">
           <TrendingUp className="w-4 h-4 text-indigo-500" />
           <span>Monthly Rent vs Mortgage &amp; Expenses</span>

@@ -80,6 +80,7 @@ export type NavTab =
   | 're_overview'
   | 're_properties'
   | 're_cashflow'
+  | 'notifications'
   | 'settings';
 
 export interface UserProfile {
@@ -374,9 +375,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
   return (
     <>
-      {/* Full-Page Mobile iOS Inset-Grouped More Drawer */}
+      {/* Full-Page Mobile iOS Inset-Grouped More Page */}
       {drawerOpen && (
-        <div className="md:hidden fixed inset-0 z-30 overflow-y-auto bg-[#f2f2f7] dark:bg-[#08090c] px-4 pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] space-y-5 animate-sheet-up">
+        <div className="md:hidden fixed inset-0 z-30 overflow-y-auto bg-[#f2f2f7] dark:bg-[#08090c] px-4 pt-[calc(4.5rem+env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] space-y-5 animate-apple-view">
           {/* iOS Large Title */}
           <h2 className="text-[1.75rem] font-bold tracking-tight text-slate-900 dark:text-white px-0.5 leading-none">
             More
@@ -432,7 +433,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 </div>
                 <div className="rounded-2xl bg-white dark:bg-[#12141a] border border-slate-200/80 dark:border-white/[0.08] overflow-hidden divide-y divide-slate-100 dark:divide-white/[0.06]">
                   {group.items.map((tabId) => {
-                    const meta = TAB_META[tabId as Exclude<NavTab, 'settings'>];
+                    const meta = TAB_META[tabId as Exclude<NavTab, 'settings' | 'notifications'>];
                     if (!meta) return null;
                     const Icon = meta.icon;
                     const active = activeTab === tabId;
@@ -705,10 +706,11 @@ const TAB_META: Record<Exclude<NavTab, 'settings'>, { label: string; icon: React
   crypto_staking: { label: 'Staking & Yield', icon: Activity },
   re_overview: { label: 'Property Map', icon: MapPin },
   re_properties: { label: 'Owned Properties', icon: Building2 },
-  re_cashflow: { label: 'Rental Cash Flow', icon: TrendingUp }
+  re_cashflow: { label: 'Rental Cash Flow', icon: TrendingUp },
+  notifications: { label: 'Notifications', icon: Bell }
 };
 
-const INVESTING_TABS = new Set<Exclude<NavTab, 'settings'>>([
+const INVESTING_TABS = new Set<Exclude<NavTab, 'settings' | 'notifications'>>([
   'overview', 'analytics', 'pies', 'watchlist', 'dividends', 'cashflow', 'orders', 'tax', 'calendar', 'news', 'macro', 'goals', 'rebalancer', 'simulator'
 ]);
 
@@ -1433,7 +1435,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <ExpandingSection open={group.open}>
                   <div className="mt-1 pl-2 space-y-1 border-l border-slate-200/80 dark:border-[#1e222d] ml-3">
                     {visibleItems.map((tabId) => {
-                      const meta = TAB_META[tabId as Exclude<NavTab, 'settings'>];
+                      const meta = TAB_META[tabId as Exclude<NavTab, 'settings' | 'notifications'>];
                       if (!meta) return null;
                       const Icon = meta.icon;
                       const active = activeTab === tabId;

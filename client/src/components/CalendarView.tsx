@@ -151,18 +151,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
             type="button"
             onClick={() => {
               hapticTap();
-              void loadEvents();
-            }}
-            aria-label="Refresh Calendar"
-            className="relative h-10 w-10 rounded-full flex items-center justify-center text-slate-700 dark:text-zinc-200 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden"
-          >
-            <LiquidGlassLayer variant="dock" className="rounded-full" />
-            <RefreshCw className={`relative z-10 w-4 h-4 ${loading ? 'animate-spin text-sky-500' : ''}`} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              hapticTap();
               setViewMode((m) => (m === 'TIMELINE' ? 'MONTH' : 'TIMELINE'));
             }}
             aria-label="Switch Calendar View"
@@ -233,14 +221,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
             onChange={setFilter}
             options={FILTERS}
           />
-
-          <button
-            onClick={loadEvents}
-            title="Refresh calendar"
-            className="h-8 w-8 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300 flex items-center justify-center transition active:scale-[0.98] cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-sky-500' : ''}`} />
-          </button>
 
           <div className="relative" ref={settingsRef}>
             <button

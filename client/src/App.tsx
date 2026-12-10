@@ -59,8 +59,9 @@ const GoalsView = lazy(() => import('./components/GoalsView').then((m) => ({ def
 const FinancesView = lazy(() => import('./components/FinancesView').then((m) => ({ default: m.FinancesView })));
 const CryptoView = lazy(() => import('./components/CryptoView').then((m) => ({ default: m.CryptoView })));
 const RealEstateView = lazy(() => import('./components/RealEstateView').then((m) => ({ default: m.RealEstateView })));
+const NotificationsView = lazy(() => import('./components/NotificationsView').then((m) => ({ default: m.NotificationsView })));
 
-const VALID_TABS: NavTab[] = ['overview', 'analytics', 'pies', 'watchlist', 'dividends', 'cashflow', 'orders', 'tax', 'calendar', 'goals', 'news', 'macro', 'rebalancer', 'simulator', 'fin_overview', 'fin_transactions', 'fin_household', 'fin_savings', 'fin_debt', 'crypto_overview', 'crypto_holdings', 'crypto_staking', 're_overview', 're_properties', 're_cashflow', 'settings'];
+const VALID_TABS: NavTab[] = ['overview', 'analytics', 'pies', 'watchlist', 'dividends', 'cashflow', 'orders', 'tax', 'calendar', 'goals', 'news', 'macro', 'rebalancer', 'simulator', 'fin_overview', 'fin_transactions', 'fin_household', 'fin_savings', 'fin_debt', 'crypto_overview', 'crypto_holdings', 'crypto_staking', 're_overview', 're_properties', 're_cashflow', 'notifications', 'settings'];
 
 function TerminalApp() {
   const [workspace, setWorkspace] = useState<TerminalWorkspace>(() => {
@@ -648,14 +649,15 @@ function TerminalApp() {
   }, []);
 
   const handleSwitchWorkspace = (ws: TerminalWorkspace) => {
+    setMobileMenuOpen(false);
     setSelectedStockStack([]);
     setSelectedPieId(null);
     setWorkspace(ws);
-    if (ws === 'finances' && !activeTab.startsWith('fin_') && activeTab !== 'settings') {
+    if (ws === 'finances' && !activeTab.startsWith('fin_') && activeTab !== 'settings' && activeTab !== 'notifications') {
       setActiveTab('fin_overview');
-    } else if (ws === 'crypto' && !activeTab.startsWith('crypto_') && activeTab !== 'settings') {
+    } else if (ws === 'crypto' && !activeTab.startsWith('crypto_') && activeTab !== 'settings' && activeTab !== 'notifications') {
       setActiveTab('crypto_overview');
-    } else if (ws === 'realestate' && !activeTab.startsWith('re_') && activeTab !== 'settings') {
+    } else if (ws === 'realestate' && !activeTab.startsWith('re_') && activeTab !== 'settings' && activeTab !== 'notifications') {
       setActiveTab('re_overview');
     } else if (ws === 'investing' && (activeTab.startsWith('fin_') || activeTab.startsWith('crypto_') || activeTab.startsWith('re_'))) {
       setActiveTab('overview');
@@ -768,6 +770,7 @@ function TerminalApp() {
   }
 
   const handleSelectTab = (tab: NavTab) => {
+    setMobileMenuOpen(false);
     if (tab === activeTab && selectedStockStack.length === 0 && selectedPieId === null) {
       scrollPositionsRef.current[tab] = 0;
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -832,6 +835,7 @@ function TerminalApp() {
         <TopBar
           workspace={workspace}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          isMoreOpen={mobileMenuOpen}
           activeTab={activeTab}
           onSelectTab={handleSelectTab}
           freeCash={summary?.freeCash}
@@ -1059,6 +1063,14 @@ function TerminalApp() {
                     <WatchlistView
                       currency={summary.currency}
                       onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Watchlist & Alerts' }])}
+                    />
+                  )}
+                  {activeTab === 'notifications' && (
+                    <NotificationsView
+                      summary={summary}
+                      currency={summary.currency}
+                      onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Notifications' }])}
+                      onNavigate={handleSelectTab}
                     />
                   )}
                   {activeTab === 'tax' && (

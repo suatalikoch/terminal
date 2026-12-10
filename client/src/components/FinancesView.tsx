@@ -270,6 +270,8 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
   // Filters
   const [search, setSearch] = useState('');
   const [txSheetOpen, setTxSheetOpen] = useState(false);
+  const [debtSheetOpen, setDebtSheetOpen] = useState(false);
+  const [accSheetOpen, setAccSheetOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'INCOME' | 'EXPENSE'>('ALL');
   const [scopeFilter, setScopeFilter] = useState<'ALL' | 'HOUSEHOLD' | 'PERSONAL'>('ALL');
 
@@ -541,92 +543,92 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
         onSubmit={handleAddTx}
         className="hidden md:block p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3"
       >
-      <div className="flex items-center justify-between">
-        <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white flex items-center space-x-2">
-          <Plus className="w-4 h-4 text-emerald-500" />
-          <span>Add Income or Expense</span>
-        </h3>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
-        <select
-          value={txType}
-          onChange={(e) => {
-            const nextType = e.target.value as 'INCOME' | 'EXPENSE';
-            setTxType(nextType);
-            setTxCategory(nextType === 'INCOME' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]);
-          }}
-          className="lg:col-span-2 px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-        >
-          <option value="EXPENSE">Expense</option>
-          <option value="INCOME">Income</option>
-        </select>
-
-        <select
-          value={txScope}
-          onChange={(e) => setTxScope(e.target.value as 'HOUSEHOLD' | 'PERSONAL')}
-          className="lg:col-span-2 px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-        >
-          <option value="HOUSEHOLD">Household</option>
-          <option value="PERSONAL">Personal</option>
-        </select>
-
-        <select
-          value={txCategory}
-          onChange={(e) => setTxCategory(e.target.value)}
-          className="lg:col-span-2 px-2.5 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-        >
-          {(txType === 'INCOME' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
-
-        <input
-          type="text"
-          value={txDesc}
-          onChange={(e) => setTxDesc(e.target.value)}
-          placeholder="Description (e.g. Electricity)"
-          className="lg:col-span-2 px-3 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-          required
-        />
-
-        <input
-          type="number"
-          step="0.01"
-          min="0.01"
-          value={txAmount}
-          onChange={(e) => setTxAmount(e.target.value)}
-          placeholder={`Amount (${curr.trim()})`}
-          className="lg:col-span-1 px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-          required
-        />
-
-        <div className="lg:col-span-3 flex items-center space-x-2">
-          <input
-            type="date"
-            value={txDate}
-            onChange={(e) => setTxDate(e.target.value)}
-            className="flex-1 min-w-32 px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-          />
-          <button
-            type="submit"
-            className="px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition active:scale-[0.98] cursor-pointer shrink-0"
-          >
-            Add
-          </button>
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white flex items-center space-x-2">
+            <Plus className="w-4 h-4 text-emerald-500" />
+            <span>Add Income or Expense</span>
+          </h3>
         </div>
-      </div>
 
-      <label className="inline-flex items-center space-x-2 text-xs text-slate-600 dark:text-zinc-400 cursor-pointer">
-        <input
-          type="checkbox"
-          checked={txRecurring}
-          onChange={(e) => setTxRecurring(e.target.checked)}
-          className="rounded border-slate-300 dark:border-zinc-700"
-        />
-        <span>Monthly recurring item (rent, salary, bills, subscriptions)</span>
-      </label>
-    </form>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+          <select
+            value={txType}
+            onChange={(e) => {
+              const nextType = e.target.value as 'INCOME' | 'EXPENSE';
+              setTxType(nextType);
+              setTxCategory(nextType === 'INCOME' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]);
+            }}
+            className="lg:col-span-2 px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+          >
+            <option value="EXPENSE">Expense</option>
+            <option value="INCOME">Income</option>
+          </select>
+
+          <select
+            value={txScope}
+            onChange={(e) => setTxScope(e.target.value as 'HOUSEHOLD' | 'PERSONAL')}
+            className="lg:col-span-2 px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+          >
+            <option value="HOUSEHOLD">Household</option>
+            <option value="PERSONAL">Personal</option>
+          </select>
+
+          <select
+            value={txCategory}
+            onChange={(e) => setTxCategory(e.target.value)}
+            className="lg:col-span-2 px-2.5 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+          >
+            {(txType === 'INCOME' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+
+          <input
+            type="text"
+            value={txDesc}
+            onChange={(e) => setTxDesc(e.target.value)}
+            placeholder="Description (e.g. Electricity)"
+            className="lg:col-span-2 px-3 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+            required
+          />
+
+          <input
+            type="number"
+            step="0.01"
+            min="0.01"
+            value={txAmount}
+            onChange={(e) => setTxAmount(e.target.value)}
+            placeholder={`Amount (${curr.trim()})`}
+            className="lg:col-span-1 px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+            required
+          />
+
+          <div className="lg:col-span-3 flex items-center space-x-2">
+            <input
+              type="date"
+              value={txDate}
+              onChange={(e) => setTxDate(e.target.value)}
+              className="flex-1 min-w-32 px-2.5 py-2 rounded-lg text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
+            />
+            <button
+              type="submit"
+              className="px-3.5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition active:scale-[0.98] cursor-pointer shrink-0"
+            >
+              Add
+            </button>
+          </div>
+        </div>
+
+        <label className="inline-flex items-center space-x-2 text-xs text-slate-600 dark:text-zinc-400 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={txRecurring}
+            onChange={(e) => setTxRecurring(e.target.checked)}
+            className="rounded border-slate-300 dark:border-zinc-700"
+          />
+          <span>Monthly recurring item (rent, salary, bills, subscriptions)</span>
+        </label>
+      </form>
     </>
   );
 
@@ -993,11 +995,10 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                       </span>
                     </td>
                     <td className="py-2.5 px-4">
-                      <span className={`px-2 py-0.5 rounded text-[0.625rem] font-mono ${
-                        t.scope === 'HOUSEHOLD'
-                          ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400'
-                          : 'bg-slate-100 text-slate-600 dark:bg-[#1a1e28] dark:text-zinc-300'
-                      }`}>
+                      <span className={`px-2 py-0.5 rounded text-[0.625rem] font-mono ${t.scope === 'HOUSEHOLD'
+                        ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400'
+                        : 'bg-slate-100 text-slate-600 dark:bg-[#1a1e28] dark:text-zinc-300'
+                        }`}>
                         {t.scope}
                       </span>
                     </td>
@@ -1034,9 +1035,47 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
       seenBills.add(key);
       return true;
     });
+    const totalBudgeted = budgets.reduce((s, b) => s + b.monthlyLimit, 0);
+    const totalBudgetSpent = budgets.reduce((s, b) => s + (stats.catMap.get(b.category) || 0), 0);
+    const recurringTotal = recurringBills.reduce((s, b) => s + b.amount, 0);
+
     return (
       <div className="space-y-4">
-        <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
+        {/* Mobile-Only iOS Large Title + Peek Summary */}
+        <div className="md:hidden px-1 pt-1 space-y-3">
+          <div>
+            <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+              Household
+            </h1>
+            <p className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-0.5">
+              Budgets &amp; Recurring &bull; {currentYm}
+            </p>
+          </div>
+
+          <div className="apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Spent / Limit</div>
+              <div className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums privacy-mask">
+                {fmt(totalBudgetSpent)}
+              </div>
+              <div className="text-[0.625rem] font-mono text-slate-400 truncate privacy-mask">of {fmt(totalBudgeted)}</div>
+            </div>
+            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Remaining</div>
+              <div className={`text-base font-bold font-mono mt-1 tabular-nums privacy-mask ${totalBudgeted - totalBudgetSpent >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                {fmt(totalBudgeted - totalBudgetSpent)}
+              </div>
+            </div>
+            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Recurring Bills</div>
+              <div className="text-base font-bold font-mono text-rose-500 mt-1 tabular-nums privacy-mask">
+                {fmt(recurringTotal)}/mo
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-5 rounded-2xl sm:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white flex items-center space-x-2">
               <Home className="w-4 h-4 text-emerald-500" />
@@ -1173,8 +1212,132 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
 
     return (
       <div className="space-y-4">
-        {/* KPI Row */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Mobile-Only iOS Large Title + Floating Liquid Glass + Button & Peek Strip */}
+        <div className="md:hidden px-1 pt-1 space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+                Debt &amp; Loans
+              </h1>
+              <div className="text-[2rem] leading-none font-bold font-mono tracking-tight text-rose-600 dark:text-rose-400 tabular-nums privacy-mask mt-2">
+                {fmt(totalDebtBalance)}
+              </div>
+              <div className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-1">
+                {payoffLabel} &bull; {weightedApr}% avg APR
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                hapticTap();
+                setDebtSheetOpen(true);
+              }}
+              aria-label="Add Loan"
+              className="relative h-10 w-10 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden shrink-0 mt-1"
+            >
+              <LiquidGlassLayer variant="dock" className="rounded-full" />
+              <Plus className="relative z-10 w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Monthly Pay</div>
+              <div className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums privacy-mask">
+                {fmt(totalMinPayments + extraMonthly)}
+              </div>
+            </div>
+            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Interest Saved</div>
+              <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums privacy-mask">
+                {fmt(interestSaved)}
+              </div>
+            </div>
+            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Time Saved</div>
+              <div className="text-base font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 tabular-nums">
+                {monthsSaved} mos
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <GlassPopover
+          open={debtSheetOpen}
+          onClose={() => setDebtSheetOpen(false)}
+          title="Add Loan or Mortgage"
+          contentClassName="space-y-3"
+        >
+          <form
+            onSubmit={(e) => {
+              handleAddDebt(e);
+              setDebtSheetOpen(false);
+            }}
+            className="space-y-2.5"
+          >
+            <input
+              type="text"
+              value={debtName}
+              onChange={(e) => setDebtName(e.target.value)}
+              placeholder="Loan name (e.g. Mortgage)"
+              className="w-full px-3 py-2.5 rounded-xl text-xs border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+              required
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={debtType}
+                onChange={(e) => setDebtType(e.target.value as DebtItem['type'])}
+                className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+              >
+                <option value="MORTGAGE">Mortgage</option>
+                <option value="AUTO">Auto Loan</option>
+                <option value="CREDIT_CARD">Credit Card</option>
+                <option value="PERSONAL">Personal Loan</option>
+              </select>
+              <input
+                type="number"
+                step="0.01"
+                min="1"
+                value={debtBalance}
+                onChange={(e) => setDebtBalance(e.target.value)}
+                placeholder={`Balance (${curr.trim()})`}
+                className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={debtApr}
+                onChange={(e) => setDebtApr(e.target.value)}
+                placeholder="APR %"
+                className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+                required
+              />
+              <input
+                type="number"
+                step="0.01"
+                min="1"
+                value={debtMinPay}
+                onChange={(e) => setDebtMinPay(e.target.value)}
+                placeholder={`Min/mo (${curr.trim()})`}
+                className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+                required
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-emerald-500 text-white text-sm font-semibold active:scale-[0.98] transition cursor-pointer"
+            >
+              Add Loan
+            </button>
+          </form>
+        </GlassPopover>
+
+        {/* Desktop KPI Row (Unchanged) */}
+        <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
             <div className="flex items-center justify-between text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
               <span>Total Debt Balance</span>
@@ -1314,10 +1477,10 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
           </div>
         </div>
 
-        {/* Add Loan / Mortgage Form */}
+        {/* Desktop Add Loan / Mortgage Form (Unchanged) */}
         <form
           onSubmit={handleAddDebt}
-          className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
+          className="hidden md:grid p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
         >
           <input
             type="text"
@@ -1375,8 +1538,32 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
           </button>
         </form>
 
-        {/* Active Loans List */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Mobile Inset-Grouped Loans (Swipe-to-Delete) */}
+        <div className="md:hidden rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
+          {debts.map((d) => (
+            <SwipeToDeleteRow key={d.id} onDelete={() => setDebts((prev) => prev.filter((item) => item.id !== d.id))}>
+              <div className="px-3.5 py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[0.8125rem] font-semibold text-slate-900 dark:text-white truncate">{d.name}</span>
+                    <span className="text-[0.625rem] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#1a1e28] text-slate-500 dark:text-zinc-400 shrink-0">
+                      {d.type.replace('_', ' ')}
+                    </span>
+                  </div>
+                  <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">
+                    {d.apr}% APR &bull; <span className="privacy-mask">{fmt(d.minPayment)}/mo</span>
+                  </div>
+                </div>
+                <div className="text-[0.8125rem] font-bold font-mono text-rose-500 tabular-nums privacy-mask shrink-0">
+                  {fmt(d.balance)}
+                </div>
+              </div>
+            </SwipeToDeleteRow>
+          ))}
+        </div>
+
+        {/* Desktop Active Loans List (Unchanged) */}
+        <div className="hidden md:grid grid-cols-1 md:grid-cols-2 gap-4">
           {debts.map((d) => (
             <div key={d.id} className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex items-center justify-between">
               <div className="space-y-1">
@@ -1412,7 +1599,111 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
   // ─── SAVINGS & NET WORTH TAB ───────────────────────────────────────────────
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+      {/* Mobile-Only Apple Wallet Net Worth Hero + Floating + Button & Peek Strip */}
+      <div className="md:hidden px-1 pt-1 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-slate-900 dark:text-white">
+              Savings &amp; Net Worth
+            </h1>
+            <div className="text-[2rem] leading-none font-bold font-mono tracking-tight text-slate-900 dark:text-white tabular-nums privacy-mask mt-2">
+              {fmt(stats.netWorth)}
+            </div>
+            <div className="text-xs font-mono text-slate-500 dark:text-zinc-400 mt-1">
+              {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'} &bull; Swipe left to delete
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap();
+              setAccSheetOpen(true);
+            }}
+            aria-label="Add Account"
+            className="relative h-10 w-10 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden shrink-0 mt-1"
+          >
+            <LiquidGlassLayer variant="dock" className="rounded-full" />
+            <Plus className="relative z-10 w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Cash &amp; Savings</div>
+            <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums privacy-mask">
+              {fmt(stats.cashAssets)}
+            </div>
+          </div>
+          <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Investing Live</div>
+            <div className="text-base font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 tabular-nums privacy-mask">
+              {fmt(investingTotalValue)}
+            </div>
+          </div>
+          {stats.totalDebt > 0 && (
+            <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Total Debt</div>
+              <div className="text-base font-bold font-mono text-rose-500 mt-1 tabular-nums privacy-mask">
+                -{fmt(stats.totalDebt)}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <GlassPopover
+        open={accSheetOpen}
+        onClose={() => setAccSheetOpen(false)}
+        title="Add Savings or Cash Account"
+        contentClassName="space-y-3"
+      >
+        <form
+          onSubmit={(e) => {
+            handleAddAccount(e);
+            setAccSheetOpen(false);
+          }}
+          className="space-y-2.5"
+        >
+          <input
+            type="text"
+            value={accName}
+            onChange={(e) => setAccName(e.target.value)}
+            placeholder="Account name (e.g. Emergency Vault)"
+            className="w-full px-3 py-2.5 rounded-xl text-xs border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+            required
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              value={accType}
+              onChange={(e) => setAccType(e.target.value as FinanceAccount['type'])}
+              className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+            >
+              <option value="CHECKING">Checking</option>
+              <option value="SAVINGS">Savings</option>
+              <option value="EMERGENCY">Emergency Fund</option>
+              <option value="DEBT">Debt / Loan</option>
+            </select>
+            <input
+              type="number"
+              step="0.01"
+              value={accBalance}
+              onChange={(e) => setAccBalance(e.target.value)}
+              placeholder={`Balance (${curr.trim()})`}
+              className="px-3 py-2.5 rounded-xl text-xs font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
+              required
+            />
+          </div>
+          <button
+            type="submit"
+            className="w-full py-2.5 rounded-xl bg-emerald-500 text-white text-sm font-semibold active:scale-[0.98] transition cursor-pointer"
+          >
+            Add Account
+          </button>
+        </form>
+      </GlassPopover>
+
+      {/* Desktop KPI Strip (Unchanged) */}
+      <div className="hidden md:grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
           <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Cash &amp; Savings Accounts</div>
           <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 sm:mt-1.5 truncate privacy-mask">{fmt(stats.cashAssets)}</div>
@@ -1432,7 +1723,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
 
       <form
         onSubmit={handleAddAccount}
-        className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs grid grid-cols-1 sm:grid-cols-4 gap-3"
+        className="hidden md:grid p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs grid-cols-1 sm:grid-cols-4 gap-3"
       >
         <input
           type="text"
@@ -1469,7 +1760,25 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
         </button>
       </form>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      {/* Mobile Inset-Grouped Accounts (Swipe-to-Delete) */}
+      <div className="md:hidden rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
+        {accounts.map((acc) => (
+          <SwipeToDeleteRow key={acc.id} onDelete={() => setAccounts((prev) => prev.filter((a) => a.id !== acc.id))}>
+            <div className="px-3.5 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[0.8125rem] font-semibold text-slate-900 dark:text-white truncate">{acc.name}</div>
+                <div className="text-[0.625rem] font-mono uppercase text-slate-400 mt-0.5">{acc.type}</div>
+              </div>
+              <div className={`text-[0.8125rem] font-bold font-mono tabular-nums privacy-mask shrink-0 ${acc.type === 'DEBT' ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                {acc.type === 'DEBT' ? '-' : ''}{fmt(acc.balance)}
+              </div>
+            </div>
+          </SwipeToDeleteRow>
+        ))}
+      </div>
+
+      {/* Desktop Accounts Grid (Unchanged) */}
+      <div className="hidden md:grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {accounts.map((acc) => (
           <div key={acc.id} className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex items-center justify-between">
             <div>
