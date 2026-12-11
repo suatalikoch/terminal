@@ -1,10 +1,8 @@
 import React from 'react';
-import { ArrowRight, Moon, Settings, Sun, Terminal as TerminalIcon } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
+import { ArrowRight, Settings, Terminal as TerminalIcon } from 'lucide-react';
 import { NavTab } from './Sidebar';
 import { LiquidGlassLayer } from './LiquidGlass';
 import { SegmentedControl } from './SegmentedControl';
-import { MorphIcon } from './AppleMotion';
 import { useConsent } from '../context/ConsentContext';
 
 export type WebsitePage = 'home' | 'docs' | 'changelog' | 'privacy' | 'terms' | 'cookies' | 'refunds';
@@ -28,7 +26,6 @@ export const WebsiteLayout: React.FC<WebsiteLayoutProps> = ({
   onEnter,
   children
 }) => {
-  const { resolvedTheme, toggleTheme } = useTheme();
   const { openPreferences } = useConsent();
   const activeNavTab: 'home' | 'docs' | 'changelog' =
     currentPage === 'docs' || currentPage === 'changelog' ? currentPage : 'home';
@@ -46,18 +43,20 @@ export const WebsiteLayout: React.FC<WebsiteLayoutProps> = ({
       >
         Skip to main content
       </a>
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-40 h-14 ios-safe-topbar px-4 sm:px-8 flex items-center justify-between bg-transparent border-b border-slate-200/40 dark:border-white/[0.08] overflow-hidden">
-        <LiquidGlassLayer variant="bar" />
+      {/* Top Navigation: Floating Liquid Glass pills on mobile, clean solid bar on desktop */}
+      <header className="sticky top-0 z-40 ios-safe-topbar md:h-14 px-3 sm:px-8 flex items-center justify-between gap-2 bg-transparent md:bg-white/90 md:dark:bg-[#0b0c10]/90 md:backdrop-blur-md md:border-b md:border-slate-200/80 md:dark:border-[#1e222d] pointer-events-none md:pointer-events-auto">
         <button
           type="button"
           onClick={() => handleNavClick('home')}
-          className="relative z-10 flex items-center space-x-2.5 cursor-pointer hover:opacity-85 transition"
+          className="pointer-events-auto relative h-12 px-4 md:h-auto md:px-0 rounded-full md:rounded-none shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] md:shadow-none flex items-center space-x-2.5 cursor-pointer hover:opacity-85 transition overflow-hidden"
         >
-          <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/25 text-sky-500 flex items-center justify-center">
-            <TerminalIcon className="w-4 h-4" />
+          <span className="md:hidden">
+            <LiquidGlassLayer variant="dock" className="rounded-full" />
+          </span>
+          <div className="relative z-10 w-6 h-6 md:w-8 md:h-8 rounded-lg bg-sky-500/15 border border-sky-500/25 text-sky-500 flex items-center justify-center">
+            <TerminalIcon className="w-3.5 h-3.5 md:w-4 md:h-4" />
           </div>
-          <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">
+          <span className="relative z-10 text-sm font-bold tracking-tight text-slate-900 dark:text-white">
             Terminal
           </span>
         </button>
@@ -70,21 +69,7 @@ export const WebsiteLayout: React.FC<WebsiteLayoutProps> = ({
           />
         </div>
 
-        <div className="relative z-10 flex items-center space-x-2">
-          <button
-            onClick={toggleTheme}
-            title={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            aria-label={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="h-8 w-8 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300 flex items-center justify-center cursor-pointer"
-          >
-            <MorphIcon
-              active={resolvedTheme === 'dark'}
-              activeIcon={<Sun className="w-3.5 h-3.5 text-amber-400" />}
-              inactiveIcon={<Moon className="w-3.5 h-3.5" />}
-              className="w-3.5 h-3.5"
-            />
-          </button>
-
+        <div className="pointer-events-auto relative z-10 flex items-center space-x-2">
           <button
             onClick={() => onEnter('settings')}
             className="hidden sm:inline-flex h-8 px-3 rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white text-xs font-medium items-center space-x-1.5 cursor-pointer"
@@ -96,16 +81,29 @@ export const WebsiteLayout: React.FC<WebsiteLayoutProps> = ({
           <button
             onClick={() => onEnter('overview')}
             data-magnetic="true"
-            className="h-8 px-3.5 rounded-lg bg-sky-500 text-white font-semibold text-xs inline-flex items-center space-x-1.5 hover:opacity-95 cursor-pointer"
+            className="relative h-12 md:h-8 px-4 md:px-3.5 rounded-full md:rounded-lg bg-transparent md:bg-sky-500 text-white font-semibold text-xs inline-flex items-center space-x-1.5 shadow-[0_12px_32px_-8px_rgba(14,165,233,0.55)] md:shadow-none hover:opacity-95 active:scale-[0.95] transition cursor-pointer overflow-hidden"
           >
-            <span>Open Terminal</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <span className="md:hidden">
+              <LiquidGlassLayer
+                variant="pill"
+                optics={{
+                  tintDark: 'rgba(14, 165, 233, 0.72)',
+                  tintLight: 'rgba(14, 165, 233, 0.82)',
+                  specular: 1.15
+                }}
+                className="rounded-full"
+              />
+            </span>
+            <span className="relative z-10 inline-flex items-center space-x-1.5">
+              <span>Open Terminal</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </span>
           </button>
         </div>
       </header>
 
-      {/* Mobile Sub-Nav */}
-      <div className="md:hidden px-4 py-2 border-b border-slate-200/80 dark:border-[#1e222d] bg-white/60 dark:bg-[#0b0c10]/60 flex items-center justify-center">
+      {/* Mobile Sub-Nav (Floating Glass SegmentedControl without blocky border bar) */}
+      <div className="md:hidden px-3 pt-1 pb-2 flex items-center justify-center">
         <SegmentedControl
           size="xs"
           value={activeNavTab}
