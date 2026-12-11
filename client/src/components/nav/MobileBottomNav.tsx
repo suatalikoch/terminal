@@ -171,8 +171,13 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     if (meta?.moved && commit) {
       const targetIdx = currentDrag ? currentDrag.hoverIdx : meta.lastIdx;
       if (targetIdx >= moreSlotIdx) {
-        hapticTap();
-        onSetDrawerOpen(true);
+        if (drawerOpen) {
+          hapticTap();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          hapticSelection();
+          onSetDrawerOpen(true);
+        }
       } else {
         const targetId = primaryTabs[targetIdx]?.id;
         if (targetId) {
@@ -198,7 +203,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <>
       {/* iOS 26 Liquid Glass 4-Tab Pill + Detached Circular Search Button */}
-      <div className="md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] sm:max-w-md mx-auto z-50 flex items-center gap-2.5">
+      <div className="md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] z-50 flex items-center gap-2.5">
         <nav
           ref={navRef}
           aria-label="Primary navigation"
@@ -306,11 +311,17 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             ref={(el) => {
               buttonRefs.current[moreSlotIdx] = el;
             }}
+            aria-current={drawerOpen ? 'page' : undefined}
             aria-expanded={drawerOpen}
             onClick={() => {
               if (suppressClickRef.current) return;
-              hapticTap();
-              onSetDrawerOpen(!drawerOpen);
+              if (drawerOpen) {
+                hapticTap();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              } else {
+                hapticSelection();
+                onSetDrawerOpen(true);
+              }
             }}
             className={`relative z-10 flex flex-col items-center justify-center min-h-[44px] py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-200 active:scale-95 select-none cursor-pointer ${
               highlightedIdx === moreSlotIdx

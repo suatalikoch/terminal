@@ -1,19 +1,23 @@
 import React from 'react';
 import { Wallet, TrendingUp, TrendingDown, Coins, Shield, ArrowUpRight, ArrowDownRight } from 'lucide-react';
-import { PortfolioSummary } from '../types';
+import { PortfolioSummary, PerformancePoint } from '../types';
 import { AnimatedNumber } from './AppleMotion';
 import { MetricCard } from './MetricCard';
 
 interface MetricsCardsProps {
   summary: PortfolioSummary;
+  scrubPoint?: PerformancePoint | null;
   onSelectStock?: (ticker: string) => void;
 }
 
-export const MetricsCards: React.FC<MetricsCardsProps> = React.memo(({ summary, onSelectStock }) => {
+export const MetricsCards: React.FC<MetricsCardsProps> = React.memo(({ summary, scrubPoint, onSelectStock }) => {
   const curr =
     summary.currency === 'EUR' ? '€' : summary.currency === 'USD' ? '$' : summary.currency === 'GBP' ? '£' : `${summary.currency} `;
   const fmt = (n: number) => `${curr}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const isGain = summary.totalPpl >= 0;
+  const heroVal = scrubPoint ? scrubPoint.portfolioValue : summary.totalValue;
+  const heroPpl = scrubPoint ? scrubPoint.unrealizedPpl : summary.totalPpl;
+  const heroPct = scrubPoint ? scrubPoint.portfolioReturnPercent : summary.totalReturnPercent;
+  const isGain = heroPpl >= 0;
 
   return (
     <div className="space-y-3 sm:space-y-4">
@@ -24,7 +28,7 @@ export const MetricsCards: React.FC<MetricsCardsProps> = React.memo(({ summary, 
             Portfolio
           </div>
           <div className="text-[2rem] font-bold font-mono tabular-nums tracking-tight text-slate-900 dark:text-white leading-tight pt-1 privacy-mask">
-            <AnimatedNumber value={summary.totalValue} format={fmt} />
+            {scrubPoint ? fmt(heroVal) : <AnimatedNumber value={summary.totalValue} format={fmt} />}
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs font-mono">
             <span
@@ -34,14 +38,29 @@ export const MetricsCards: React.FC<MetricsCardsProps> = React.memo(({ summary, 
                   : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
               }`}
             >
-              <AnimatedNumber value={summary.totalPpl} format={(n) => `${n >= 0 ? '+' : ''}${fmt(n)}`} />
-              <span>
-                (<AnimatedNumber value={summary.totalReturnPercent} format={(n) => `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`} />)
+              {scrubPoint ? (
+                <>
+                  <span>{`${heroPpl >= 0 ? '+' : ''}${fmt(heroPpl)}`}</span>
+                  <span>({`${heroPct >= 0 ? '+' : ''}${heroPct.toFixed(2)}%`})</span>
+                </>
+              ) : (
+                <>
+                  <AnimatedNumber value={summary.totalPpl} format={(n) => `${n >= 0 ? '+' : ''}${fmt(n)}`} />
+                  <span>
+                    (<AnimatedNumber value={summary.totalReturnPercent} format={(n) => `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`} />)
+                  </span>
+                </>
+              )}
+            </span>
+            {scrubPoint ? (
+              <span className="text-[0.6875rem] font-semibold text-sky-600 dark:text-sky-400 tabular-nums">
+                {scrubPoint.date}
               </span>
-            </span>
-            <span className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 privacy-mask">
-              on <AnimatedNumber value={summary.investedValue} format={fmt} /> &bull; {summary.positionsCount} holdings
-            </span>
+            ) : (
+              <span className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 privacy-mask">
+                on <AnimatedNumber value={summary.investedValue} format={fmt} /> &bull; {summary.positionsCount} holdings
+              </span>
+            )}
           </div>
         </div>
 

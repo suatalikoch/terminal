@@ -338,7 +338,7 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
 
       {/* Treemap Canvas */}
       <div
-        className="relative w-full h-[280px] sm:h-[430px] rounded-xl bg-slate-50 dark:bg-[#08090c] border border-slate-200/80 dark:border-[#1a1e28] overflow-hidden p-1 sm:p-1.5"
+        className="relative w-full h-[380px] sm:h-[460px] rounded-xl bg-slate-50 dark:bg-[#08090c] border border-slate-200/80 dark:border-[#1a1e28] overflow-hidden p-1 sm:p-1.5"
         onMouseLeave={() => setHovered(null)}
         onMouseMove={(e) => {
           const bounds = e.currentTarget.getBoundingClientRect();
@@ -369,10 +369,14 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
 
                 <div className="relative flex-1 w-full">
                   {tiles.map(({ item: pos, rect: tRect }) => {
-                    const approxArea = (rect.w * rect.h * tRect.w * tRect.h) / 10000;
-                    const isLarge = approxArea > 4.2;
-                    const isMedium = approxArea > 1.6;
-                    const isTiny = approxArea < 0.7;
+                    const approxW = (rect.w * tRect.w) / 100;
+                    const approxH = (rect.h * tRect.h) / 100;
+                    const approxArea = approxW * approxH;
+                    const isLarge = approxArea > 4.2 && approxH >= 18 && approxW >= 16;
+                    const isMedium = approxArea > 1.6 && approxH >= 8 && approxW >= 7;
+                    const isTiny = approxArea < 0.7 || approxH < 5.5 || approxW < 5.5;
+                    const showLogo = approxH >= 15 && approxW >= 11 && (isLarge || isMedium);
+                    const isShortRow = !showLogo && approxH < 12 && approxW >= 16;
                     const cleanSym = pos.ticker
                       .replace(/_US_EQ$/i, '')
                       .replace(/[a-z]?_EQ$/i, '')
@@ -394,17 +398,19 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
                         className="absolute p-0.5"
                       >
                         <div
-                          className={`w-full h-full rounded-md border backdrop-blur-xs flex flex-col items-center justify-center text-center px-1 overflow-hidden transition-all duration-150 hover:brightness-110 hover:z-10 cursor-pointer ${getTileStyle(
+                          className={`w-full h-full rounded-md border backdrop-blur-xs flex ${
+                            isShortRow ? 'flex-row gap-1.5' : 'flex-col'
+                          } items-center justify-center text-center px-1 overflow-hidden transition-all duration-150 hover:brightness-110 hover:z-10 cursor-pointer ${getTileStyle(
                             pct
                           )}`}
                         >
-                          {isLarge && (
+                          {showLogo && isLarge && (
                             <div className="mb-1.5 scale-90 sm:scale-100">
                               <HoldingLogo ticker={pos.ticker} logoUrl={pos.logoUrl} name={pos.name} />
                             </div>
                           )}
 
-                          {!isLarge && isMedium && (
+                          {showLogo && !isLarge && isMedium && (
                             <div className="mb-1 scale-75">
                               <HoldingLogo ticker={pos.ticker} logoUrl={pos.logoUrl} name={pos.name} />
                             </div>
@@ -422,7 +428,7 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
 
                           {isMedium && (
                             <div
-                              className={`font-mono font-semibold leading-tight mt-0.5 ${
+                              className={`font-mono font-semibold leading-tight ${isShortRow ? '' : 'mt-0.5'} ${
                                 isLarge ? 'text-[0.6875rem]' : 'text-[0.625rem]'
                               } ${
                                 gain ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'

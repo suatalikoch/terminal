@@ -170,7 +170,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
     return (
       <div className="space-y-4">
         {/* Mobile-Only Apple Stocks Floating Circular Controls */}
-        <div className="md:hidden -mt-3 sm:-mt-6 sticky top-0 z-30 ios-safe-topbar flex items-center justify-between gap-2 pointer-events-none">
+        <div className="md:hidden -mt-3 sm:-mt-6 sticky top-0 z-30 ios-safe-topbar ios-safe-topbar-flush flex items-center justify-between gap-2 pointer-events-none">
           <button
             type="button"
             onClick={() => {

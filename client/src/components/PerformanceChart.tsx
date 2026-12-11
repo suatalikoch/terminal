@@ -26,6 +26,7 @@ import { downloadCsv } from '../utils/exportUtils';
 
 interface PerformanceChartProps {
   summary: PortfolioSummary;
+  onScrubChange?: (point: PerformancePoint | null) => void;
 }
 
 type TimeRange = '1D' | '1W' | '1M' | '3M' | '6M' | 'YTD' | '1Y' | 'MAX';
@@ -34,7 +35,7 @@ type DisplayMode = 'PERCENT' | 'VALUE';
 
 const RANGES: TimeRange[] = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', 'MAX'];
 
-export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ summary }) => {
+export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ summary, onScrubChange }) => {
   const isMobile = useIsMobile();
   const [range, setRange] = useState<TimeRange>(() => {
     const saved = localStorage.getItem('p212_chart_range') as TimeRange | null;
@@ -110,6 +111,9 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
 
   useEffect(() => {
     localStorage.setItem('p212_chart_range', range);
+    setScrubPoint(null);
+    lastScrubDateRef.current = null;
+    onScrubChange?.(null);
     let cancelled = false;
     setLoading(true);
     ApiService.getPerformance(range)
@@ -207,41 +211,53 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
       : 'text-rose-600 dark:text-rose-400';
 
     return (
-      <GlassTooltipCard className="p-3.5 min-w-[230px]" contentClassName="space-y-1.5">
+      <GlassTooltipCard
+        className="p-2 md:p-3.5 min-w-[160px] md:min-w-[230px] rounded-xl md:rounded-2xl"
+        contentClassName="space-y-0.5 md:space-y-1.5 text-[0.6875rem] md:text-xs"
+      >
         {/* Header */}
-        <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400 border-b border-slate-200/80 dark:border-zinc-800 pb-1.5 flex justify-between items-center">
+        <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400 border-b border-slate-200/80 dark:border-zinc-800 pb-1 md:pb-1.5 flex justify-between items-center">
           <span className="font-semibold text-slate-800 dark:text-zinc-200">{point.date}</span>
-          <span className="text-[0.625rem] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 dark:bg-sky-950/80 dark:text-sky-400">{range}</span>
+          <span className="hidden md:inline-block text-[0.625rem] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 dark:bg-sky-950/80 dark:text-sky-400">{range}</span>
         </div>
 
         {/* Portfolio value */}
-        <div className="flex justify-between items-center space-x-3 pt-0.5">
-          <span className="text-slate-500 dark:text-zinc-400">Valuation</span>
-          <span className="font-bold text-slate-900 dark:text-white text-sm privacy-mask">{formatCurr(point.portfolioValue)}</span>
+        <div className="flex justify-between items-center space-x-2 md:space-x-3 pt-0.5">
+          <span className="text-slate-500 dark:text-zinc-400">
+            <span className="md:hidden">Value</span>
+            <span className="hidden md:inline">Valuation</span>
+          </span>
+          <span className="font-bold text-slate-900 dark:text-white text-xs md:text-sm privacy-mask">{formatCurr(point.portfolioValue)}</span>
         </div>
 
         {/* Net deposits */}
-        <div className="flex justify-between items-center space-x-3">
-          <span className="flex items-center space-x-1.5 text-slate-500 dark:text-zinc-400">
+        <div className="flex justify-between items-center space-x-2 md:space-x-3">
+          <span className="flex items-center space-x-1 md:space-x-1.5 text-slate-500 dark:text-zinc-400">
             <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 dark:bg-cyan-400 inline-block" />
-            <span>Net Deposits</span>
+            <span>
+              <span className="md:hidden">Deposits</span>
+              <span className="hidden md:inline">Net Deposits</span>
+            </span>
           </span>
           <span className="font-semibold text-cyan-600 dark:text-cyan-300 privacy-mask">{formatCurr(netDep)}</span>
         </div>
 
         {/* Unrealized P&L */}
-        <div className="flex justify-between items-center space-x-3">
-          <span className="text-slate-500 dark:text-zinc-400">Unrealized P&amp;L</span>
+        <div className="flex justify-between items-center space-x-2 md:space-x-3">
+          <span className="text-slate-500 dark:text-zinc-400">
+            <span className="md:hidden">P&amp;L</span>
+            <span className="hidden md:inline">Unrealized P&amp;L</span>
+          </span>
           <span className={`font-bold privacy-mask ${colorPct(unrealized)}`}>
             {pctSign(unrealized)}{formatCurr(unrealized)}{' '}
-            <span className="text-[0.625rem] font-normal text-slate-500 dark:text-zinc-300">
+            <span className="hidden md:inline text-[0.625rem] font-normal text-slate-500 dark:text-zinc-300">
               ({pctSign(unrealizedPct)}{unrealizedPct.toFixed(2)}%)
             </span>
           </span>
         </div>
 
         {/* Period return */}
-        <div className="flex justify-between items-center space-x-3 pt-1 border-t border-slate-200/80 dark:border-zinc-800">
+        <div className="flex justify-between items-center space-x-2 md:space-x-3 pt-0.5 md:pt-1 border-t border-slate-200/80 dark:border-zinc-800">
           <span className="text-slate-500 dark:text-zinc-400">{range} Return</span>
           <span className={`font-bold ${colorPct(portRetPct)}`}>
             {pctSign(portRetPct)}{portRetPct.toFixed(2)}%
@@ -251,21 +267,21 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
         {/* Benchmark */}
         {benchmark !== 'NONE' && (
           <>
-            <div className="flex justify-between items-center space-x-3 text-[0.6875rem] text-amber-600 dark:text-amber-400">
+            <div className="flex justify-between items-center space-x-2 md:space-x-3 text-[0.625rem] md:text-[0.6875rem] text-amber-600 dark:text-amber-400">
               <span className="flex items-center space-x-1">
                 <span className="w-1.5 h-1.5 rounded-sm bg-amber-400 inline-block" />
-                <span>{benchmark === 'SP500' ? 'S&P 500 (DCA)' : 'MSCI World (DCA)'}</span>
+                <span>{benchmark === 'SP500' ? 'S&P 500' : 'MSCI World'}<span className="hidden md:inline"> (DCA)</span></span>
               </span>
               <span>
                 {pctSign(benchmarkRetPct)}{benchmarkRetPct.toFixed(2)}%
                 {benchmarkVal > 0 && (
-                  <span className="text-slate-500 dark:text-zinc-400 ml-1 privacy-mask">({formatCurr(benchmarkVal)})</span>
+                  <span className="hidden md:inline text-slate-500 dark:text-zinc-400 ml-1 privacy-mask">({formatCurr(benchmarkVal)})</span>
                 )}
               </span>
             </div>
 
             {showLumpSum && (
-              <div className="flex justify-between items-center space-x-3 text-[0.6875rem] text-violet-600 dark:text-violet-400">
+              <div className="flex justify-between items-center space-x-2 md:space-x-3 text-[0.625rem] md:text-[0.6875rem] text-violet-600 dark:text-violet-400">
                 <span className="flex items-center space-x-1">
                   <span className="w-1.5 h-1.5 rounded-sm bg-violet-400 inline-block" />
                   <span>{benchmark === 'SP500' ? 'S&P 500 (Lump)' : 'MSCI (Lump)'}</span>
@@ -273,7 +289,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
                 <span>
                   {pctSign(lumpRetPct)}{lumpRetPct.toFixed(2)}%
                   {lumpVal > 0 && (
-                    <span className="text-slate-500 dark:text-zinc-400 ml-1 privacy-mask">({formatCurr(lumpVal)})</span>
+                    <span className="hidden md:inline text-slate-500 dark:text-zinc-400 ml-1 privacy-mask">({formatCurr(lumpVal)})</span>
                   )}
                 </span>
               </div>
@@ -389,12 +405,14 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
       if (isMobile) hapticSelection();
     }
     setScrubPoint(pt);
+    onScrubChange?.(pt);
   };
 
   const clearChartScrub = () => {
     if (lastScrubDateRef.current !== null || scrubPoint !== null) {
       lastScrubDateRef.current = null;
       setScrubPoint(null);
+      onScrubChange?.(null);
     }
   };
 
@@ -639,71 +657,68 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
       })()}
 
       {/* Mobile-Only Apple Stocks Live Scrub Readout */}
-      {data?.points?.length ? (
-        <div className="md:hidden flex items-center justify-between gap-2 min-h-[1.75rem] px-0.5 font-mono">
-          {scrubPoint ? (
-            <>
-              <div className="flex items-baseline gap-2 min-w-0">
-                <span className="text-sm font-bold text-slate-900 dark:text-white tabular-nums privacy-mask">
-                  {displayMode === 'PERCENT'
-                    ? `${scrubPoint.portfolioReturnPercent >= 0 ? '+' : ''}${scrubPoint.portfolioReturnPercent.toFixed(2)}%`
-                    : formatCurr(scrubPoint.portfolioValue)}
-                </span>
-                <span
-                  className={`text-[0.6875rem] font-semibold tabular-nums ${scrubPoint.portfolioReturnPercent >= 0
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
-                    }`}
-                >
-                  {scrubPoint.portfolioReturnPercent >= 0 ? '+' : ''}{scrubPoint.portfolioReturnPercent.toFixed(2)}%
-                </span>
-              </div>
-              <span className="text-[0.6875rem] font-semibold text-sky-600 dark:text-sky-400 tabular-nums shrink-0">
-                {scrubPoint.date}
+      <div className="md:hidden flex items-center justify-between gap-2 min-h-[1.75rem] px-0.5 font-mono">
+        {scrubPoint ? (
+          <>
+            <div className="flex items-baseline gap-2 min-w-0">
+              <span className="text-sm font-bold text-slate-900 dark:text-white tabular-nums privacy-mask">
+                {displayMode === 'PERCENT'
+                  ? `${scrubPoint.portfolioReturnPercent >= 0 ? '+' : ''}${scrubPoint.portfolioReturnPercent.toFixed(2)}%`
+                  : formatCurr(scrubPoint.portfolioValue)}
               </span>
-            </>
-          ) : (
-            <>
-              <span className="text-[0.6875rem] text-slate-400 dark:text-zinc-500">
-                Drag chart to inspect
+              <span
+                className={`text-[0.6875rem] font-semibold tabular-nums ${scrubPoint.portfolioReturnPercent >= 0
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-rose-600 dark:text-rose-400'
+                  }`}
+              >
+                {scrubPoint.portfolioReturnPercent >= 0 ? '+' : ''}{scrubPoint.portfolioReturnPercent.toFixed(2)}%
               </span>
-              <span className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 tabular-nums">
-                {range} &bull; {isReturnPositive ? '+' : ''}{data.totalReturnPercent}%
-              </span>
-            </>
-          )}
-        </div>
-      ) : null}
-
-      {/* Chart Canvas */}
-      <div
-        className="sm:h-72 w-full touch-pan-y"
-        onTouchEnd={clearChartScrub}
-        onTouchCancel={clearChartScrub}
-        onMouseLeave={clearChartScrub}
-      >
-        {loading ? (
-          <div className="h-52 sm:h-full w-full rounded-lg bg-slate-100/70 dark:bg-[#141720] animate-pulse p-4 flex flex-col justify-between">
-            <div className="flex justify-between">
-              <div className="h-3 w-24 rounded bg-slate-200 dark:bg-[#1e222d]" />
-              <div className="h-3 w-12 rounded bg-slate-200 dark:bg-[#1e222d]" />
             </div>
-            <div className="flex items-end gap-2 h-32">
-              {[35, 55, 42, 68, 52, 74, 62, 85, 78, 92, 84, 96].map((h, i) => (
-                <div key={i} className="flex-1 rounded-t bg-slate-200/80 dark:bg-[#1e222d]" style={{ height: `${h}%` }} />
-              ))}
-            </div>
-          </div>
-        ) : !data?.points?.length ? (
-          <div className="h-52 sm:h-full flex flex-col items-center justify-center text-center space-y-1.5 text-slate-500 dark:text-zinc-400 text-xs font-mono border border-dashed border-slate-200 dark:border-[#1e222d] rounded-lg">
-            <BarChart2 className="w-5 h-5 text-slate-400 dark:text-zinc-500" />
-            <span>No historical market data available for {range}.</span>
-            <span className="text-[0.625rem] text-slate-400 dark:text-zinc-500">Chart will populate as trades and market series load.</span>
-          </div>
+            <span className="text-[0.6875rem] font-semibold text-sky-600 dark:text-sky-400 tabular-nums shrink-0">
+              {scrubPoint.date}
+            </span>
+          </>
         ) : (
-          <div className="space-y-2">
-            <div className="h-52 sm:h-[272px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
+          <>
+            <span className="text-[0.6875rem] text-slate-400 dark:text-zinc-500">
+              {loading ? 'Updating…' : 'Drag chart to inspect'}
+            </span>
+            <span className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 tabular-nums">
+              {data?.points?.length ? `${range} • ${isReturnPositive ? '+' : ''}${data.totalReturnPercent}%` : range}
+            </span>
+          </>
+        )}
+      </div>
+
+      {/* Chart Canvas + Persistent Controls */}
+      <div className="space-y-2">
+        <div
+          className="h-52 sm:h-[272px] w-full touch-pan-y"
+          onTouchEnd={clearChartScrub}
+          onTouchCancel={clearChartScrub}
+          onMouseLeave={clearChartScrub}
+        >
+          {loading ? (
+            <div className="h-full w-full rounded-lg bg-slate-100/70 dark:bg-[#141720] animate-pulse p-4 flex flex-col justify-between">
+              <div className="flex justify-between">
+                <div className="h-3 w-24 rounded bg-slate-200 dark:bg-[#1e222d]" />
+                <div className="h-3 w-12 rounded bg-slate-200 dark:bg-[#1e222d]" />
+              </div>
+              <div className="flex items-end gap-2 h-32">
+                {[35, 55, 42, 68, 52, 74, 62, 85, 78, 92, 84, 96].map((h, i) => (
+                  <div key={i} className="flex-1 rounded-t bg-slate-200/80 dark:bg-[#1e222d]" style={{ height: `${h}%` }} />
+                ))}
+              </div>
+            </div>
+          ) : !data?.points?.length ? (
+            <div className="h-full flex flex-col items-center justify-center text-center space-y-1.5 text-slate-500 dark:text-zinc-400 text-xs font-mono border border-dashed border-slate-200 dark:border-[#1e222d] rounded-lg">
+              <BarChart2 className="w-5 h-5 text-slate-400 dark:text-zinc-500" />
+              <span>No historical market data available for {range}.</span>
+              <span className="text-[0.625rem] text-slate-400 dark:text-zinc-500">Chart will populate as trades and market series load.</span>
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart
                   data={data?.points || []}
                   margin={{ top: 10, right: 0, left: 0, bottom: 0 }}
@@ -902,7 +917,8 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
                   )}
                 </ComposedChart>
               </ResponsiveContainer>
-            </div>
+          )}
+        </div>
 
             {/* Mobile Apple Stocks-style Range Selector below the chart */}
             <div className="md:hidden pt-1">
@@ -918,40 +934,6 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
               />
             </div>
 
-            {/* Chart Legend */}
-            <div className="flex items-center flex-wrap gap-x-4 gap-y-1 px-1 text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400">
-              <span className="flex items-center space-x-1.5">
-                <span className="w-5 h-0.5 rounded" style={{ backgroundColor: strokeColor }} />
-                <span className="text-slate-700 dark:text-zinc-300">Portfolio</span>
-              </span>
-              {displayMode === 'VALUE' && showNetDeposits && (
-                <span className="flex items-center space-x-1.5">
-                  <span className="w-5 h-0.5 rounded border-t-2 border-dashed border-cyan-500" style={{ display: 'inline-block', background: 'transparent' }} />
-                  <span>Net Deposits</span>
-                </span>
-              )}
-              {benchmark !== 'NONE' && (
-                <span className="flex items-center space-x-1.5">
-                  <span className="w-5 h-0.5 rounded border-t-2 border-dashed border-amber-400" style={{ display: 'inline-block', background: 'transparent' }} />
-                  <span>{benchmark === 'SP500' ? 'S&P 500 (DCA)' : 'MSCI World (DCA)'}</span>
-                </span>
-              )}
-              {benchmark !== 'NONE' && showLumpSum && (
-                <span className="flex items-center space-x-1.5">
-                  <span className="w-5 h-0.5 rounded border-t-2 border-dotted border-violet-400" style={{ display: 'inline-block', background: 'transparent' }} />
-                  <span>{benchmark === 'SP500' ? 'S&P 500 (Lump)' : 'MSCI (Lump)'}</span>
-                </span>
-              )}
-              <span className="ml-auto text-[0.625rem] tabular-nums">
-                {data && displayMode === 'VALUE' && (
-                  <span>
-                    H: <span className="text-emerald-500 dark:text-emerald-400 privacy-mask">{formatCurr(data.periodHigh)}</span>
-                    {' · '}
-                    L: <span className="text-rose-500 dark:text-rose-400 privacy-mask">{formatCurr(data.periodLow)}</span>
-                  </span>
-                )}
-              </span>
-            </div>
             {/* Mobile-Only Horizontal Half-Card Peek Strip for Performance Stats */}
             <div className="md:hidden pt-1 flex flex-nowrap overflow-x-auto no-scrollbar apple-scroll-peek gap-2.5 -mx-3 px-3 pr-8 snap-x snap-mandatory">
               <div className="w-[42vw] min-w-[144px] shrink-0 snap-start p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] shadow-xs">
@@ -996,8 +978,6 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
                 </div>
               </div>
             </div>
-          </div>
-        )}
       </div>
     </div>
   );

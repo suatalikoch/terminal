@@ -192,6 +192,18 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
 
   const periodPct = market?.periodChangePercent ?? 0;
   const isPeriodPos = periodPct >= 0;
+  const firstChartPrice = useMemo(() => {
+    const pts = market?.points;
+    if (!pts?.length) return 0;
+    const first = pts.find((p) => (p.close ?? p.price ?? 0) > 0);
+    return first ? (first.close ?? first.price ?? 0) : 0;
+  }, [market?.points]);
+  const scrubPct =
+    scrubPoint && firstChartPrice > 0
+      ? ((scrubPoint.price - firstChartPrice) / firstChartPrice) * 100
+      : periodPct;
+  const displayHeroPct = scrubPoint ? scrubPct : periodPct;
+  const isDisplayHeroPos = displayHeroPct >= 0;
   const strokeColor = isPeriodPos ? '#10b981' : '#f43f5e';
   const isPplPos = (pos?.ppl ?? 0) >= 0;
 
@@ -501,7 +513,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
     <div className="space-y-4">
       {/* Mobile-Only Apple Stocks Floating Circular Controls */}
       {/* Mobile-Only iOS 26 Single Navigation Bar (replaces TopBar on StockDetailView) */}
-      <div className="md:hidden -mt-3 sm:-mt-6 sticky top-0 z-30 ios-safe-topbar flex items-center justify-between gap-2 pointer-events-none">
+      <div className="md:hidden -mt-3 sm:-mt-6 sticky top-0 z-30 ios-safe-topbar ios-safe-topbar-flush flex items-center justify-between gap-2 pointer-events-none">
         <button
           type="button"
           onClick={() => {
@@ -524,10 +536,10 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
             </span>
             <span
               className={`relative z-10 text-[0.625rem] font-mono font-semibold shrink-0 ${
-                periodPct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                isDisplayHeroPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
               }`}
             >
-              {periodPct >= 0 ? '+' : ''}{periodPct.toFixed(2)}%
+              {isDisplayHeroPos ? '+' : ''}{displayHeroPct.toFixed(2)}%
             </span>
           </div>
         )}
@@ -863,8 +875,10 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                 {displayHeroPrice > 0 ? fmt(displayHeroPrice, mktCurr) : '—'}
               </div>
               {scrubPoint ? (
-                <div className="text-xs font-semibold text-sky-600 dark:text-sky-400 tabular-nums">
-                  {scrubPoint.date}
+                <div className={`text-xs font-semibold flex items-center space-x-1.5 tabular-nums ${isDisplayHeroPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                  {isDisplayHeroPos ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
+                  <span>{isDisplayHeroPos ? '+' : ''}{displayHeroPct.toFixed(2)}%</span>
+                  <span className="text-sky-600 dark:text-sky-400">&bull; {scrubPoint.date}</span>
                 </div>
               ) : (
                 <div className={`text-xs font-semibold flex items-center space-x-1 ${isPeriodPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>

@@ -219,11 +219,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
         </button>
 
         {/* Group 1: Preferences */}
-        <div className="space-y-1.5">
-          <div className="px-3 text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
-            Preferences
-          </div>
-          <div className="rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
+        <div className="rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
             {/* Dark Mode */}
             <div className="px-3.5 py-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
@@ -320,15 +316,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
                 <ChevronRight className="w-4 h-4 text-slate-500 dark:text-zinc-400" />
               </div>
             </button>
-          </div>
         </div>
 
         {/* Group 2: Server & Diagnostics */}
-        <div className="space-y-1.5">
-          <div className="px-3 text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
-            Server &amp; Diagnostics
-          </div>
-          <div className="rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
+        <div className="rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
             {/* Backend Server URL */}
             <button
               type="button"
@@ -407,15 +398,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
                 <ChevronRight className="w-4 h-4 text-slate-500 dark:text-zinc-400" />
               </div>
             </button>
-          </div>
         </div>
 
         {/* Group 3: Data & Reset */}
-        <div className="space-y-1.5">
-          <div className="px-3 text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
-            Data &amp; Reset
-          </div>
-          <div className="rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
+        <div className="rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
             <button
               type="button"
               onClick={() => {
@@ -438,7 +424,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
               <Trash2 className="w-4 h-4 shrink-0" />
               <span>Erase Local Data</span>
             </button>
-          </div>
         </div>
 
         {/* Mobile Liquid Glass Sheets for Sub-views */}

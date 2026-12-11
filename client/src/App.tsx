@@ -33,7 +33,7 @@ import { AllocationCharts } from './components/AllocationCharts';
 import { PositionsTable } from './components/PositionsTable';
 import { NewsTickerReel } from './components/NewsTickerReel';
 import { ApiService, subscribeOfflineStatus, getOfflineStatus, OfflineStatus } from './services/api';
-import { PortfolioSummary } from './types';
+import { PortfolioSummary, PerformancePoint } from './types';
 import { exportPositionsCsv, printExecutiveReport } from './utils/exportUtils';
 
 const loadPiesView = () => import('./components/PiesView');
@@ -82,6 +82,7 @@ function TerminalApp() {
     return saved && VALID_TABS.includes(saved) ? saved : 'overview';
   });
   const [summary, setSummary] = useState<PortfolioSummary | null>(() => ApiService.getCachedPortfolio());
+  const [overviewScrubPoint, setOverviewScrubPoint] = useState<PerformancePoint | null>(null);
   const [loading, setLoading] = useState<boolean>(() => !ApiService.getCachedPortfolio());
   const [error, setError] = useState('');
   const [currencyTick, setCurrencyTick] = useState(0);
@@ -813,6 +814,7 @@ function TerminalApp() {
       return;
     }
     scrollPositionsRef.current[currentViewKey] = window.scrollY;
+    setOverviewScrubPoint(null);
     setSelectedStockStack([]);
     setSelectedPieId(null);
     setActiveTab(tab);
@@ -869,7 +871,7 @@ function TerminalApp() {
       <div className="flex-1 flex flex-col min-w-0">
         <TopBar
           workspace={workspace}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onSwitchWorkspace={handleSwitchWorkspace}
           isMoreOpen={mobileMenuOpen}
           activeTab={activeTab}
           onSelectTab={handleSelectTab}
@@ -885,7 +887,7 @@ function TerminalApp() {
         />
 
         <main
-          className="flex-1 py-3 sm:py-6 ios-safe-x pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6 w-full space-y-4 sm:space-y-5"
+          className="flex-1 py-3 md:py-6 ios-safe-x pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-6 w-full space-y-4 sm:space-y-5"
           style={
             tabSwipeX !== 0
               ? { transform: `translate3d(${tabSwipeX * 0.38}px, 0, 0)`, transition: 'none' }
@@ -967,7 +969,6 @@ function TerminalApp() {
             <div key="more" className={`md:hidden ${viewAnimClass}`}>
               <MoreView
                 workspace={workspace}
-                onSwitchWorkspace={handleSwitchWorkspace}
                 activeTab={activeTab}
                 onSelectTab={handleSelectTab}
                 onCloseMore={() => setMobileMenuOpen(false)}
@@ -1083,9 +1084,10 @@ function TerminalApp() {
                       <NewsTickerReel onSelectStock={handleSelectOverviewStock} />
                       <MetricsCards
                         summary={summary}
+                        scrubPoint={overviewScrubPoint}
                         onSelectStock={handleSelectOverviewStock}
                       />
-                      <PerformanceChart summary={summary} />
+                      <PerformanceChart summary={summary} onScrubChange={setOverviewScrubPoint} />
 
                       {/* Mobile-Only Apple Stocks Overview Section Switcher */}
                       <div className="md:hidden">
@@ -1237,7 +1239,7 @@ function TerminalApp() {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           aria-label="Scroll to top"
-          className="md:hidden fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 h-12 w-12 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] cursor-pointer active:scale-[0.92] transition-transform animate-apple-pop overflow-hidden"
+          className="md:hidden fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 h-12 w-12 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] cursor-pointer active:scale-[0.92] transition-transform animate-apple-pop overflow-hidden"
         >
           <LiquidGlassLayer variant="dock" className="rounded-full" />
           <ArrowUp className="relative z-10 w-5 h-5" />

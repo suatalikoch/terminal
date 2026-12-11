@@ -19,7 +19,8 @@ import {
   Globe,
   RefreshCw,
   CalendarDays,
-  Target
+  Target,
+  X
 } from 'lucide-react';
 import { NavTab } from './Sidebar';
 import { PortfolioSummary } from '../types';
@@ -68,7 +69,34 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     Array<{ symbol: string; name: string; exchange: string; type: string; sector?: string }>
   >([]);
   const [searchingRemote, setSearchingRemote] = useState(false);
+  const [vvBox, setVvBox] = useState<{ top: number; height: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') {
+      setVvBox(null);
+      return;
+    }
+    const vv = window.visualViewport;
+    if (!vv || window.innerWidth >= 768) {
+      setVvBox(null);
+      return;
+    }
+    const syncVv = () => {
+      if (window.innerWidth >= 768) {
+        setVvBox(null);
+        return;
+      }
+      setVvBox({ top: vv.offsetTop, height: vv.height });
+    };
+    syncVv();
+    vv.addEventListener('resize', syncVv);
+    vv.addEventListener('scroll', syncVv);
+    return () => {
+      vv.removeEventListener('resize', syncVv);
+      vv.removeEventListener('scroll', syncVv);
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -147,7 +175,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       { id: 'nav-goals', label: 'Goals & Milestones', category: 'Navigation', icon: Target, onSelect: () => onNavigate('goals') },
       { id: 'nav-rebalancer', label: 'Smart Target Rebalancer', category: 'Navigation', icon: Scale, onSelect: () => onNavigate('rebalancer') },
       { id: 'nav-simulator', label: 'Compound Growth & FIRE Simulator', category: 'Navigation', icon: TrendingUp, onSelect: () => onNavigate('simulator') },
-      { id: 'nav-settings', label: 'Terminal Settings', category: 'Navigation', icon: Settings, onSelect: () => onNavigate('settings') }
+      { id: 'nav-settings', label: 'Settings', category: 'Navigation', icon: Settings, onSelect: () => onNavigate('settings') }
     ];
 
     const actionItems: CommandItem[] = [
@@ -182,7 +210,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const filtered = useMemo(() => {
     const raw = query.trim();
     const q = raw.toLowerCase();
-    if (!q) return commands.slice(0, 14);
+    if (!q) {
+      const topHoldings = commands.filter((c) => c.category === 'Holdings').slice(0, 6);
+      const topNav = commands.filter((c) => c.category === 'Navigation').slice(0, 8);
+      return [...topHoldings, ...topNav];
+    }
 
     const localMatches = commands.filter(
       (c) => c.label.toLowerCase().includes(q) || c.category.toLowerCase().includes(q) || (c.subtitle || '').toLowerCase().includes(q)
@@ -247,11 +279,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-stretch md:items-start justify-center md:pt-20 md:p-4" onClick={onClose}>
+    <div
+      style={vvBox ? { top: `${vvBox.top}px`, height: `${vvBox.height}px`, bottom: 'auto' } : undefined}
+      className="fixed inset-0 z-[70] flex items-stretch md:items-start justify-center md:pt-20 md:p-4"
+      onClick={onClose}
+    >
       {/* Desktop Figure & Ground dimmed backdrop */}
       <div aria-hidden="true" className="hidden md:block absolute inset-0 bg-black/55 dark:bg-black/68 animate-apple-fade" />
 
-      {/* Mobile: Full-Screen iOS Spotlight Search | Desktop: Centered Command Palette */}
+      {/* Mobile: Full-Screen iOS Spotlight Search (bottom-anchored bar above keyboard) | Desktop: Centered Command Palette */}
       <div
         className="relative w-full h-full md:h-auto md:max-w-xl md:rounded-2xl bg-[#f8fafc] dark:bg-[#08090c] md:bg-transparent md:dark:bg-transparent md:shadow-[0_24px_60px_-12px_rgba(0,0,0,0.55)] overflow-hidden flex flex-col animate-sheet-up md:animate-apple-modal"
         onClick={(e) => e.stopPropagation()}
@@ -261,8 +297,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           <LiquidGlassLayer variant="modal" className="rounded-2xl" />
         </div>
 
-        {/* Search Header: iOS Spotlight pill + Cancel on mobile, clean input bar on desktop */}
-        <div className="relative z-10 pt-[max(0.75rem,env(safe-area-inset-top))] px-3 pb-3 md:p-3.5 border-b border-slate-200/70 dark:border-white/[0.08] flex items-center gap-2.5 shrink-0">
+        {/* Search Bar: Bottom above keyboard on mobile (order-2), Top on desktop (md:order-1) */}
+        <div className="order-2 md:order-1 relative z-10 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:p-3.5 border-t md:border-t-0 md:border-b border-slate-200/70 dark:border-white/[0.08] flex items-center gap-2.5 shrink-0">
           <div className="relative flex-1 flex items-center gap-2.5 px-3.5 py-2.5 md:p-0 rounded-full md:rounded-none bg-transparent md:bg-transparent overflow-hidden shadow-[0_8px_24px_-8px_rgba(0,0,0,0.22)] md:shadow-none">
             <div className="md:hidden">
               <LiquidGlassLayer variant="dock" className="rounded-full" />
@@ -274,7 +310,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search tickers, holdings, or views…"
-              className="relative z-10 flex-1 bg-transparent text-sm md:text-xs text-slate-900 dark:text-zinc-100 placeholder-slate-500 dark:placeholder-zinc-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70 rounded-md px-1"
+              className="relative z-10 flex-1 bg-transparent text-sm md:text-xs text-slate-900 dark:text-zinc-100 placeholder-slate-500 dark:placeholder-zinc-400 focus:outline-none focus-visible:outline-none px-1"
             />
             {searchingRemote && (
               <RefreshCw className="relative z-10 w-3.5 h-3.5 animate-spin text-sky-500 shrink-0" />
@@ -284,9 +320,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="md:hidden px-3 py-2 rounded-full text-xs font-semibold text-sky-600 dark:text-sky-400 shrink-0 cursor-pointer"
+            aria-label="Cancel"
+            className="md:hidden relative h-11 w-11 rounded-full bg-transparent shadow-[0_8px_24px_-8px_rgba(0,0,0,0.28)] flex items-center justify-center text-slate-800 dark:text-white shrink-0 overflow-hidden cursor-pointer active:scale-[0.94] transition-transform"
           >
-            Cancel
+            <LiquidGlassLayer variant="dock" className="rounded-full" />
+            <X className="relative z-10 w-5 h-5" />
           </button>
 
           <kbd className="hidden md:inline-block px-1.5 py-0.5 rounded-md text-[0.625rem] font-mono bg-slate-100/80 dark:bg-white/[0.06] text-slate-500 dark:text-zinc-400 border border-slate-200/70 dark:border-white/[0.1]">
@@ -294,8 +332,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           </kbd>
         </div>
 
-        {/* Full-height touch results on mobile, compact scroll list on desktop */}
-        <div className="relative z-10 flex-1 md:flex-none md:max-h-80 overflow-y-auto p-3 md:p-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:pb-2 space-y-1.5 md:space-y-1">
+        {/* Results list: Above bottom bar on mobile (order-1), below top bar on desktop (md:order-2) */}
+        <div className="order-1 md:order-2 relative z-10 flex-1 md:flex-none md:max-h-80 overflow-y-auto overscroll-contain px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 md:p-2 space-y-1.5 md:space-y-1">
           {filtered.map((item, idx) => {
             const Icon = item.icon;
             const active = idx === selectedIndex;
@@ -309,7 +347,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 }}
                 className={`w-full flex items-center justify-between px-3.5 py-3 md:px-3 md:py-2 rounded-xl md:rounded-lg text-left text-sm md:text-xs transition cursor-pointer ${
                   active
-                    ? 'bg-sky-500/12 dark:bg-sky-500/15 text-sky-700 dark:text-sky-400'
+                    ? 'bg-white/70 dark:bg-[#101217] text-slate-700 dark:text-zinc-300 md:bg-sky-500/12 md:dark:bg-sky-500/15 md:text-sky-700 md:dark:text-sky-400'
                     : 'bg-white/70 dark:bg-[#101217] md:bg-transparent md:dark:bg-transparent text-slate-700 dark:text-zinc-300 hover:bg-slate-900/5 dark:hover:bg-white/[0.05]'
                 }`}
               >

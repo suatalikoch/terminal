@@ -1,16 +1,17 @@
-import React, { useEffect, useState } from 'react';
-import { Eye, EyeOff, Sun, Moon, Search, FileText, Download, Bell, Settings, Activity, Wallet, Coins, Building2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Eye, EyeOff, Sun, Moon, Search, FileText, Download, Bell, Activity, Wallet, Coins, Building2, ChevronDown } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { usePrivacy } from '../context/PrivacyContext';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { NavTab, TerminalWorkspace } from './Sidebar';
-import { hapticTap } from '../utils/haptics';
+import { hapticImpact, hapticTap } from '../utils/haptics';
 import { LiquidGlassLayer } from './LiquidGlass';
 import { AnimatedNumber, MorphIcon } from './AppleMotion';
 
 interface TopBarProps {
   workspace?: TerminalWorkspace;
-  onOpenMobileMenu?: () => void;
+  onSwitchWorkspace?: (ws: TerminalWorkspace) => void;
   isMoreOpen?: boolean;
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
@@ -52,12 +53,12 @@ const TAB_TITLES: Record<NavTab, string> = {
   re_properties: 'Owned Properties & Assets',
   re_cashflow: 'Rental Cash Flow & Cap Rate',
   notifications: 'Notifications & Alerts',
-  settings: 'Terminal Settings'
+  settings: 'Settings'
 };
 
 export const TopBar: React.FC<TopBarProps> = ({
   workspace = 'investing',
-  onOpenMobileMenu,
+  onSwitchWorkspace,
   isMoreOpen = false,
   activeTab,
   onSelectTab,
@@ -75,6 +76,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   const { isPrivacyMode, togglePrivacyMode } = usePrivacy();
   const { openContextMenu } = useContextMenu();
   const [scrolled, setScrolled] = useState(false);
+  const [wsMenuOpen, setWsMenuOpen] = useState(false);
+  const [wsMenuAnchor, setWsMenuAnchor] = useState<{ top: number; left: number } | null>(null);
+  const wsBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 44);
@@ -82,6 +86,15 @@ export const TopBar: React.FC<TopBarProps> = ({
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  useEffect(() => {
+    if (!wsMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setWsMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [wsMenuOpen]);
   const curr = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : currency === 'GBP' ? '£' : `${currency} `;
 
   return (
@@ -101,32 +114,110 @@ export const TopBar: React.FC<TopBarProps> = ({
     >
       {/* Left: Floating Liquid Glass Workspace Pill (mobile) + Title */}
       <div className="flex-1 flex items-center space-x-2.5 min-w-0">
-        {onOpenMobileMenu && (
-          <button
-            type="button"
-            onClick={() => {
-              hapticTap();
-              onOpenMobileMenu();
-            }}
-            aria-label="Switch workspace"
-            className="pointer-events-auto md:hidden relative h-12 px-4 rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] inline-flex items-center space-x-2 text-[0.8125rem] tracking-tight shrink-0 overflow-hidden select-none cursor-pointer"
-          >
-            <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-full" />
-            <span className="relative z-10 inline-flex items-center space-x-2">
-              {workspace === 'finances' ? (
-                <Wallet className="w-4 h-4 text-emerald-500 shrink-0" />
-              ) : workspace === 'crypto' ? (
-                <Coins className="w-4 h-4 text-amber-500 shrink-0" />
-              ) : workspace === 'realestate' ? (
-                <Building2 className="w-4 h-4 text-indigo-500 shrink-0" />
-              ) : (
-                <Activity className="w-4 h-4 text-sky-500 shrink-0" />
-              )}
-              <span className="text-slate-900 dark:text-white font-semibold capitalize">
-                {workspace === 'realestate' ? 'Real Estate' : workspace}
+        {onSwitchWorkspace && (
+          <>
+            <button
+              ref={wsBtnRef}
+              type="button"
+              onClick={() => {
+                hapticTap();
+                const rect = wsBtnRef.current?.getBoundingClientRect();
+                if (rect) {
+                  setWsMenuAnchor({
+                    top: rect.top,
+                    left: Math.max(12, rect.left)
+                  });
+                }
+                setWsMenuOpen(true);
+              }}
+              aria-label="Switch workspace"
+              aria-expanded={wsMenuOpen}
+              className={`pointer-events-auto md:hidden relative h-12 px-4 rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] inline-flex items-center space-x-2 text-[0.8125rem] tracking-tight shrink-0 overflow-hidden select-none cursor-pointer transition-all duration-200 active:scale-[0.94] ${
+                wsMenuOpen ? 'opacity-0 scale-75 pointer-events-none' : 'opacity-100 scale-100'
+              }`}
+            >
+              <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-full" />
+              <span className="relative z-10 inline-flex items-center space-x-1.5">
+                {workspace === 'finances' ? (
+                  <Wallet className="w-4 h-4 text-emerald-500 shrink-0" />
+                ) : workspace === 'crypto' ? (
+                  <Coins className="w-4 h-4 text-amber-500 shrink-0" />
+                ) : workspace === 'realestate' ? (
+                  <Building2 className="w-4 h-4 text-indigo-500 shrink-0" />
+                ) : (
+                  <Activity className="w-4 h-4 text-sky-500 shrink-0" />
+                )}
+                <span className="text-slate-900 dark:text-white font-semibold capitalize">
+                  {workspace === 'realestate' ? 'Real Estate' : workspace}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400 shrink-0" />
               </span>
-            </span>
-          </button>
+            </button>
+
+            {typeof document !== 'undefined' && createPortal(
+              <>
+                {wsMenuOpen && (
+                  <div
+                    aria-hidden="true"
+                    onClick={() => setWsMenuOpen(false)}
+                    className="fixed inset-0 z-50 animate-apple-fade"
+                  />
+                )}
+                <div
+                  role="menu"
+                  aria-label="Workspaces"
+                  aria-hidden={!wsMenuOpen}
+                  style={{
+                    top: wsMenuAnchor ? `${wsMenuAnchor.top}px` : 'max(0.75rem, env(safe-area-inset-top))',
+                    left: wsMenuAnchor ? `${wsMenuAnchor.left}px` : '0.75rem',
+                    transformOrigin: '24px 24px'
+                  }}
+                  className={`fixed z-50 w-56 rounded-[24px] bg-transparent shadow-[0_14px_36px_-8px_rgba(0,0,0,0.38)] overflow-hidden md:hidden ${
+                    wsMenuOpen
+                      ? 'opacity-100 visible pointer-events-auto animate-apple-liquid-menu'
+                      : 'opacity-0 scale-[0.3] invisible pointer-events-none transition-[transform,opacity,visibility] duration-180 ease-out'
+                  }`}
+                >
+                  <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-[24px]" />
+                  <div className="relative z-10 p-1.5 divide-y divide-slate-200/40 dark:divide-white/[0.08]">
+                    {([
+                      { id: 'investing', label: 'Investing', sub: 'Stocks & ETFs', icon: Activity, iconCls: 'text-sky-500', activeCls: 'text-sky-600 dark:text-sky-400' },
+                      { id: 'finances', label: 'Finances', sub: 'Household & Debt', icon: Wallet, iconCls: 'text-emerald-500', activeCls: 'text-emerald-600 dark:text-emerald-400' },
+                      { id: 'crypto', label: 'Crypto', sub: 'Coins & Staking', icon: Coins, iconCls: 'text-amber-500', activeCls: 'text-amber-600 dark:text-amber-400' },
+                      { id: 'realestate', label: 'Real Estate', sub: 'Map & Equity', icon: Building2, iconCls: 'text-indigo-500', activeCls: 'text-indigo-600 dark:text-indigo-400' }
+                    ] as const).map((ws) => {
+                      const Icon = ws.icon;
+                      const isCur = workspace === ws.id;
+                      return (
+                        <button
+                          key={ws.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            hapticImpact();
+                            onSwitchWorkspace(ws.id);
+                            setWsMenuOpen(false);
+                          }}
+                          className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left active:bg-black/5 dark:active:bg-white/10 active:scale-[0.98] transition cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <div className={`text-[0.8125rem] leading-tight truncate ${isCur ? `font-semibold ${ws.activeCls}` : 'font-medium text-slate-900 dark:text-white'}`}>
+                              {ws.label}
+                            </div>
+                            <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">
+                              {ws.sub}
+                            </div>
+                          </div>
+                          <Icon className={`w-4 h-4 shrink-0 ${ws.iconCls}`} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>,
+              document.body
+            )}
+          </>
         )}
         <h1
           className={`text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white truncate min-w-0 drop-shadow-[0_1px_4px_rgba(255,255,255,0.6)] dark:drop-shadow-[0_1px_6px_rgba(0,0,0,0.75)] md:drop-shadow-none transition-all duration-200 ${
@@ -172,22 +263,6 @@ export const TopBar: React.FC<TopBarProps> = ({
               </span>
             </span>
           )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            hapticTap();
-            onSelectTab('settings');
-          }}
-          title="Settings"
-          aria-label="Settings"
-          className={`relative h-12 w-12 flex items-center justify-center rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] overflow-hidden cursor-pointer active:scale-[0.94] transition-transform ${
-            !isMoreOpen && activeTab === 'settings' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-800 dark:text-white'
-          }`}
-        >
-          <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-full" />
-          <Settings className="relative z-10 w-5 h-5" />
         </button>
       </div>
 
