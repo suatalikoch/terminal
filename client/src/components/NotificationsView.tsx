@@ -22,7 +22,8 @@ import {
   togglePriceAlert,
   PriceAlert,
   AlertAssetType,
-  AlertCondition
+  AlertCondition,
+  dispatchUnreadNotificationsCount
 } from '../utils/alerts';
 import { readStorage } from '../utils/storage';
 import { currentMonthPrefix, FinanceTransaction, TX_STORAGE_KEY } from '../utils/workspaceStats';
@@ -393,6 +394,12 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
     [items, dismissedIds, readIds]
   );
 
+  useEffect(() => {
+    if (!loading) {
+      dispatchUnreadNotificationsCount(unreadCount);
+    }
+  }, [unreadCount, loading]);
+
   const markAllRead = () => {
     hapticTap();
     setReadIds(new Set(items.map((i) => i.id)));
@@ -667,7 +674,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                     <div className="relative mt-0.5 w-8 h-8 rounded-full bg-slate-100 dark:bg-[#1a1e28] flex items-center justify-center shrink-0">
                       {iconForItem(item)}
                       {isUnread && (
-                        <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-sky-500 ring-2 ring-white dark:ring-[#101217]" />
+                        <span className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#101217]" />
                       )}
                     </div>
                     <div className="min-w-0">

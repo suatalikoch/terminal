@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell } from 'recharts';
-import { ShieldAlert, TrendingUp, Award, Layers, Calendar, Settings, Search, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { ShieldAlert, TrendingUp, Award, Layers, Calendar, Settings, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { TableSearchFilterBar } from './TableSearchFilterBar';
 import { PerformancePoint, PortfolioSnapshotRecord, PortfolioSummary } from '../types';
 import { ApiService } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
 import { HoldingLogo } from './HoldingLogo';
-import { TablePagination } from './TablePagination';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
 import { RoundedBarCursor } from './RoundedBarCursor';
@@ -26,8 +26,7 @@ type HoldingFilter = 'ALL' | 'WINNERS' | 'LOSERS';
 
 export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectStock }) => {
   const isMobile = useIsMobile();
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [visibleCount, setVisibleCount] = useState(25);
   const [search, setSearch] = useState('');
   const [pnlFilter, setPnlFilter] = useState<HoldingFilter>('ALL');
   const [sortKey, setSortKey] = useState<HoldingSortKey | null>(null);
@@ -178,10 +177,6 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
     };
   }, [summary, pnlMode]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [search, pnlFilter, sortKey, sortDir, pageSize]);
-
   const handleSort = (key: HoldingSortKey) => {
     if (sortKey !== key) {
       setSortKey(key);
@@ -236,11 +231,14 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
     });
   }, [metrics.sortedByWeight, search, pnlFilter, sortKey, sortDir]);
 
-  const paginated = useMemo(() => {
-    if (pageSize === 0) return tableHoldings;
-    const start = (page - 1) * pageSize;
-    return tableHoldings.slice(start, start + pageSize);
-  }, [tableHoldings, page, pageSize]);
+  useEffect(() => {
+    setVisibleCount(25);
+  }, [search, pnlFilter, sortKey, sortDir]);
+
+  const visibleHoldings = useMemo(() => {
+    return tableHoldings.slice(0, visibleCount);
+  }, [tableHoldings, visibleCount]);
+  const remainingCount = Math.max(0, tableHoldings.length - visibleHoldings.length);
 
   return (
     <div className="space-y-4">
@@ -376,7 +374,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
 
       {/* P&L Contribution Chart + Currency Exposure */}
       <div className={`${mobileSection === 'SUMMARY' ? 'grid' : 'hidden md:grid'} grid-cols-1 lg:grid-cols-3 gap-4`}>
-        <div className="lg:col-span-2 p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
+        <div className="lg:col-span-2 md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
               Top P&amp;L Contributors
@@ -552,30 +550,15 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
       )}
 
       {/* Concentration & Risk Breakdown Table */}
-      <div className={`${mobileSection === 'HOLDINGS' ? 'block' : 'hidden md:block'} rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs`}>
-        <div className="p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="flex items-center space-x-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-900 dark:text-white">
-              Holdings Concentration &amp; Return
-            </h2>
-            <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
-              {tableHoldings.length}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-full sm:w-auto">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Filter ticker or sector..."
-                className="w-full sm:w-48 pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
-              />
-            </div>
-
+      <div className={`${mobileSection === 'HOLDINGS' ? 'block' : 'hidden md:block'} md:rounded-xl md:overflow-hidden md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3 md:space-y-0`}>
+        <div className="px-0.5 md:p-3.5 md:border-b md:border-slate-200 md:dark:border-[#1e222d] md:bg-slate-50 md:dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 md:gap-3">
+          <TableSearchFilterBar
+            search={search}
+            onSearchChange={setSearch}
+            placeholder="Filter ticker or sector..."
+          >
             <SegmentedControl
+              size="xs"
               scrollable
               value={pnlFilter}
               onChange={setPnlFilter}
@@ -585,12 +568,12 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                 { id: 'LOSERS', label: 'Losers' }
               ]}
             />
-          </div>
+          </TableSearchFilterBar>
         </div>
         {/* Mobile Card List */}
-        <div className="md:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
-          {paginated.length > 0 ? (
-            paginated.map((p) => (
+        <div className="md:hidden rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden">
+          {visibleHoldings.length > 0 ? (
+            visibleHoldings.map((p) => (
               <div
                 key={p.ticker}
                 onClick={() => onSelectStock(p.ticker)}
@@ -669,8 +652,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a1d26]">
-              {paginated.length > 0 ? (
-                paginated.map((p) => (
+              {visibleHoldings.length > 0 ? (
+                visibleHoldings.map((p) => (
                   <tr
                     key={p.ticker}
                     onClick={() => onSelectStock(p.ticker)}
@@ -717,16 +700,17 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
             </tbody>
           </table>
         </div>
-        <TablePagination
-          totalItems={tableHoldings.length}
-          page={page}
-          pageSize={pageSize}
-          onPageChange={setPage}
-          onPageSizeChange={(sz) => {
-            setPageSize(sz);
-            setPage(1);
-          }}
-        />
+        {remainingCount > 0 && (
+          <div className="pt-1 md:p-3.5 md:border-t md:border-slate-200 md:dark:border-[#1e222d] flex justify-center">
+            <button
+              type="button"
+              onClick={() => setVisibleCount((c) => c + 25)}
+              className="w-full md:w-auto px-5 py-2.5 md:py-2 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] md:bg-slate-100 md:dark:bg-[#161922] hover:bg-slate-50 dark:hover:bg-[#1a1f2b] border border-slate-200/80 dark:border-[#1e222d] text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 transition active:scale-[0.98] cursor-pointer"
+            >
+              Load More ({remainingCount} remaining)
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Daily Portfolio Snapshot History */}
@@ -739,9 +723,6 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                 Daily Portfolio Snapshots ({snapshots.length})
               </h3>
             </div>
-            <span className="text-[0.625rem] text-slate-500 dark:text-zinc-400">
-              Persisted daily in SQLite
-            </span>
           </div>
           <div className="overflow-x-auto max-h-72 overflow-y-auto">
             <table className="w-full text-left border-collapse text-xs font-mono">

@@ -388,7 +388,7 @@ export const FinancesDebtTab: React.FC<FinancesDebtTabProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-2 p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
+        <div className="lg:col-span-2 md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3">
           <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
             Remaining Balance Trajectory
           </h2>

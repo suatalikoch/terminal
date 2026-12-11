@@ -51,3 +51,34 @@ export function togglePriceAlert(id: string): void {
   const alerts = loadPriceAlerts().map((a) => (a.id === id ? { ...a, active: !a.active } : a));
   savePriceAlerts(alerts);
 }
+
+export function dispatchUnreadNotificationsCount(count: number): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent<number>('p212_unread_notifications', { detail: count }));
+  }
+}
+
+export function countUnreadKnownNotifications(
+  positionPrices: Map<string, number>,
+  calendarIds: string[],
+  dividendIds: string[]
+): number {
+  const readIds = new Set<string>(readStorage<string[]>('p212_notifications_read', []).map(String));
+  const dismissedIds = new Set<string>(readStorage<string[]>('p212_notifications_dismissed', []).map(String));
+
+  const candidateIds: string[] = [];
+
+  for (const al of loadPriceAlerts()) {
+    if (!al.active || al.assetType !== 'STOCK') continue;
+    const price = positionPrices.get(al.ticker);
+    if (typeof price === 'number') {
+      const hit = al.condition === 'ABOVE' ? price >= al.targetPrice : price <= al.targetPrice;
+      if (hit) candidateIds.push(`custom-alert-${al.id}`);
+    }
+  }
+
+  for (const id of calendarIds) candidateIds.push(`cal-${id}`);
+  for (const id of dividendIds) candidateIds.push(`div-${id}`);
+
+  return candidateIds.filter((id) => !dismissedIds.has(id) && !readIds.has(id)).length;
+}

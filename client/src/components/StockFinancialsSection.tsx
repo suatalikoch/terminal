@@ -458,7 +458,7 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
       {/* 2x2 Charts Grid: Bar, Radar (Spidergram), Composed Cash Flow, Capital Structure Pie + Bar */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* 1. Revenue & Earnings Bar Chart */}
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-2">
+        <div className="md:p-4 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
               Revenue &amp; Earnings ({sym}{incomeUnit})
@@ -505,7 +505,7 @@ export const StockFinancialsSection: React.FC<StockFinancialsSectionProps> = ({ 
         </div>
 
         {/* 3. Cash Flow Composed Chart */}
-        <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-2">
+        <div className="md:p-4 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
               Cash Flow &amp; CapEx ({sym}{cashFlowUnit})

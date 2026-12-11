@@ -20,6 +20,7 @@ import { hapticSelection, hapticTap } from '../utils/haptics';
 import { SegmentedControl } from './SegmentedControl';
 import { GlassTooltipCard } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
+import { GlassSwitch } from './GlassSwitch';
 import { currencySymbol, formatCurrency } from '../utils/format';
 import { downloadCsv } from '../utils/exportUtils';
 
@@ -74,7 +75,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
   const formatAxisVal = (v: number): string => {
     const abs = Math.abs(v);
     if (abs >= 1_000_000) return `${curr}${(v / 1_000_000).toFixed(2)}M`;
-    if (abs >= 1_000)     return `${curr}${(v / 1_000).toFixed(1)}k`;
+    if (abs >= 1_000) return `${curr}${(v / 1_000).toFixed(1)}k`;
     return `${curr}${v.toFixed(0)}`;
   };
 
@@ -182,10 +183,10 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
     const point: PerformancePoint = payload[0].payload;
 
     // Use pre-computed server fields; never re-derive them on the client
-    const netDep         = point.netDeposits ?? point.investedCapital ?? 0;
-    const unrealized     = point.unrealizedPpl;
-    const unrealizedPct  = point.unrealizedPplPercent;
-    const portRetPct     = point.portfolioReturnPercent;
+    const netDep = point.netDeposits ?? point.investedCapital ?? 0;
+    const unrealized = point.unrealizedPpl;
+    const unrealizedPct = point.unrealizedPplPercent;
+    const portRetPct = point.portfolioReturnPercent;
 
     const benchmarkRetPct = benchmark === 'SP500'
       ? point.sp500ReturnPercent
@@ -200,7 +201,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
       ? (point.sp500LumpSumValue ?? 0)
       : (point.msciWorldLumpSumValue ?? 0);
 
-    const pctSign  = (n: number) => n >= 0 ? '+' : '';
+    const pctSign = (n: number) => n >= 0 ? '+' : '';
     const colorPct = (n: number) => n >= 0
       ? 'text-emerald-600 dark:text-emerald-400'
       : 'text-rose-600 dark:text-rose-400';
@@ -415,14 +416,15 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
           { id: 'export-csv', label: `Export ${range} CSV`, icon: <Download className="w-3.5 h-3.5" />, disabled: !data?.points?.length, onClick: handleExportCsv }
         ])
       }
-      className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4"
+      className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3 md:space-y-4"
     >
       {/* Header & Horizon Pills */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center space-x-2">
-          <BarChart2 className="w-4 h-4 text-sky-500" />
-          <h2 className="text-xs sm:text-sm font-semibold tracking-tight uppercase text-slate-900 dark:text-white">
-            Historical Performance & Benchmark Alpha
+      <div className="flex items-center justify-between gap-2 px-0.5 md:px-0">
+        <div className="flex items-center space-x-2 min-w-0">
+          <BarChart2 className="w-4 h-4 text-sky-500 shrink-0" />
+          <h2 className="text-xs sm:text-sm font-semibold tracking-tight uppercase text-slate-900 dark:text-white truncate">
+            <span className="md:hidden">Performance</span>
+            <span className="hidden md:inline">Historical Performance &amp; Benchmark Alpha</span>
           </h2>
         </div>
 
@@ -446,11 +448,10 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
                 setSettingsOpen((prev) => !prev);
               }}
               title="Chart Settings"
-              className={`h-8 w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${
-                settingsOpen
-                  ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
-                  : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300'
-              }`}
+              className={`h-8 w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${settingsOpen
+                ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
+                : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300'
+                }`}
             >
               <Settings className="w-4 h-4" />
             </button>
@@ -462,193 +463,179 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
               widthClass="w-64"
               contentClassName="space-y-4"
             >
-                <div className="space-y-1.5">
-                  <div className="text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
-                    Y-Axis Display
-                  </div>
-                  <SegmentedControl
-                    fullWidth
-                    value={displayMode}
-                    onChange={setDisplayMode}
-                    options={[
-                      { id: 'VALUE', label: `Valuation (${curr.trim()})` },
-                      { id: 'PERCENT', label: '% Return' }
-                    ]}
+              <div className="space-y-1.5">
+                <div className="text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+                  Y-Axis Display
+                </div>
+                <SegmentedControl
+                  fullWidth
+                  value={displayMode}
+                  onChange={setDisplayMode}
+                  options={[
+                    { id: 'VALUE', label: `Valuation (${curr.trim()})` },
+                    { id: 'PERCENT', label: '% Return' }
+                  ]}
+                />
+              </div>
+
+              <div className="pt-2.5 border-t border-slate-100 dark:border-[#1e222d] space-y-1.5">
+                <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  Benchmark Overlay
+                </div>
+                <SegmentedControl
+                  fullWidth
+                  size="xs"
+                  value={benchmark}
+                  onChange={setBenchmark}
+                  options={[
+                    { id: 'SP500', label: 'S&P 500' },
+                    { id: 'MSCI_WORLD', label: 'MSCI' },
+                    { id: 'NONE', label: 'None' }
+                  ]}
+                />
+              </div>
+
+              <div className="pt-2.5 border-t border-slate-100 dark:border-[#1e222d] space-y-2">
+                <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  Overlays
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className={displayMode === 'PERCENT' ? 'text-slate-400 dark:text-zinc-500' : 'text-slate-700 dark:text-zinc-300'}>
+                    Net Deposits Line {displayMode === 'PERCENT' ? '(€ mode)' : ''}
+                  </span>
+                  <GlassSwitch
+                    checked={showNetDeposits}
+                    onChange={setShowNetDeposits}
+                    disabled={displayMode === 'PERCENT'}
+                    ariaLabel="Net Deposits"
+                    size="sm"
+                    tone="sky"
                   />
                 </div>
 
-                <div className="pt-2.5 border-t border-slate-100 dark:border-[#1e222d] space-y-1.5">
-                  <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                    Benchmark Overlay
-                  </div>
-                  <SegmentedControl
-                    fullWidth
-                    size="xs"
-                    value={benchmark}
-                    onChange={setBenchmark}
-                    options={[
-                      { id: 'SP500', label: 'S&P 500' },
-                      { id: 'MSCI_WORLD', label: 'MSCI' },
-                      { id: 'NONE', label: 'None' }
-                    ]}
+                <div className="flex items-center justify-between text-xs">
+                  <span className={benchmark === 'NONE' ? 'text-slate-400 dark:text-zinc-500' : 'text-slate-700 dark:text-zinc-300'}>
+                    Lump-Sum Benchmark
+                  </span>
+                  <GlassSwitch
+                    checked={showLumpSum}
+                    onChange={setShowLumpSum}
+                    disabled={benchmark === 'NONE'}
+                    ariaLabel="Lump-Sum Benchmark"
+                    size="sm"
+                    tone="sky"
                   />
                 </div>
 
-                <div className="pt-2.5 border-t border-slate-100 dark:border-[#1e222d] space-y-2">
-                  <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                    Overlays
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className={displayMode === 'PERCENT' ? 'text-slate-400 dark:text-zinc-500' : 'text-slate-700 dark:text-zinc-300'}>
-                      Net Deposits Line {displayMode === 'PERCENT' ? '(€ mode)' : ''}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={displayMode === 'PERCENT'}
-                      onClick={() => setShowNetDeposits((prev) => !prev)}
-                      className={`h-5 w-9 rounded-full transition-colors p-0.5 ${
-                        displayMode === 'PERCENT'
-                          ? 'opacity-40 cursor-not-allowed bg-slate-300 dark:bg-[#242838]'
-                          : showNetDeposits
-                            ? 'bg-sky-500 cursor-pointer'
-                            : 'bg-slate-300 dark:bg-[#242838] cursor-pointer'
-                      }`}
-                    >
-                      <div
-                        className={`h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
-                          showNetDeposits ? 'translate-x-4' : 'translate-x-0'
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs">
-                    <span className={benchmark === 'NONE' ? 'text-slate-400 dark:text-zinc-500' : 'text-slate-700 dark:text-zinc-300'}>
-                      Lump-Sum Benchmark
-                    </span>
-                    <button
-                      type="button"
-                      disabled={benchmark === 'NONE'}
-                      onClick={() => setShowLumpSum((prev) => !prev)}
-                      className={`h-5 w-9 rounded-full transition-colors p-0.5 ${
-                        benchmark === 'NONE'
-                          ? 'opacity-40 cursor-not-allowed bg-slate-300 dark:bg-[#242838]'
-                          : showLumpSum
-                            ? 'bg-violet-500 cursor-pointer'
-                            : 'bg-slate-300 dark:bg-[#242838] cursor-pointer'
-                      }`}
-                    >
-                      <div
-                        className={`h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
-                          showLumpSum ? 'translate-x-4' : 'translate-x-0'
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-700 dark:text-zinc-300">Grid Lines</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowGrid((prev) => !prev)}
-                      className={`h-5 w-9 rounded-full transition-colors p-0.5 cursor-pointer ${
-                        showGrid ? 'bg-sky-500' : 'bg-slate-300 dark:bg-[#242838]'
-                      }`}
-                    >
-                      <div
-                        className={`h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
-                          showGrid ? 'translate-x-4' : 'translate-x-0'
-                        }`}
-                      />
-                    </button>
-                  </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-700 dark:text-zinc-300">Grid Lines</span>
+                  <GlassSwitch
+                    checked={showGrid}
+                    onChange={setShowGrid}
+                    ariaLabel="Grid Lines"
+                    size="sm"
+                    tone="sky"
+                  />
                 </div>
+              </div>
             </GlassPopover>
           </div>
         </div>
       </div>
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-        {/* Net Return */}
-        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 flex items-center justify-between">
-            <span>{range} Net Return</span>
-            {data?.xirr !== undefined && (
-              <span title="Annualised Money-Weighted Return (XIRR)" className="text-[0.625rem] text-sky-600 dark:text-sky-400">
-                XIRR {data.xirr >= 0 ? '+' : ''}{data.xirr}%
-              </span>
-            )}
-          </div>
-          <div className={`text-base font-bold font-mono mt-1 flex items-center space-x-1 ${isReturnPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-            {isReturnPositive ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
-            <span>{isReturnPositive ? '+' : ''}{data?.totalReturnPercent ?? 0}%</span>
-          </div>
-          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 privacy-mask">
-            {isReturnPositive ? '+' : ''}{data ? formatCurr(data.totalReturn) : '—'}
-          </div>
-        </div>
+      {/* KPI Strip: Desktop 6-col grid above chart; Mobile horizontal half-card peek strip below chart */}
+      {(() => {
+        const cardCls =
+          'w-[44vw] min-w-[152px] md:w-auto md:min-w-0 shrink-0 snap-start p-3 md:p-3.5 rounded-2xl md:rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]';
+        const cards = (
+          <>
+            {/* Net Return */}
+            <div className={cardCls}>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 flex items-center justify-between gap-1">
+                <span className="truncate">{range} Net Return</span>
+                {data?.xirr !== undefined && (
+                  <span title="Annualised Money-Weighted Return (XIRR)" className="text-[0.625rem] text-sky-600 dark:text-sky-400 shrink-0">
+                    XIRR {data.xirr >= 0 ? '+' : ''}{data.xirr}%
+                  </span>
+                )}
+              </div>
+              <div className={`text-base font-bold font-mono mt-1 flex items-center space-x-1 ${isReturnPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                {isReturnPositive ? <TrendingUp className="w-3.5 h-3.5 shrink-0" /> : <TrendingDown className="w-3.5 h-3.5 shrink-0" />}
+                <span>{isReturnPositive ? '+' : ''}{data?.totalReturnPercent ?? 0}%</span>
+              </div>
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 truncate privacy-mask">
+                {isReturnPositive ? '+' : ''}{data ? formatCurr(data.totalReturn) : '—'}
+              </div>
+            </div>
 
-        {/* Net Deposits */}
-        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Net Deposits</div>
-          <div className="text-base font-bold font-mono text-cyan-600 dark:text-cyan-400 mt-1 privacy-mask">
-            {data ? formatCurr(data.netDeposits) : '—'}
-          </div>
-          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">Cumulative Inflows</div>
-        </div>
+            {/* Net Deposits */}
+            <div className={cardCls}>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Net Deposits</div>
+              <div className="text-base font-bold font-mono text-cyan-600 dark:text-cyan-400 mt-1 truncate privacy-mask">
+                {data ? formatCurr(data.netDeposits) : '—'}
+              </div>
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 truncate">Cumulative Inflows</div>
+            </div>
 
-        {/* Unrealized P&L */}
-        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Unrealized P&amp;L</div>
-          <div className={`text-base font-bold font-mono mt-1 privacy-mask ${(data?.unrealizedPpl ?? 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-            {(data?.unrealizedPpl ?? 0) >= 0 ? '+' : ''}{data ? formatCurr(data.unrealizedPpl) : '—'}
-          </div>
-          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">Open Positions P&amp;L</div>
-        </div>
+            {/* Unrealized P&L */}
+            <div className={cardCls}>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Unrealized P&amp;L</div>
+              <div className={`text-base font-bold font-mono mt-1 truncate privacy-mask ${(data?.unrealizedPpl ?? 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                {(data?.unrealizedPpl ?? 0) >= 0 ? '+' : ''}{data ? formatCurr(data.unrealizedPpl) : '—'}
+              </div>
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 truncate">Open Positions P&amp;L</div>
+            </div>
 
-        {/* Period High */}
-        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">{range} High</div>
-          <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 flex items-center space-x-1 privacy-mask">
-            <ArrowUpRight className="w-3.5 h-3.5" />
-            <span>{data ? formatCurr(data.periodHigh) : '—'}</span>
-          </div>
-          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">Period Peak</div>
-        </div>
+            {/* Period High */}
+            <div className={cardCls}>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">{range} High</div>
+              <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 flex items-center space-x-1 truncate privacy-mask">
+                <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{data ? formatCurr(data.periodHigh) : '—'}</span>
+              </div>
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 truncate">Period Peak</div>
+            </div>
 
-        {/* Alpha vs Market */}
-        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 flex items-center justify-between">
-            <span>Alpha vs Market</span>
-            {data?.beta !== undefined && (
-              <span title="90-Day Regression Beta vs S&P 500" className="text-[0.625rem] text-slate-400 dark:text-zinc-500">
-                β {data.beta.toFixed(2)}
-              </span>
-            )}
-          </div>
-          <div className={`text-base font-bold font-mono mt-1 flex items-center space-x-1 ${alphaValue >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'}`}>
-            <Award className="w-3.5 h-3.5" />
-            <span>{alphaValue >= 0 ? '+' : ''}{alphaValue}%</span>
-          </div>
-          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">
-            {benchmark === 'SP500' ? 'vs S&P 500' : benchmark === 'MSCI_WORLD' ? 'vs MSCI World' : 'No benchmark'}
-          </div>
-        </div>
+            {/* Alpha vs Market */}
+            <div className={cardCls}>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 flex items-center justify-between gap-1">
+                <span className="truncate">Alpha vs Market</span>
+                {data?.beta !== undefined && (
+                  <span title="90-Day Regression Beta vs S&P 500" className="text-[0.625rem] text-slate-400 dark:text-zinc-500 shrink-0">
+                    β {data.beta.toFixed(2)}
+                  </span>
+                )}
+              </div>
+              <div className={`text-base font-bold font-mono mt-1 flex items-center space-x-1 ${alphaValue >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                <Award className="w-3.5 h-3.5 shrink-0" />
+                <span>{alphaValue >= 0 ? '+' : ''}{alphaValue}%</span>
+              </div>
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 truncate">
+                {benchmark === 'SP500' ? 'vs S&P 500' : benchmark === 'MSCI_WORLD' ? 'vs MSCI World' : 'No benchmark'}
+              </div>
+            </div>
 
-        {/* Max Drawdown & Risk */}
-        <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
-          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Risk &amp; Drawdown</div>
-          <div className="text-base font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 flex items-center space-x-1">
-            <Shield className="w-3.5 h-3.5" />
-            <span>-{data?.maxDrawdown ?? 0}%</span>
+            {/* Max Drawdown & Risk */}
+            <div className={cardCls}>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Risk &amp; Drawdown</div>
+              <div className="text-base font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 flex items-center space-x-1">
+                <Shield className="w-3.5 h-3.5 shrink-0" />
+                <span>-{data?.maxDrawdown ?? 0}%</span>
+              </div>
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 flex items-center justify-between gap-1 truncate">
+                <span>Sharpe <strong className="text-slate-700 dark:text-zinc-200">{data?.sharpeRatio?.toFixed(2) ?? '—'}</strong></span>
+                <span>Vol <strong className="text-slate-700 dark:text-zinc-200">{data?.volatility !== undefined ? `${data.volatility}%` : '—'}</strong></span>
+              </div>
+            </div>
+          </>
+        );
+
+        return (
+          <div className="hidden md:grid md:grid-cols-3 lg:grid-cols-6 gap-3">
+            {cards}
           </div>
-          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 flex items-center justify-between gap-1">
-            <span>Sharpe <strong className="text-slate-700 dark:text-zinc-200">{data?.sharpeRatio?.toFixed(2) ?? '—'}</strong></span>
-            <span>Vol <strong className="text-slate-700 dark:text-zinc-200">{data?.volatility !== undefined ? `${data.volatility}%` : '—'}</strong></span>
-          </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Mobile-Only Apple Stocks Live Scrub Readout */}
       {data?.points?.length ? (
@@ -662,11 +649,10 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
                     : formatCurr(scrubPoint.portfolioValue)}
                 </span>
                 <span
-                  className={`text-[0.6875rem] font-semibold tabular-nums ${
-                    scrubPoint.portfolioReturnPercent >= 0
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-rose-600 dark:text-rose-400'
-                  }`}
+                  className={`text-[0.6875rem] font-semibold tabular-nums ${scrubPoint.portfolioReturnPercent >= 0
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                    }`}
                 >
                   {scrubPoint.portfolioReturnPercent >= 0 ? '+' : ''}{scrubPoint.portfolioReturnPercent.toFixed(2)}%
                 </span>
@@ -717,204 +703,204 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
           <div className="space-y-2">
             <div className="h-52 sm:h-[272px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart
-                data={data?.points || []}
-                margin={{ top: 10, right: 0, left: 0, bottom: 0 }}
-                onMouseMove={handleChartScrub as any}
-                onMouseLeave={clearChartScrub}
-              >
-                <defs>
-                  <linearGradient id="portGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%"  stopColor={fillColor} stopOpacity={0.28} />
-                    <stop offset="95%" stopColor={fillColor} stopOpacity={0.0}  />
-                  </linearGradient>
-                </defs>
+                <ComposedChart
+                  data={data?.points || []}
+                  margin={{ top: 10, right: 0, left: 0, bottom: 0 }}
+                  onMouseMove={handleChartScrub as any}
+                  onMouseLeave={clearChartScrub}
+                >
+                  <defs>
+                    <linearGradient id="portGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={fillColor} stopOpacity={0.28} />
+                      <stop offset="95%" stopColor={fillColor} stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
 
-                {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />}
+                  {showGrid && <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />}
 
-                <XAxis
-                  dataKey="date"
-                  ticks={axisTicks}
-                  interval={range === 'MAX' || range === '1Y' || range === 'YTD' || range === '6M' || range === '3M' || range === '1M' || range === '1W' ? 'preserveEnd' : undefined}
-                  minTickGap={range === '6M' || range === '3M' || range === '1M' || range === '1W' ? 22 : range === 'MAX' || range === '1Y' || range === 'YTD' ? 28 : 20}
-                  stroke={axisColor}
-                  tick={{ fontSize: 10, fill: axisColor }}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(d: string) => {
-                    if (!d) return '';
-                    if (range === '1W') {
-                      const [datePart, timePart] = d.split(' ');
-                      if (timePart) {
-                        if (dayStartDates.has(d)) {
-                          const day = datePart.includes('/') ? datePart.split('/')[1] : datePart.split('-')[2];
-                          return `${Number(day)} ${timePart}`;
+                  <XAxis
+                    dataKey="date"
+                    ticks={axisTicks}
+                    interval={range === 'MAX' || range === '1Y' || range === 'YTD' || range === '6M' || range === '3M' || range === '1M' || range === '1W' ? 'preserveEnd' : undefined}
+                    minTickGap={range === '6M' || range === '3M' || range === '1M' || range === '1W' ? 22 : range === 'MAX' || range === '1Y' || range === 'YTD' ? 28 : 20}
+                    stroke={axisColor}
+                    tick={{ fontSize: 10, fill: axisColor }}
+                    tickLine={false}
+                    axisLine={false}
+                    tickFormatter={(d: string) => {
+                      if (!d) return '';
+                      if (range === '1W') {
+                        const [datePart, timePart] = d.split(' ');
+                        if (timePart) {
+                          if (dayStartDates.has(d)) {
+                            const day = datePart.includes('/') ? datePart.split('/')[1] : datePart.split('-')[2];
+                            return `${Number(day)} ${timePart}`;
+                          }
+                          return timePart;
                         }
-                        return timePart;
-                      }
-                      const parts = datePart.split('-');
-                      if (parts.length >= 3) {
-                        const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                        const dayNum = Number(parts[2]);
-                        const firstDate = data?.points?.[0]?.date;
-                        if (d === firstDate || dayNum === 1) {
-                          return `${MONTHS[Number(parts[1]) - 1] || parts[1]} ${dayNum}`;
+                        const parts = datePart.split('-');
+                        if (parts.length >= 3) {
+                          const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                          const dayNum = Number(parts[2]);
+                          const firstDate = data?.points?.[0]?.date;
+                          if (d === firstDate || dayNum === 1) {
+                            return `${MONTHS[Number(parts[1]) - 1] || parts[1]} ${dayNum}`;
+                          }
+                          return String(dayNum);
                         }
-                        return String(dayNum);
-                      }
-                      return d;
-                    }
-                    if (range === '6M' || range === '3M' || range === '1M') {
-                      const parsed = parseChartDateParts(d);
-                      if (parsed) {
-                        const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                        if (monthStartDates.has(d)) {
-                          const mName = MONTHS[parsed.month - 1] || String(parsed.month);
-                          return `${mName} ${parsed.day}`;
-                        }
-                        return String(parsed.day);
-                      }
-                    }
-                    if (d.includes(':')) return d;
-                    const parts = d.split('-');
-                    if (parts.length >= 3) {
-                      const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                      if (range === 'MAX') {
-                        const lastDate = data?.points?.[data.points.length - 1]?.date;
-                        if (d === lastDate) {
-                          return MONTHS[Number(parts[1]) - 1] || parts[0];
-                        }
-                        return parts[0];
-                      }
-                      if (range === '1Y' || range === 'YTD') {
-                        const mIdx = Number(parts[1]) - 1;
-                        const mName = MONTHS[mIdx] || parts[1];
-                        return mIdx === 0 ? `${mName} ${parts[0]}` : mName;
+                        return d;
                       }
                       if (range === '6M' || range === '3M' || range === '1M') {
-                        const dayNum = Number(parts[2]);
-                        if (monthStartDates.has(d)) {
-                          const mName = MONTHS[Number(parts[1]) - 1] || parts[1];
-                          return `${mName} ${dayNum}`;
+                        const parsed = parseChartDateParts(d);
+                        if (parsed) {
+                          const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                          if (monthStartDates.has(d)) {
+                            const mName = MONTHS[parsed.month - 1] || String(parsed.month);
+                            return `${mName} ${parsed.day}`;
+                          }
+                          return String(parsed.day);
                         }
-                        return String(dayNum);
                       }
-                      return `${parts[1]}/${parts[2]}`;
-                    }
-                    return d;
-                  }}
-                />
+                      if (d.includes(':')) return d;
+                      const parts = d.split('-');
+                      if (parts.length >= 3) {
+                        const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                        if (range === 'MAX') {
+                          const lastDate = data?.points?.[data.points.length - 1]?.date;
+                          if (d === lastDate) {
+                            return MONTHS[Number(parts[1]) - 1] || parts[0];
+                          }
+                          return parts[0];
+                        }
+                        if (range === '1Y' || range === 'YTD') {
+                          const mIdx = Number(parts[1]) - 1;
+                          const mName = MONTHS[mIdx] || parts[1];
+                          return mIdx === 0 ? `${mName} ${parts[0]}` : mName;
+                        }
+                        if (range === '6M' || range === '3M' || range === '1M') {
+                          const dayNum = Number(parts[2]);
+                          if (monthStartDates.has(d)) {
+                            const mName = MONTHS[Number(parts[1]) - 1] || parts[1];
+                            return `${mName} ${dayNum}`;
+                          }
+                          return String(dayNum);
+                        }
+                        return `${parts[1]}/${parts[2]}`;
+                      }
+                      return d;
+                    }}
+                  />
 
-                <YAxis
-                  yAxisId="leftAxis"
-                  orientation="right"
-                  stroke={axisColor}
-                  domain={displayMode === 'PERCENT' ? ['auto', 'auto'] : [0, 'auto']}
-                  tick={{ fontSize: 10, fill: axisColor }}
-                  tickLine={false}
-                  axisLine={false}
-                  width={42}
-                  tickFormatter={(v) =>
-                    displayMode === 'PERCENT'
-                      ? `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`
-                      : formatAxisVal(v)
-                  }
-                />
-
-                <Tooltip
-                  content={<CustomTooltip />}
-                  position={isMobile ? { y: 4 } : undefined}
-                  wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
-                  cursor={{ stroke: axisColor, strokeWidth: 1, strokeDasharray: '3 3' }}
-                />
-
-                {/* Break-even reference line in % mode */}
-                {displayMode === 'PERCENT' && (
-                  <ReferenceLine
+                  <YAxis
                     yAxisId="leftAxis"
-                    y={0}
+                    orientation="right"
                     stroke={axisColor}
-                    strokeDasharray="2 4"
-                    strokeWidth={1}
-                  />
-                )}
-
-                {/* Portfolio area */}
-                <Area
-                  yAxisId="leftAxis"
-                  type="monotone"
-                  dataKey={displayMode === 'PERCENT' ? 'portfolioReturnPercent' : 'portfolioValue'}
-                  stroke={strokeColor}
-                  strokeWidth={2.2}
-                  fillOpacity={1}
-                  fill="url(#portGradient)"
-                  isAnimationActive
-                  animationDuration={750}
-                  animationEasing="ease-out"
-                  dot={false}
-                />
-
-                {/* Net deposits line */}
-                {displayMode === 'VALUE' && showNetDeposits && (
-                  <Line
-                    yAxisId="leftAxis"
-                    type="monotone"
-                    dataKey="netDeposits"
-                    stroke="#22d3ee"
-                    strokeWidth={1.8}
-                    strokeDasharray="4 3"
-                    dot={false}
-                    isAnimationActive
-                    animationDuration={750}
-                    animationEasing="ease-out"
-                  />
-                )}
-
-                {/* Benchmark overlay (DCA) */}
-                {benchmark !== 'NONE' && (
-                  <Line
-                    yAxisId="leftAxis"
-                    type="monotone"
-                    name={benchmark === 'SP500' ? 'S&P 500' : 'MSCI World'}
-                    dataKey={
+                    domain={displayMode === 'PERCENT' ? ['auto', 'auto'] : [0, 'auto']}
+                    tick={{ fontSize: 10, fill: axisColor }}
+                    tickLine={false}
+                    axisLine={false}
+                    width={42}
+                    tickFormatter={(v) =>
                       displayMode === 'PERCENT'
-                        ? benchmark === 'SP500' ? 'sp500ReturnPercent'  : 'msciWorldReturnPercent'
-                        : benchmark === 'SP500' ? 'sp500Value'          : 'msciWorldValue'
+                        ? `${v > 0 ? '+' : ''}${Number(v).toFixed(1)}%`
+                        : formatAxisVal(v)
                     }
-                    stroke="#fbbf24"
-                    strokeWidth={2}
-                    strokeDasharray="5 3"
-                    dot={false}
-                    connectNulls
-                    isAnimationActive
-                    animationDuration={750}
-                    animationEasing="ease-out"
                   />
-                )}
 
-                {/* Benchmark overlay (Lump-Sum) */}
-                {benchmark !== 'NONE' && showLumpSum && (
-                  <Line
+                  <Tooltip
+                    content={<CustomTooltip />}
+                    position={isMobile ? { y: 4 } : undefined}
+                    wrapperStyle={{ pointerEvents: 'none', zIndex: 10 }}
+                    cursor={{ stroke: axisColor, strokeWidth: 1, strokeDasharray: '3 3' }}
+                  />
+
+                  {/* Break-even reference line in % mode */}
+                  {displayMode === 'PERCENT' && (
+                    <ReferenceLine
+                      yAxisId="leftAxis"
+                      y={0}
+                      stroke={axisColor}
+                      strokeDasharray="2 4"
+                      strokeWidth={1}
+                    />
+                  )}
+
+                  {/* Portfolio area */}
+                  <Area
                     yAxisId="leftAxis"
                     type="monotone"
-                    name={benchmark === 'SP500' ? 'S&P 500 (Lump)' : 'MSCI (Lump)'}
-                    dataKey={
-                      displayMode === 'PERCENT'
-                        ? benchmark === 'SP500' ? 'sp500LumpSumReturnPercent' : 'msciWorldLumpSumReturnPercent'
-                        : benchmark === 'SP500' ? 'sp500LumpSumValue'         : 'msciWorldLumpSumValue'
-                    }
-                    stroke="#a78bfa"
-                    strokeWidth={1.7}
-                    strokeDasharray="2 3"
-                    dot={false}
-                    connectNulls
+                    dataKey={displayMode === 'PERCENT' ? 'portfolioReturnPercent' : 'portfolioValue'}
+                    stroke={strokeColor}
+                    strokeWidth={2.2}
+                    fillOpacity={1}
+                    fill="url(#portGradient)"
                     isAnimationActive
                     animationDuration={750}
                     animationEasing="ease-out"
+                    dot={false}
                   />
-                )}
-              </ComposedChart>
-            </ResponsiveContainer>
+
+                  {/* Net deposits line */}
+                  {displayMode === 'VALUE' && showNetDeposits && (
+                    <Line
+                      yAxisId="leftAxis"
+                      type="monotone"
+                      dataKey="netDeposits"
+                      stroke="#22d3ee"
+                      strokeWidth={1.8}
+                      strokeDasharray="4 3"
+                      dot={false}
+                      isAnimationActive
+                      animationDuration={750}
+                      animationEasing="ease-out"
+                    />
+                  )}
+
+                  {/* Benchmark overlay (DCA) */}
+                  {benchmark !== 'NONE' && (
+                    <Line
+                      yAxisId="leftAxis"
+                      type="monotone"
+                      name={benchmark === 'SP500' ? 'S&P 500' : 'MSCI World'}
+                      dataKey={
+                        displayMode === 'PERCENT'
+                          ? benchmark === 'SP500' ? 'sp500ReturnPercent' : 'msciWorldReturnPercent'
+                          : benchmark === 'SP500' ? 'sp500Value' : 'msciWorldValue'
+                      }
+                      stroke="#fbbf24"
+                      strokeWidth={2}
+                      strokeDasharray="5 3"
+                      dot={false}
+                      connectNulls
+                      isAnimationActive
+                      animationDuration={750}
+                      animationEasing="ease-out"
+                    />
+                  )}
+
+                  {/* Benchmark overlay (Lump-Sum) */}
+                  {benchmark !== 'NONE' && showLumpSum && (
+                    <Line
+                      yAxisId="leftAxis"
+                      type="monotone"
+                      name={benchmark === 'SP500' ? 'S&P 500 (Lump)' : 'MSCI (Lump)'}
+                      dataKey={
+                        displayMode === 'PERCENT'
+                          ? benchmark === 'SP500' ? 'sp500LumpSumReturnPercent' : 'msciWorldLumpSumReturnPercent'
+                          : benchmark === 'SP500' ? 'sp500LumpSumValue' : 'msciWorldLumpSumValue'
+                      }
+                      stroke="#a78bfa"
+                      strokeWidth={1.7}
+                      strokeDasharray="2 3"
+                      dot={false}
+                      connectNulls
+                      isAnimationActive
+                      animationDuration={750}
+                      animationEasing="ease-out"
+                    />
+                  )}
+                </ComposedChart>
+              </ResponsiveContainer>
             </div>
 
             {/* Mobile Apple Stocks-style Range Selector below the chart */}
@@ -964,6 +950,50 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
                   </span>
                 )}
               </span>
+            </div>
+            {/* Mobile-Only Horizontal Half-Card Peek Strip for Performance Stats */}
+            <div className="md:hidden pt-1 flex flex-nowrap overflow-x-auto no-scrollbar apple-scroll-peek gap-2.5 -mx-3 px-3 pr-8 snap-x snap-mandatory">
+              <div className="w-[42vw] min-w-[144px] shrink-0 snap-start p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] shadow-xs">
+                <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">{range} Return</div>
+                <div className={`text-sm font-bold font-mono mt-1 ${isReturnPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                  {isReturnPositive ? '+' : ''}{data?.totalReturnPercent ?? 0}%
+                </div>
+                <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 truncate privacy-mask">
+                  {data?.xirr !== undefined ? `XIRR ${data.xirr >= 0 ? '+' : ''}${data.xirr}%` : data ? formatCurr(data.totalReturn) : '—'}
+                </div>
+              </div>
+              <div className="w-[42vw] min-w-[144px] shrink-0 snap-start p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] shadow-xs">
+                <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Net Deposits</div>
+                <div className="text-sm font-bold font-mono text-cyan-600 dark:text-cyan-400 mt-1 truncate privacy-mask">
+                  {data ? formatCurr(data.netDeposits) : '—'}
+                </div>
+                <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 truncate">Inflows</div>
+              </div>
+              <div className="w-[42vw] min-w-[144px] shrink-0 snap-start p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] shadow-xs">
+                <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">{range} High</div>
+                <div className="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 truncate privacy-mask">
+                  {data ? formatCurr(data.periodHigh) : '—'}
+                </div>
+                <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 truncate">Period Peak</div>
+              </div>
+              <div className="w-[42vw] min-w-[144px] shrink-0 snap-start p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] shadow-xs">
+                <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Alpha &amp; Beta</div>
+                <div className={`text-sm font-bold font-mono mt-1 ${alphaValue >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                  {alphaValue >= 0 ? '+' : ''}{alphaValue}%
+                </div>
+                <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 truncate">
+                  {data?.beta !== undefined ? `β ${data.beta.toFixed(2)}` : 'vs Benchmark'}
+                </div>
+              </div>
+              <div className="w-[44vw] min-w-[152px] shrink-0 snap-start p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] shadow-xs">
+                <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Risk &amp; Drawdown</div>
+                <div className="text-sm font-bold font-mono text-rose-600 dark:text-rose-400 mt-1">
+                  -{data?.maxDrawdown ?? 0}%
+                </div>
+                <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 truncate">
+                  Sharpe {data?.sharpeRatio?.toFixed(2) ?? '—'} &bull; Vol {data?.volatility !== undefined ? `${data.volatility}%` : '—'}
+                </div>
+              </div>
             </div>
           </div>
         )}

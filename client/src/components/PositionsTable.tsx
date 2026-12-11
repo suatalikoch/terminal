@@ -158,7 +158,7 @@ export const PositionsTable: React.FC<PositionsTableProps> = React.memo(({ posit
 
   return (
     <DataTable
-      title="Open Positions"
+      borderlessMobile
       data={classFiltered}
       columns={columns}
       getRowId={(p) => p.ticker}
@@ -189,7 +189,7 @@ export const PositionsTable: React.FC<PositionsTableProps> = React.memo(({ posit
       }}
       enableRowAnimations
       enablePagination
-      pageSizeStorageKey="p212_positions_page_size"
+      paginationMode="loadMore"
       defaultPageSize={25}
       onRowClick={(pos) => onSelectStock?.(pos.ticker)}
       onRowContextMenu={(e, pos) =>

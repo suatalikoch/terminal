@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Building2, ChevronRight, Globe, Search } from 'lucide-react';
 import { useConsent } from '../context/ConsentContext';
 import { HoldingLogo } from './HoldingLogo';
-import { TablePagination } from './TablePagination';
 
 const DIST_COLORS = [
   '#0ea5e9',
@@ -69,17 +68,16 @@ export const StockEtfDistributionSection: React.FC<StockEtfDistributionSectionPr
   onSelectStock
 }) => {
   const [holdingSearch, setHoldingSearch] = useState('');
-  const [holdingPage, setHoldingPage] = useState(1);
-  const [holdingPageSize, setHoldingPageSize] = useState(25);
+  const [visibleHoldingsCount, setVisibleHoldingsCount] = useState(25);
 
   useEffect(() => {
     setHoldingSearch('');
-    setHoldingPage(1);
+    setVisibleHoldingsCount(25);
   }, [ticker]);
 
   useEffect(() => {
-    setHoldingPage(1);
-  }, [holdingSearch, holdingPageSize]);
+    setVisibleHoldingsCount(25);
+  }, [holdingSearch]);
 
   if (distribution.countries.length === 0 && distribution.holdings.length === 0) {
     return null;
@@ -95,13 +93,8 @@ export const StockEtfDistributionSection: React.FC<StockEtfDistributionSectionPr
       )
     : distribution.holdings;
   const totalHoldings = filteredHoldings.length;
-  const effSize = holdingPageSize === 0 ? Math.max(1, totalHoldings) : holdingPageSize;
-  const totalPages = Math.max(1, Math.ceil(totalHoldings / effSize));
-  const safePage = Math.min(holdingPage, totalPages);
-  const pageHoldings =
-    holdingPageSize === 0
-      ? filteredHoldings
-      : filteredHoldings.slice((safePage - 1) * effSize, safePage * effSize);
+  const pageHoldings = filteredHoldings.slice(0, visibleHoldingsCount);
+  const remainingHoldings = Math.max(0, totalHoldings - pageHoldings.length);
 
   return (
     <div className="space-y-4">
@@ -168,7 +161,7 @@ export const StockEtfDistributionSection: React.FC<StockEtfDistributionSectionPr
 
           <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
             {pageHoldings.map((h, idx) => {
-              const barColor = DIST_COLORS[((safePage - 1) * effSize + idx) % DIST_COLORS.length];
+              const barColor = DIST_COLORS[idx % DIST_COLORS.length];
               return (
                 <button
                   key={h.ticker}
@@ -204,13 +197,17 @@ export const StockEtfDistributionSection: React.FC<StockEtfDistributionSectionPr
             })}
           </div>
 
-          <TablePagination
-            totalItems={totalHoldings}
-            page={safePage}
-            pageSize={holdingPageSize}
-            onPageChange={setHoldingPage}
-            onPageSizeChange={setHoldingPageSize}
-          />
+          {remainingHoldings > 0 && (
+            <div className="pt-1 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleHoldingsCount((c) => c + 25)}
+                className="w-full md:w-auto px-5 py-2.5 md:py-2 rounded-2xl md:rounded-xl bg-slate-100 dark:bg-[#161922] hover:bg-slate-200/70 dark:hover:bg-[#1a1f2b] border border-slate-200/80 dark:border-[#1e222d] text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 transition active:scale-[0.98] cursor-pointer"
+              >
+                Load More ({remainingHoldings} remaining)
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

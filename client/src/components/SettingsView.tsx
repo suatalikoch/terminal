@@ -7,6 +7,7 @@ import { ApiService, buildApiUrl, getApiBaseUrl, getDefaultApiBaseUrl, setApiBas
 import { RateLimitStatusItem } from '../types';
 import { loadUserProfile } from './Sidebar';
 import { GlassPopover } from './GlassOverlay';
+import { GlassSwitch } from './GlassSwitch';
 import { showStatusToast } from './AppleMotion';
 import { hapticTap } from '../utils/haptics';
 import { Capacitor } from '@capacitor/core';
@@ -233,25 +234,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
                   <div className="text-[0.875rem] font-medium text-slate-900 dark:text-white">Dark Appearance</div>
                 </div>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={resolvedTheme === 'dark'}
-                aria-label="Toggle Dark Appearance"
-                onClick={() => {
-                  hapticTap();
-                  toggleTheme();
-                }}
-                className={`h-7 w-12 rounded-full transition-colors p-0.5 cursor-pointer shrink-0 ${
-                  resolvedTheme === 'dark' ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-[#242838]'
-                }`}
-              >
-                <div
-                  className={`h-6 w-6 rounded-full bg-white shadow-sm transition-transform ${
-                    resolvedTheme === 'dark' ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </button>
+              <GlassSwitch
+                checked={resolvedTheme === 'dark'}
+                onChange={() => toggleTheme()}
+                ariaLabel="Toggle Dark Appearance"
+              />
             </div>
 
             {/* Privacy Mask */}
@@ -265,25 +252,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
                   <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">Blur balances &amp; quantities</div>
                 </div>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={isPrivacyMode}
-                aria-label="Toggle Privacy Mask"
-                onClick={() => {
-                  hapticTap();
-                  togglePrivacyMode();
-                }}
-                className={`h-7 w-12 rounded-full transition-colors p-0.5 cursor-pointer shrink-0 ${
-                  isPrivacyMode ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-[#242838]'
-                }`}
-              >
-                <div
-                  className={`h-6 w-6 rounded-full bg-white shadow-sm transition-transform ${
-                    isPrivacyMode ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </button>
+              <GlassSwitch
+                checked={isPrivacyMode}
+                onChange={() => togglePrivacyMode()}
+                ariaLabel="Toggle Privacy Mask"
+              />
             </div>
 
             {/* Biometric App Lock */}
@@ -297,22 +270,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
                   <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">Require Face ID / Touch ID on launch</div>
                 </div>
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={biometricEnabled}
-                aria-label="Toggle Biometric App Lock"
-                onClick={() => void handleToggleBiometric()}
-                className={`h-7 w-12 rounded-full transition-colors p-0.5 cursor-pointer shrink-0 ${
-                  biometricEnabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-[#242838]'
-                }`}
-              >
-                <div
-                  className={`h-6 w-6 rounded-full bg-white shadow-sm transition-transform ${
-                    biometricEnabled ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </button>
+              <GlassSwitch
+                checked={biometricEnabled}
+                onChange={() => void handleToggleBiometric()}
+                ariaLabel="Toggle Biometric App Lock"
+              />
             </div>
 
             {/* Base Currency (Crypto, Finances, Real Estate) */}
@@ -912,13 +874,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
                 <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">Blur all balances and monetary quantities across the terminal</div>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={togglePrivacyMode}
-              className={`h-6 w-11 rounded-full transition-colors p-0.5 cursor-pointer ${isPrivacyMode ? 'bg-sky-500' : 'bg-slate-300 dark:bg-[#242838]'}`}
-            >
-              <div className={`h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${isPrivacyMode ? 'translate-x-5' : 'translate-x-0'}`} />
-            </button>
+            <GlassSwitch
+              checked={isPrivacyMode}
+              onChange={() => togglePrivacyMode()}
+              ariaLabel="Toggle Privacy Mask Mode"
+              tone="sky"
+            />
           </div>
 
           <div className="py-3.5 flex items-center justify-between">

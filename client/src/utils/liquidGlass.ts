@@ -36,6 +36,8 @@ export interface LiquidGlassOpticalParams {
   tintDark: string;
   /** Glass body tint in light mode (rgba). */
   tintLight: string;
+  /** Rim refraction direction: 'inward' (default) or 'outward' (pinches inner content like iOS 26 switch). */
+  refractDirection?: 'inward' | 'outward';
 }
 
 /**
@@ -129,7 +131,8 @@ export function generateGlassMaps(
 ): GlassMaps {
   const w = Math.max(4, Math.round(width));
   const h = Math.max(4, Math.round(height));
-  const key = `${w}x${h}|${radius}|${p.bezelWidth}|${p.thickness}|${p.ior}|${p.specular}|${isDark ? 1 : 0}`;
+  const dirSign = p.refractDirection === 'outward' ? 1 : -1;
+  const key = `${w}x${h}|${radius}|${p.bezelWidth}|${p.thickness}|${p.ior}|${p.specular}|${dirSign}|${isDark ? 1 : 0}`;
   const hit = cache.get(key);
   if (hit) return hit;
 
@@ -167,9 +170,9 @@ export function generateGlassMaps(
         const i0 = Math.floor(f);
         const i1 = Math.min(SAMPLES, i0 + 1);
         const mag = profile[i0] + (profile[i1] - profile[i0]) * (f - i0);
-        // Sample the background further inside the shape (light bends inward at a convex rim).
-        ox = -gx * mag;
-        oy = -gy * mag;
+        // 'inward' (-1) bends toward center; 'outward' (+1) samples outside rim to pinch inner content.
+        ox = dirSign * gx * mag;
+        oy = dirSign * gy * mag;
       }
       disp[i] = 128 + Math.round((ox / maxOffset) * 127);
       disp[i + 1] = 128 + Math.round((oy / maxOffset) * 127);

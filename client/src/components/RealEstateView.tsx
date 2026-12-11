@@ -925,7 +925,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
         </div>
       </div>
 
-      <div className="p-4 sm:p-5 rounded-2xl sm:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
+      <div className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3">
         <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white flex items-center space-x-2">
           <TrendingUp className="w-4 h-4 text-indigo-500" />
           <span>Monthly Rent vs Mortgage &amp; Expenses</span>

@@ -22,6 +22,7 @@ interface TopBarProps {
   onPrintReport: () => void;
   onExportCsv: () => void;
   hideOnMobile?: boolean;
+  unreadNotifications?: number;
 }
 
 const TAB_TITLES: Record<NavTab, string> = {
@@ -67,7 +68,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenCommand,
   onPrintReport,
   onExportCsv,
-  hideOnMobile = false
+  hideOnMobile = false,
+  unreadNotifications = 0
 }) => {
   const { resolvedTheme, toggleTheme } = useTheme();
   const { isPrivacyMode, togglePrivacyMode } = usePrivacy();
@@ -145,12 +147,28 @@ export const TopBar: React.FC<TopBarProps> = ({
           }}
           title="Notifications & Alerts"
           aria-label="Notifications"
-          className={`relative h-12 w-12 flex items-center justify-center rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] overflow-hidden cursor-pointer active:scale-[0.94] transition-transform ${
+          className={`relative h-12 w-12 flex items-center justify-center rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] cursor-pointer active:scale-[0.94] transition-transform ${
             !isMoreOpen && activeTab === 'notifications' ? 'text-sky-600 dark:text-sky-400' : 'text-slate-800 dark:text-white'
           }`}
         >
           <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-full" />
           <Bell className="relative z-10 w-5 h-5" />
+          {unreadNotifications > 0 && (
+            <span
+              aria-label={`${unreadNotifications} unread notifications`}
+              className="absolute top-0 right-0 z-20 w-3.5 h-3.5 rounded-full overflow-hidden shadow-[0_2px_8px_rgba(244,63,94,0.55)]"
+            >
+              <LiquidGlassLayer
+                variant="pill"
+                optics={{
+                  tintDark: 'rgba(244, 63, 94, 0.68)',
+                  tintLight: 'rgba(244, 63, 94, 0.72)',
+                  specular: 1.15
+                }}
+                className="rounded-full"
+              />
+            </span>
+          )}
         </button>
 
         <button

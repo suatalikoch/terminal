@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Newspaper, TrendingUp, TrendingDown, Minus, Search, ExternalLink, RefreshCw } from 'lucide-react';
+import { Newspaper, TrendingUp, TrendingDown, Minus, ExternalLink, RefreshCw } from 'lucide-react';
 import { NewsArticle, NewsSentiment } from '../types';
 import { ApiService } from '../services/api';
 import { SegmentedControl } from './SegmentedControl';
+import { TableSearchFilterBar } from './TableSearchFilterBar';
 import { MobileSkeleton } from './AppleMotion';
 
 interface StockNewsViewProps {
@@ -61,7 +62,7 @@ export const StockNewsView: React.FC<StockNewsViewProps> = ({ onSelectStock }) =
         </p>
       </div>
 
-      <div className="p-3.5 sm:p-5 rounded-2xl sm:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="hidden md:flex items-center space-x-2">
           <Newspaper className="w-4 h-4 text-sky-500" />
           <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
@@ -72,19 +73,14 @@ export const StockNewsView: React.FC<StockNewsViewProps> = ({ onSelectStock }) =
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full sm:w-auto">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search headline or ticker..."
-              className="w-full sm:w-52 pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500"
-            />
-          </div>
-
+        <TableSearchFilterBar
+          search={search}
+          onSearchChange={setSearch}
+          placeholder="Search headline or ticker..."
+          iconOnlyWhenIdle
+        >
           <SegmentedControl
+            size="xs"
             scrollable
             value={sentimentFilter}
             onChange={setSentimentFilter}
@@ -95,7 +91,7 @@ export const StockNewsView: React.FC<StockNewsViewProps> = ({ onSelectStock }) =
               { id: 'BEARISH', label: 'Bearish' }
             ]}
           />
-        </div>
+        </TableSearchFilterBar>
       </div>
 
       {filtered.length === 0 ? (

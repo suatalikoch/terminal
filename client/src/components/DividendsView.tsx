@@ -5,7 +5,6 @@ import { DividendsResponse, DividendCalendarResponse } from '../types';
 import { ApiService } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
 import { HoldingLogo } from './HoldingLogo';
-import { TablePagination } from './TablePagination';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
@@ -13,6 +12,7 @@ import { RoundedBarCursor } from './RoundedBarCursor';
 import { SegmentedControl } from './SegmentedControl';
 import { GlassTooltipCard } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
+import { GlassSwitch } from './GlassSwitch';
 import { MobileSkeleton } from './AppleMotion';
 import { currencySymbol, formatCurrency, groupByMonth } from '../utils/format';
 
@@ -30,11 +30,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
   const [loading, setLoading] = useState(true);
   const [sortKey, setSortKey] = useState<DivSortKey | null>(null);
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState<number>(() => {
-    const saved = Number(localStorage.getItem('p212_dividends_page_size'));
-    return [25, 50, 100, 0].includes(saved) ? saved : 25;
-  });
+  const [visibleCount, setVisibleCount] = useState(25);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [barLayout, setBarLayout] = useState<'GROUPED' | 'STACKED'>(() => {
     const saved = localStorage.getItem('p212_div_chart_layout');
@@ -70,12 +66,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
   }, [showGrid]);
 
   useEffect(() => {
-    localStorage.setItem('p212_dividends_page_size', String(pageSize));
-    setPage(1);
-  }, [pageSize]);
-
-  useEffect(() => {
-    setPage(1);
+    setVisibleCount(25);
   }, [sortKey, sortDir]);
 
   const handleSort = (key: DivSortKey) => {
@@ -133,14 +124,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
   }, []);
 
   if (loading) {
-    const allRecords = sortedRecords;
-  const totalItems = allRecords.length;
-  const effectiveSize = pageSize === 0 ? Math.max(1, totalItems) : pageSize;
-  const totalPages = Math.max(1, Math.ceil(totalItems / effectiveSize));
-  const safePage = Math.min(page, totalPages);
-  const paginatedRecords = pageSize === 0 ? allRecords : allRecords.slice((safePage - 1) * effectiveSize, safePage * effectiveSize);
-
-  return (
+    return (
       <>
         <MobileSkeleton variant="chart" />
         <div className="hidden md:flex p-12 items-center justify-center space-x-2 text-xs font-mono text-slate-500">
@@ -153,13 +137,11 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
 
   const allRecords = sortedRecords;
   const totalItems = allRecords.length;
-  const effectiveSize = pageSize === 0 ? Math.max(1, totalItems) : pageSize;
-  const totalPages = Math.max(1, Math.ceil(totalItems / effectiveSize));
-  const safePage = Math.min(page, totalPages);
-  const paginatedRecords = pageSize === 0 ? allRecords : allRecords.slice((safePage - 1) * effectiveSize, safePage * effectiveSize);
+  const visibleRecords = allRecords.slice(0, visibleCount);
+  const remainingCount = Math.max(0, totalItems - visibleRecords.length);
 
   // Apple Wallet-style monthly grouping for mobile payout ledger
-  const groupedMobileRecords = groupByMonth(paginatedRecords, (d) => d.paidOn, 'Other Payouts').map((g) => ({
+  const groupedMobileRecords = groupByMonth(visibleRecords, (d) => d.paidOn, 'Other Payouts').map((g) => ({
     ...g,
     total: g.items.reduce((sum, d) => sum + Number(d.amount || 0), 0)
   }));
@@ -215,7 +197,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
             { id: 'grid', label: 'Grid Lines', icon: <Grid3X3 className="w-3.5 h-3.5" />, checked: showGrid, onClick: () => setShowGrid((p) => !p) }
           ])
         }
-        className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-3"
+        className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center space-x-2">
@@ -272,19 +254,13 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                   ]).map((item) => (
                     <div key={item.label} className="flex items-center justify-between text-xs">
                       <span className="text-slate-700 dark:text-zinc-300">{item.label}</span>
-                      <button
-                        type="button"
-                        onClick={item.toggle}
-                        className={`h-5 w-9 rounded-full transition-colors p-0.5 cursor-pointer ${
-                          item.value ? 'bg-sky-500' : 'bg-slate-300 dark:bg-[#242838]'
-                        }`}
-                      >
-                        <div
-                          className={`h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
-                            item.value ? 'translate-x-4' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
+                      <GlassSwitch
+                        checked={item.value}
+                        onChange={() => item.toggle()}
+                        ariaLabel={item.label}
+                        size="sm"
+                        tone="sky"
+                      />
                     </div>
                   ))}
                 </div>
@@ -357,21 +333,13 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
         onContextMenu={(e) =>
           openContextMenu(e, 'Dividend Payout Ledger', [
             { id: 'clear-sort', label: 'Clear Sort Order', icon: <ArrowUpDown className="w-3.5 h-3.5" />, disabled: sortKey === null, onClick: () => setSortKey(null) },
-            { id: 'reset-page', label: 'Show 25 Per Page', icon: <RotateCcw className="w-3.5 h-3.5" />, disabled: pageSize === 25, onClick: () => setPageSize(25) }
+            { id: 'reset-page', label: 'Show 25 Rows', icon: <RotateCcw className="w-3.5 h-3.5" />, disabled: visibleCount <= 25, onClick: () => setVisibleCount(25) }
           ])
         }
-        className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]"
+        className="md:rounded-xl md:overflow-hidden md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] space-y-3 md:space-y-0"
       >
-        <div className="p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex items-center space-x-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
-            Dividend Payout Ledger
-          </h3>
-          <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
-            {totalItems}
-          </span>
-        </div>
         {/* Mobile Apple Wallet-Style Month-Grouped Ledger */}
-        <div className="md:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
+        <div className="md:hidden space-y-4">
           {groupedMobileRecords.length === 0 ? (
             <div className="py-8 text-center text-xs font-mono text-slate-400">
               No dividend payouts recorded yet.
@@ -464,7 +432,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-[#1a1d26] text-xs font-mono">
-              {paginatedRecords.map((d) => (
+              {visibleRecords.map((d) => (
                 <tr
                   key={d.id}
                   onClick={() => onSelectStock?.(d.ticker)}
@@ -499,13 +467,17 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
           </table>
         </div>
 
-        <TablePagination
-          totalItems={totalItems}
-          page={safePage}
-          pageSize={pageSize}
-          onPageChange={setPage}
-          onPageSizeChange={setPageSize}
-        />
+        {remainingCount > 0 && (
+          <div className="pt-1 md:p-3.5 md:border-t md:border-slate-200 md:dark:border-[#1e222d] flex justify-center">
+            <button
+              type="button"
+              onClick={() => setVisibleCount((c) => c + 25)}
+              className="w-full md:w-auto px-5 py-2.5 md:py-2 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] md:bg-slate-100 md:dark:bg-[#161922] hover:bg-slate-50 dark:hover:bg-[#1a1f2b] border border-slate-200/80 dark:border-[#1e222d] text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 transition active:scale-[0.98] cursor-pointer"
+            >
+              Load More ({remainingCount} remaining)
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell } from 'recharts';
-import { ArrowDownLeft, ArrowUpRight, Wallet, RefreshCw, Search, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Wallet, RefreshCw, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { TableSearchFilterBar } from './TableSearchFilterBar';
 import { ApiService } from '../services/api';
 import { CashTransactionRecord } from '../types';
 import { useTheme } from '../context/ThemeContext';
-import { TablePagination } from './TablePagination';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
 import { RoundedBarCursor } from './RoundedBarCursor';
@@ -28,8 +28,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<TxSortKey | null>(null);
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(25);
+  const [visibleCount, setVisibleCount] = useState(25);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
 
@@ -143,14 +142,13 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
   }, [transactions, filter, search, sortKey, sortDir]);
 
   useEffect(() => {
-    setPage(1);
-  }, [filter, search, sortKey, sortDir, pageSize]);
+    setVisibleCount(25);
+  }, [filter, search, sortKey, sortDir]);
 
   const paginated = useMemo(() => {
-    if (pageSize === 0) return filtered;
-    const start = (page - 1) * pageSize;
-    return filtered.slice(start, start + pageSize);
-  }, [filtered, page, pageSize]);
+    return filtered.slice(0, visibleCount);
+  }, [filtered, visibleCount]);
+  const remainingCount = Math.max(0, filtered.length - paginated.length);
 
   if (loading) {
     return (
@@ -235,7 +233,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
 
       {/* Monthly Net Cash Flow Chart */}
       {monthlyData.length > 0 && (
-        <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
+        <div className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3">
           <div className="flex items-center space-x-2">
             <Wallet className="w-4 h-4 text-sky-500" />
             <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
@@ -277,30 +275,15 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
       )}
 
       {/* Transactions Table */}
-      <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-        <div className="p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="flex items-center space-x-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
-              Cash Transactions
-            </h2>
-            <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
-              {filtered.length}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-full sm:w-auto">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Filter type or reference..."
-                className="w-full sm:w-48 pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
-              />
-            </div>
-
+      <div className="md:rounded-xl md:overflow-hidden md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3 md:space-y-0">
+        <div className="px-0.5 md:p-3.5 md:border-b md:border-slate-200 md:dark:border-[#1e222d] md:bg-slate-50 md:dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 md:gap-3">
+          <TableSearchFilterBar
+            search={search}
+            onSearchChange={setSearch}
+            placeholder="Filter type or reference..."
+          >
             <SegmentedControl
+              size="xs"
               scrollable
               value={filter}
               onChange={setFilter}
@@ -311,11 +294,11 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
                 { id: 'OTHER', label: 'Other' }
               ]}
             />
-          </div>
+          </TableSearchFilterBar>
         </div>
 
         {/* Mobile Apple Wallet-Style Month-Grouped Cash Ledger */}
-        <div className="md:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
+        <div className="md:hidden space-y-4">
           {groupedMobileCash.length > 0 ? (
             groupedMobileCash.map((group) => (
               <div key={group.key} className="space-y-1.5">
@@ -444,16 +427,17 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
           </table>
         </div>
 
-        <TablePagination
-          totalItems={filtered.length}
-          page={page}
-          pageSize={pageSize}
-          onPageChange={setPage}
-          onPageSizeChange={(sz) => {
-            setPageSize(sz);
-            setPage(1);
-          }}
-        />
+        {remainingCount > 0 && (
+          <div className="pt-1 md:p-3.5 md:border-t md:border-slate-200 md:dark:border-[#1e222d] flex justify-center">
+            <button
+              type="button"
+              onClick={() => setVisibleCount((c) => c + 25)}
+              className="w-full md:w-auto px-5 py-2.5 md:py-2 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] md:bg-slate-100 md:dark:bg-[#161922] hover:bg-slate-50 dark:hover:bg-[#1a1f2b] border border-slate-200/80 dark:border-[#1e222d] text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 transition active:scale-[0.98] cursor-pointer"
+            >
+              Load More ({remainingCount} remaining)
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

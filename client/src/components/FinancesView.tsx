@@ -37,9 +37,9 @@ import {
   Briefcase,
   PiggyBank,
   Repeat,
-  Search,
   Download
 } from 'lucide-react';
+import { TableSearchFilterBar } from './TableSearchFilterBar';
 import { useTheme } from '../context/ThemeContext';
 import { RoundedBarCursor } from './RoundedBarCursor';
 import { SegmentedControl } from './SegmentedControl';
@@ -644,7 +644,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
 
         {/* Charts Row */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-2 p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
+          <div className="lg:col-span-2 md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3">
             <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
               Monthly Income vs Expenses
             </h2>
@@ -762,18 +762,23 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
               </h2>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search..."
-                  className="pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
-                />
-              </div>
+            <TableSearchFilterBar
+              search={search}
+              onSearchChange={setSearch}
+              placeholder="Search..."
+              trailing={
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] text-xs font-mono inline-flex items-center space-x-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>CSV</span>
+                </button>
+              }
+            >
               <SegmentedControl
+                scrollable
                 value={typeFilter}
                 onChange={setTypeFilter}
                 options={[
@@ -783,6 +788,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                 ]}
               />
               <SegmentedControl
+                scrollable
                 value={scopeFilter}
                 onChange={setScopeFilter}
                 options={[
@@ -791,15 +797,7 @@ export const FinancesView: React.FC<FinancesViewProps> = ({
                   { id: 'PERSONAL', label: 'Personal' }
                 ]}
               />
-              <button
-                type="button"
-                onClick={handleExportCsv}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] text-xs font-mono inline-flex items-center space-x-1.5 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>CSV</span>
-              </button>
-            </div>
+            </TableSearchFilterBar>
           </div>
 
           {/* Mobile Apple Wallet Month-Grouped List (iOS Swipe-to-Delete) */}

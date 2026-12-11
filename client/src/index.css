@@ -55,13 +55,23 @@
 }
 
 /* Apple-style layered card depth & hairline border in dark mode */
-html.dark [class*="dark:bg-[#101217]"][class*="dark:border-[#1e222d]"] {
+html.dark [class*="dark:bg-[#101217]"][class*="dark:border-[#1e222d]"]:not([class*="md:dark:bg-[#101217]"]) {
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.045), 0 10px 28px -12px rgba(0, 0, 0, 0.55);
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-html.dark [class*="cursor-pointer"][class*="dark:bg-[#101217]"][class*="dark:border-[#1e222d]"]:hover {
+html.dark [class*="cursor-pointer"][class*="dark:bg-[#101217]"][class*="dark:border-[#1e222d]"]:not([class*="md:dark:bg-[#101217]"]):hover {
   border-color: rgba(255, 255, 255, 0.15);
+}
+@media (min-width: 768px) {
+  html.dark [class*="md:dark:bg-[#101217]"][class*="md:dark:border-[#1e222d]"] {
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.045), 0 10px 28px -12px rgba(0, 0, 0, 0.55);
+    transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  html.dark [class*="cursor-pointer"][class*="md:dark:bg-[#101217]"][class*="md:dark:border-[#1e222d]"]:hover {
+    border-color: rgba(255, 255, 255, 0.15);
+  }
 }
 tbody tr {
   transition: background-color 140ms ease;
@@ -215,6 +225,70 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 .animate-apple-menu {
   animation: appleMenuIn 260ms cubic-bezier(0.22, 1.22, 0.36, 1) both;
   will-change: transform, opacity;
+}
+
+@keyframes appleMorphMenuIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.26);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes appleLiquidMenuIn {
+  0% {
+    opacity: 0;
+    transform: scale3d(0.32, 0.24, 1);
+  }
+  45% {
+    opacity: 1;
+    transform: scale3d(1.028, 0.974, 1);
+  }
+  74% {
+    opacity: 1;
+    transform: scale3d(0.992, 1.012, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+.animate-apple-liquid-menu {
+  transform-origin: calc(100% - 24px) 24px;
+  animation: appleLiquidMenuIn 400ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes appleLiquidToastIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale3d(0.55, 0.72, 1);
+  }
+  46% {
+    opacity: 1;
+    transform: translate3d(0, 1px, 0) scale3d(1.036, 0.964, 1);
+  }
+  75% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(0.992, 1.012, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+.animate-apple-liquid-toast {
+  transform-origin: top center;
+  animation: appleLiquidToastIn 400ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.animate-apple-morph-menu {
+  transform-origin: calc(100% - 24px) 24px;
+  animation: appleMorphMenuIn 260ms cubic-bezier(0.2, 1.16, 0.36, 1) backwards;
 }
 
 @keyframes appleModalIn {
@@ -394,6 +468,9 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   .animate-sheet-up,
   .animate-apple-pop,
   .animate-apple-menu,
+  .animate-apple-morph-menu,
+  .animate-apple-liquid-menu,
+  .animate-apple-liquid-toast,
   .animate-apple-modal,
   .animate-apple-fade,
   .animate-apple-view,

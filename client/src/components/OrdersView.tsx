@@ -17,8 +17,8 @@ import { OrderRecord } from '../types';
 import { ApiService } from '../services/api';
 import { HoldingLogo } from './HoldingLogo';
 import { hapticSelection, hapticTap } from '../utils/haptics';
-import { TablePagination } from './TablePagination';
 import { SegmentedControl } from './SegmentedControl';
+import { TableSearchFilterBar } from './TableSearchFilterBar';
 import { MobileSkeleton } from './AppleMotion';
 import { formatCurrency, groupByMonth } from '../utils/format';
 import { useContextMenu } from '../context/ContextMenuContext';
@@ -38,19 +38,11 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
   const [orderFilter, setOrderFilter] = useState<OrderFilter>('ALL');
   const [sortKey, setSortKey] = useState<OrderSortKey | null>(null);
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState<number>(() => {
-    const saved = Number(localStorage.getItem('p212_orders_page_size'));
-    return [25, 50, 100, 0].includes(saved) ? saved : 25;
-  });
+  const [visibleCount, setVisibleCount] = useState(25);
 
   useEffect(() => {
-    localStorage.setItem('p212_orders_page_size', String(pageSize));
-  }, [pageSize]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [search, orderFilter, pageSize, sortKey, sortDir]);
+    setVisibleCount(25);
+  }, [search, orderFilter, sortKey, sortDir]);
 
   const handleSort = (key: OrderSortKey) => {
     if (sortKey !== key) {
@@ -117,10 +109,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
   }, [orders, orderFilter, search, sortKey, sortDir]);
 
   const totalItems = filtered.length;
-  const effectiveSize = pageSize === 0 ? Math.max(1, totalItems) : pageSize;
-  const totalPages = Math.max(1, Math.ceil(totalItems / effectiveSize));
-  const safePage = Math.min(page, totalPages);
-  const paginated = pageSize === 0 ? filtered : filtered.slice((safePage - 1) * effectiveSize, safePage * effectiveSize);
+  const paginated = filtered.slice(0, visibleCount);
+  const remainingCount = Math.max(0, totalItems - paginated.length);
 
   if (loading) {
     return (
@@ -154,34 +144,20 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
         openContextMenu(e, 'Order History Table', [
           { id: 'clear-sort', label: 'Clear Sort Order', icon: <ArrowUpDown className="w-3.5 h-3.5" />, disabled: sortKey === null, onClick: () => setSortKey(null) },
           { id: 'clear-filters', label: 'Reset Filters', icon: <RotateCcw className="w-3.5 h-3.5" />, disabled: !search && orderFilter === 'ALL', onClick: () => { setSearch(''); setOrderFilter('ALL'); } },
-          { id: 'reset-page', label: 'Show 25 Per Page', icon: <RotateCcw className="w-3.5 h-3.5" />, disabled: pageSize === 25, onClick: () => setPageSize(25) }
+          { id: 'reset-page', label: 'Show 25 Rows', icon: <RotateCcw className="w-3.5 h-3.5" />, disabled: visibleCount <= 25, onClick: () => setVisibleCount(25) }
         ])
       }
-      className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs"
+      className="md:rounded-xl md:overflow-hidden md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3 md:space-y-0"
     >
-      <div className="p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex items-center space-x-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
-            Order History
-          </h2>
-          <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
-            {filtered.length}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full sm:w-auto">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter ticker..."
-              className="w-full sm:w-48 pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
-            />
-          </div>
-
+      <div className="px-0.5 md:p-3.5 md:border-b md:border-slate-200 md:dark:border-[#1e222d] md:bg-slate-50 md:dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 md:gap-3">
+        <TableSearchFilterBar
+          search={search}
+          onSearchChange={setSearch}
+          placeholder="Filter ticker..."
+          iconOnlyWhenIdle
+        >
           <SegmentedControl
+            size="xs"
             scrollable
             value={orderFilter}
             onChange={(s) => {
@@ -196,11 +172,11 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
               { id: 'CANCELLED', label: 'Cancelled' }
             ]}
           />
-        </div>
+        </TableSearchFilterBar>
       </div>
 
       {/* Mobile Apple Wallet-Style Month-Grouped Orders */}
-      <div className="md:hidden p-3 space-y-4 bg-slate-50/70 dark:bg-[#090b10]">
+      <div className="md:hidden space-y-4">
         {groupedMobileOrders.length === 0 ? (
           <div className="py-8 text-center text-xs font-mono text-slate-400">
             No matching orders found.
@@ -399,13 +375,17 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ currency, onSelectStock 
         </table>
       </div>
 
-      <TablePagination
-        totalItems={totalItems}
-        page={safePage}
-        pageSize={pageSize}
-        onPageChange={setPage}
-        onPageSizeChange={setPageSize}
-      />
+      {remainingCount > 0 && (
+        <div className="pt-1 md:p-3.5 md:border-t md:border-slate-200 md:dark:border-[#1e222d] flex justify-center">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((c) => c + 25)}
+            className="w-full md:w-auto px-5 py-2.5 md:py-2 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] md:bg-slate-100 md:dark:bg-[#161922] hover:bg-slate-50 dark:hover:bg-[#1a1f2b] border border-slate-200/80 dark:border-[#1e222d] text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 transition active:scale-[0.98] cursor-pointer"
+          >
+            Load More ({remainingCount} remaining)
+          </button>
+        </div>
+      )}
     </div>
     </div>
   );

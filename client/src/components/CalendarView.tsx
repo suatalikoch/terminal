@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Coins, Landmark, RefreshCw, TrendingUp, Settings, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, Coins, Landmark, RefreshCw, TrendingUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ApiService } from '../services/api';
 import { UnifiedCalendarEvent } from '../types';
 import { HoldingLogo } from './HoldingLogo';
 import { SegmentedControl } from './SegmentedControl';
-import { GlassPopover } from './GlassOverlay';
 import { LiquidGlassLayer } from './LiquidGlass';
 import { MobileSkeleton } from './AppleMotion';
 import { hapticTap } from '../utils/haptics';
@@ -40,7 +39,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
   const [viewMode, setViewMode] = useState<CalendarViewMode>(() => {
     return localStorage.getItem('p212_calendar_view_mode') === 'MONTH' ? 'MONTH' : 'TIMELINE';
   });
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [monthCursor, setMonthCursor] = useState<Date>(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -195,54 +193,22 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
       </div>
 
       {/* Filter Bar */}
-      <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center space-x-2">
+      <div className="md:p-4 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div className="hidden md:flex items-center space-x-2">
           <CalendarDays className="w-4 h-4 text-sky-500" />
           <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
             Upcoming Timeline
           </h2>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="min-w-0 w-full md:w-auto">
           <SegmentedControl
+            size="xs"
             scrollable
             value={filter}
             onChange={setFilter}
             options={FILTERS}
           />
-
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setSettingsOpen((prev) => !prev)}
-              title="Calendar View Settings"
-              className={`h-8 w-8 rounded-lg border flex items-center justify-center transition active:scale-[0.98] cursor-pointer ${
-                settingsOpen
-                  ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
-                  : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300'
-              }`}
-            >
-              <Settings className="w-3.5 h-3.5" />
-            </button>
-
-            <GlassPopover open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Calendar View" widthClass="w-52" className="p-3" contentClassName="space-y-2">
-              <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                Calendar View Mode
-              </div>
-              <SegmentedControl
-                fullWidth
-                value={viewMode}
-                onChange={(m) => {
-                  setViewMode(m);
-                  setSettingsOpen(false);
-                }}
-                options={[
-                  { id: 'TIMELINE', label: 'Timeline' },
-                  { id: 'MONTH', label: 'Month Grid' }
-                ]}
-              />
-            </GlassPopover>
-          </div>
         </div>
       </div>
 

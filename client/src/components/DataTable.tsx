@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { SegmentedControl, SegmentedOption } from './SegmentedControl';
+import { TableSearchFilterBar } from './TableSearchFilterBar';
 import { TablePagination } from './TablePagination';
 import { useFlipList } from '../utils/appleMotion';
 
@@ -41,6 +42,8 @@ export interface DataTableProps<T> {
   enableRowAnimations?: boolean;
   enableSearch?: boolean;
   enablePagination?: boolean;
+  /** 'pages' renders TablePagination; 'loadMore' appends +defaultPageSize rows via a Load More button. */
+  paginationMode?: 'pages' | 'loadMore';
 
   /** Sorting config */
   defaultSortKey?: string | null;
@@ -75,6 +78,8 @@ export interface DataTableProps<T> {
   emptyMessage?: string;
   className?: string;
   compact?: boolean;
+  /** Remove the outer card wrapper on mobile (<768px) while keeping md: desktop card styling. */
+  borderlessMobile?: boolean;
 }
 
 /**
@@ -95,6 +100,7 @@ export function DataTable<T>({
   enableRowAnimations = true,
   enableSearch = false,
   enablePagination = false,
+  paginationMode = 'pages',
   defaultSortKey = null,
   defaultSortDir = 'desc',
   sortKey: controlledSortKey,
@@ -115,11 +121,13 @@ export function DataTable<T>({
   emptyMessage = 'No matching records found.',
   className = '',
   compact = false,
+  borderlessMobile = false,
 }: DataTableProps<T>) {
   const [internalSearch, setInternalSearch] = useState('');
   const [internalSortKey, setInternalSortKey] = useState<string | null>(defaultSortKey);
   const [internalSortDir, setInternalSortDir] = useState<'asc' | 'desc'>(defaultSortDir);
   const [page, setPage] = useState(1);
+  const [visibleCount, setVisibleCount] = useState(defaultPageSize || 25);
   const [pageSize, setPageSize] = useState<number>(() => {
     if (pageSizeStorageKey && typeof localStorage !== 'undefined') {
       const saved = Number(localStorage.getItem(pageSizeStorageKey));
@@ -142,7 +150,8 @@ export function DataTable<T>({
 
   useEffect(() => {
     setPage(1);
-  }, [search, sortKey, sortDir, pageSize, filterControl?.value]);
+    setVisibleCount(defaultPageSize || 25);
+  }, [search, sortKey, sortDir, pageSize, filterControl?.value, defaultPageSize]);
 
   const handleSort = (key: string) => {
     let nextKey: string | null = key;
@@ -195,13 +204,18 @@ export function DataTable<T>({
   }, [data, enableSearch, search, searchFilter, enableSort, sortKey, sortDir, columns]);
 
   const totalItems = processed.length;
+  const isLoadMore = enablePagination && paginationMode === 'loadMore';
+  const stepSize = defaultPageSize || 25;
   const effectiveSize = !enablePagination || pageSize === 0 ? Math.max(1, totalItems) : pageSize;
   const totalPages = Math.max(1, Math.ceil(totalItems / effectiveSize));
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * effectiveSize;
-  const visibleRows = enablePagination && pageSize !== 0
-    ? processed.slice(startIndex, startIndex + effectiveSize)
-    : processed;
+  const visibleRows = isLoadMore
+    ? processed.slice(0, visibleCount)
+    : enablePagination && pageSize !== 0
+      ? processed.slice(startIndex, startIndex + effectiveSize)
+      : processed;
+  const remainingCount = Math.max(0, totalItems - visibleRows.length);
 
   const flipKey = enableRowAnimations
     ? `${sortKey ?? 'none'}:${sortDir}:${safePage}:${visibleRows.map((r, i) => getRowId(r, i)).join(',')}`
@@ -218,10 +232,20 @@ export function DataTable<T>({
   return (
     <div
       onContextMenu={onContainerContextMenu}
-      className={`rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs ${className}`}
+      className={`${
+        borderlessMobile
+          ? 'md:rounded-xl md:overflow-hidden md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3 md:space-y-0'
+          : 'rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs'
+      } ${className}`}
     >
       {showHeaderBar && (
-        <div className="p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div
+          className={
+            borderlessMobile
+              ? 'px-0.5 md:p-3.5 md:border-b md:border-slate-200 md:dark:border-[#1e222d] md:bg-slate-50 md:dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 md:gap-3'
+              : 'p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3'
+          }
+        >
           {title && (
             <div className="flex items-center space-x-2 min-w-0">
               {icon && <span className="shrink-0">{icon}</span>}
@@ -236,38 +260,50 @@ export function DataTable<T>({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            {enableSearch && (
-              <div className="relative w-full sm:w-auto">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-                <input
-                  type="text"
-                  aria-label={searchPlaceholder}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={searchPlaceholder}
-                  className="w-full sm:w-48 pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:border-sky-500"
+          {enableSearch ? (
+            <TableSearchFilterBar
+              search={search}
+              onSearchChange={setSearch}
+              placeholder={searchPlaceholder}
+              trailing={headerRight}
+            >
+              {filterControl && (
+                <SegmentedControl
+                  size="xs"
+                  scrollable
+                  value={filterControl.value}
+                  onChange={filterControl.onChange}
+                  options={filterControl.options}
                 />
-              </div>
-            )}
-
-            {filterControl && (
-              <SegmentedControl
-                size="xs"
-                value={filterControl.value}
-                onChange={filterControl.onChange}
-                options={filterControl.options}
-              />
-            )}
-
-            {headerRight}
-          </div>
+              )}
+            </TableSearchFilterBar>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              {filterControl && (
+                <SegmentedControl
+                  size="xs"
+                  scrollable
+                  value={filterControl.value}
+                  onChange={filterControl.onChange}
+                  options={filterControl.options}
+                />
+              )}
+              {headerRight}
+            </div>
+          )}
         </div>
       )}
 
       {/* Optional Mobile Card Layout */}
       {mobileCardRender && (
-        <div ref={mobileFlipRef} className="md:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]">
+        <div
+          ref={mobileFlipRef}
+          className={
+            borderlessMobile
+              ? 'md:hidden rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] divide-y divide-slate-100 dark:divide-[#1a1d26] overflow-hidden'
+              : 'md:hidden divide-y divide-slate-100 dark:divide-[#1a1d26]'
+          }
+        >
           {visibleRows.length > 0 ? (
             visibleRows.map((row, idx) => {
               const id = getRowId(row, idx);
@@ -365,13 +401,27 @@ export function DataTable<T>({
       </div>
 
       {enablePagination && totalItems > 0 && (
-        <TablePagination
-          page={safePage}
-          totalItems={totalItems}
-          pageSize={pageSize}
-          onPageChange={setPage}
-          onPageSizeChange={setPageSize}
-        />
+        isLoadMore ? (
+          remainingCount > 0 && (
+            <div className="pt-1 md:p-3.5 md:border-t md:border-slate-200 md:dark:border-[#1e222d] flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + stepSize)}
+                className="w-full md:w-auto px-5 py-2.5 md:py-2 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] md:bg-slate-100 md:dark:bg-[#161922] hover:bg-slate-50 dark:hover:bg-[#1a1f2b] border border-slate-200/80 dark:border-[#1e222d] text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 transition active:scale-[0.98] cursor-pointer"
+              >
+                Load More ({remainingCount} remaining)
+              </button>
+            </div>
+          )
+        ) : (
+          <TablePagination
+            page={safePage}
+            totalItems={totalItems}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
+        )
       )}
     </div>
   );

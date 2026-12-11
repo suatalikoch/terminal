@@ -5,6 +5,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import { hapticImpact, hapticSelection, hapticTap } from './utils/haptics';
 import { authenticateBiometric, isBiometricLockEnabled } from './utils/biometric';
 import { resolveActiveCurrency } from './utils/fx';
+import { countUnreadKnownNotifications } from './utils/alerts';
 import { liquidGlassEngine, workspaceToAccentRgb } from './utils/liquidGlass';
 import { LiquidGlassLayer } from './components/LiquidGlass';
 import { initAppleMotion } from './utils/appleMotion';
@@ -91,6 +92,17 @@ function TerminalApp() {
   }, []);
   const activeCurrency = resolveActiveCurrency(summary?.currency);
   void currencyTick;
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+
+  useEffect(() => {
+    const onUnread = (e: Event) => {
+      const count = (e as CustomEvent<number>).detail;
+      if (typeof count === 'number') setUnreadNotifications(count);
+    };
+    window.addEventListener('p212_unread_notifications', onUnread);
+    return () => window.removeEventListener('p212_unread_notifications', onUnread);
+  }, []);
+
   const [offlineStatus, setOfflineStatus] = useState<OfflineStatus>(() => getOfflineStatus());
   useEffect(() => subscribeOfflineStatus(setOfflineStatus), []);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -131,6 +143,37 @@ function TerminalApp() {
   const { toggleTheme, resolvedTheme } = useTheme();
 
   useEffect(() => initAppleMotion(), []);
+
+  useEffect(() => {
+    if (!summary || biometricLocked || websitePage !== null) return;
+    let cancelled = false;
+    const refreshBadge = async () => {
+      const [calRes, divRes] = await Promise.all([
+        ApiService.getUnifiedCalendar().catch(() => ({ events: [] })),
+        ApiService.getDividends().catch(() => ({ records: [] }))
+      ]);
+      if (cancelled) return;
+      const now = Date.now();
+      const twoWeeks = 14 * 86400 * 1000;
+      const calIds = (calRes.events || [])
+        .filter((ev) => {
+          const ts = new Date(`${ev.date}T00:00:00`).getTime();
+          return !Number.isNaN(ts) && ts >= now - 86400 * 1000 && ts <= now + twoWeeks;
+        })
+        .slice(0, 6)
+        .map((ev) => String(ev.id));
+      const divIds = (divRes.records || []).slice(0, 5).map((d) => String(d.id));
+      const posMap = new Map((summary.positions || []).map((p) => [p.ticker, p.currentPrice]));
+      setUnreadNotifications(countUnreadKnownNotifications(posMap, calIds, divIds));
+    };
+    void refreshBadge();
+    const onAlertsChanged = () => void refreshBadge();
+    window.addEventListener('p212_alerts_changed', onAlertsChanged);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('p212_alerts_changed', onAlertsChanged);
+    };
+  }, [summary, biometricLocked, websitePage]);
 
   useEffect(() => {
     const onOpenLegal = (e: Event) => {
@@ -445,6 +488,7 @@ function TerminalApp() {
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'NAV') return true;
         if (
           node.dataset?.swipeRow === 'true' ||
+          node.dataset?.noTabSwipe === 'true' ||
           node.classList?.contains('recharts-wrapper') ||
           node.classList?.contains('leaflet-container') ||
           node.classList?.contains('apple-scroll-peek')
@@ -837,6 +881,7 @@ function TerminalApp() {
           onPrintReport={() => summary && printExecutiveReport(summary)}
           onExportCsv={() => summary && exportPositionsCsv(summary.positions, summary.currency)}
           hideOnMobile={currentStock !== null || selectedPieId !== null}
+          unreadNotifications={unreadNotifications}
         />
 
         <main

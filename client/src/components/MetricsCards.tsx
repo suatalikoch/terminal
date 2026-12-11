@@ -46,8 +46,8 @@ export const MetricsCards: React.FC<MetricsCardsProps> = React.memo(({ summary, 
         </div>
 
         {/* Law of Closure: Horizontal Half-Card Peek Strip (2.3 cards visible) */}
-        <div className="flex flex-nowrap overflow-x-auto no-scrollbar apple-scroll-peek gap-3 -mx-3 px-3 pr-8 snap-x snap-mandatory">
-          <div className="w-[44vw] min-w-[152px] shrink-0 snap-start p-3 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar apple-scroll-peek gap-2.5 -mx-3 px-3 pr-8 snap-x snap-mandatory">
+          <div className="w-[44vw] min-w-[152px] shrink-0 snap-start p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] shadow-xs">
             <div className="flex items-center justify-between gap-1 text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
               <span className="truncate">Annual Yield</span>
               <Coins className="w-3.5 h-3.5 text-amber-500 shrink-0" />
@@ -60,7 +60,7 @@ export const MetricsCards: React.FC<MetricsCardsProps> = React.memo(({ summary, 
             </div>
           </div>
 
-          <div className="w-[44vw] min-w-[152px] shrink-0 snap-start p-3 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
+          <div className="w-[44vw] min-w-[152px] shrink-0 snap-start p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] shadow-xs">
             <div className="flex items-center justify-between gap-1 text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
               <span className="truncate">Diversification</span>
               <Shield className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
@@ -80,7 +80,7 @@ export const MetricsCards: React.FC<MetricsCardsProps> = React.memo(({ summary, 
             <button
               type="button"
               onClick={() => onSelectStock?.(summary.bestPerformer!.ticker)}
-              className="w-[48vw] min-w-[164px] shrink-0 snap-start p-3 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] text-left cursor-pointer"
+              className="w-[48vw] min-w-[164px] shrink-0 snap-start p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] text-left cursor-pointer"
             >
               <div className="flex items-center justify-between gap-1 text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                 <span className="truncate">Top Mover</span>
@@ -99,7 +99,7 @@ export const MetricsCards: React.FC<MetricsCardsProps> = React.memo(({ summary, 
             <button
               type="button"
               onClick={() => onSelectStock?.(summary.worstPerformer!.ticker)}
-              className="w-[48vw] min-w-[164px] shrink-0 snap-start p-3 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] text-left cursor-pointer"
+              className="w-[48vw] min-w-[164px] shrink-0 snap-start p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] text-left cursor-pointer"
             >
               <div className="flex items-center justify-between gap-1 text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                 <span className="truncate">Lagging</span>

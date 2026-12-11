@@ -243,7 +243,7 @@ export const PortfolioHeatmap: React.FC<PortfolioHeatmapProps> = React.memo(({ p
   if (!positions || positions.length === 0) return null;
 
   return (
-    <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4 relative">
+    <div className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3 md:space-y-4 relative">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center space-x-2">

@@ -33,6 +33,7 @@ import { RoundedBarCursor } from './RoundedBarCursor';
 import { LiquidGlassLayer, LiquidGlassChartTooltip, GlassTooltipCard } from './LiquidGlass';
 import { SegmentedControl } from './SegmentedControl';
 import { GlassPopover } from './GlassOverlay';
+import { GlassSwitch } from './GlassSwitch';
 import { formatCurrency, currencySymbol } from '../utils/format';
 
 const SLICE_COLORS = [
@@ -287,7 +288,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
         </div>
 
         {/* Pie Performance Chart */}
-        <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
+        <div className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center space-x-2">
                 <BarChart2 className="w-4 h-4 text-sky-500" />
@@ -346,19 +347,13 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
 
                     <div className="pt-2.5 border-t border-slate-100 dark:border-[#1e222d] flex items-center justify-between text-xs">
                       <span className="text-slate-700 dark:text-zinc-300">Grid Lines</span>
-                      <button
-                        type="button"
-                        onClick={() => setShowGrid((p) => !p)}
-                        className={`h-5 w-9 rounded-full transition-colors p-0.5 cursor-pointer ${
-                          showGrid ? 'bg-sky-500' : 'bg-slate-300 dark:bg-[#242838]'
-                        }`}
-                      >
-                        <div
-                          className={`h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
-                            showGrid ? 'translate-x-4' : 'translate-x-0'
-                          }`}
-                        />
-                      </button>
+                      <GlassSwitch
+                        checked={showGrid}
+                        onChange={setShowGrid}
+                        ariaLabel="Grid Lines"
+                        size="sm"
+                        tone="sky"
+                      />
                     </div>
                 </GlassPopover>
               </div>
@@ -510,7 +505,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
               { id: 'privacy', label: isPrivacyMode ? 'Disable Privacy Mask' : 'Enable Privacy Mask', icon: <Eye className="w-3.5 h-3.5" />, checked: isPrivacyMode, onClick: togglePrivacyMode }
             ])
           }
-          className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4"
+          className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-2.5 md:space-y-4"
         >
           <div className="hidden md:flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-[#1e222d] pb-3.5">
             <div>
@@ -618,19 +613,13 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
 
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-700 dark:text-zinc-300">Slice Weight Bars</span>
-                        <button
-                          type="button"
-                          onClick={() => setShowBars((p) => !p)}
-                          className={`h-5 w-9 rounded-full transition-colors p-0.5 cursor-pointer ${
-                            showBars ? 'bg-sky-500' : 'bg-slate-300 dark:bg-[#242838]'
-                          }`}
-                        >
-                          <div
-                            className={`h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
-                              showBars ? 'translate-x-4' : 'translate-x-0'
-                            }`}
-                          />
-                        </button>
+                        <GlassSwitch
+                          checked={showBars}
+                          onChange={setShowBars}
+                          ariaLabel="Slice Weight Bars"
+                          size="sm"
+                          tone="sky"
+                        />
                       </div>
                     </div>
                 </GlassPopover>
@@ -639,12 +628,12 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
           </div>
 
           {/* Mobile-Only Compact Section Label for Slices */}
-          <div className="md:hidden flex items-center justify-between text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+          <div className="md:hidden px-1 flex items-center justify-between text-[0.6875rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
             <span>Holdings ({sortedInstruments.length})</span>
             <span className="font-mono normal-case font-medium">Sorted by {sliceSort.toLowerCase()}</span>
           </div>
 
-          <div className="space-y-2.5 sm:space-y-3">
+          <div className="space-y-2.5 md:space-y-3">
             {sortedInstruments.map((inst) => {
               const targetPct = Number((inst.targetShare * 100).toFixed(1));
               const currentPct = Number((inst.currentShare * 100).toFixed(1));
@@ -660,7 +649,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                       { id: 'copy-name', label: 'Copy Instrument Name', icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(inst.name) }
                     ])
                   }
-                  className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] hover:bg-slate-100/80 dark:hover:bg-[#141720] border border-slate-200/80 dark:border-[#1a1e28] space-y-2 cursor-pointer transition-colors"
+                  className="p-3.5 rounded-2xl md:rounded-lg bg-white dark:bg-[#101217] md:bg-slate-50 md:dark:bg-[#0d0f14] hover:bg-slate-50 dark:hover:bg-[#141720] border border-slate-200/80 dark:border-[#1e222d] md:dark:border-[#1a1e28] space-y-2 cursor-pointer transition-colors"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs">
                     <div className="flex items-center space-x-2.5 min-w-0">

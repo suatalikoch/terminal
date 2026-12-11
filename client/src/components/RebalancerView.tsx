@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Scale, Sparkles, Calculator } from 'lucide-react';
+import { Sparkles, Calculator } from 'lucide-react';
 import { PortfolioSummary, RebalanceAction, RebalanceTarget } from '../types';
 import { ApiService } from '../services/api';
 import { HoldingLogo } from './HoldingLogo';
@@ -79,16 +79,9 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
         </p>
       </div>
 
-      <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center space-x-2">
-            <Scale className="w-4 h-4 text-sky-500" />
-            <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
-              Smart Target Rebalancer
-            </h2>
-          </div>
-
-          <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar apple-scroll-peek pr-6 sm:pr-0 gap-2">
+      <div className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3">
+          <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar gap-2">
             {([
               { id: 'CORE_GROWTH', label: 'Core Growth' },
               { id: 'DIVIDEND', label: 'Dividend Weighted' },
@@ -123,20 +116,20 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
               className="w-full rounded-lg px-3 py-2 text-xs font-mono border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
             />
           </div>
-          <div className="text-xs font-mono">
-            <span className="text-slate-500 dark:text-zinc-400">Total Target Allocation: </span>
-            <span className={`font-bold ${Math.abs(totalTargetPct - 100) <= 0.5 ? 'text-emerald-500' : 'text-amber-500'}`}>
-              {totalTargetPct}%
-            </span>
-          </div>
-          <div className="flex justify-end">
+          <div className="sm:col-span-2 flex items-center justify-between gap-3">
+            <div className="text-xs font-mono min-w-0">
+              <span className="text-slate-500 dark:text-zinc-400">Total Allocation: </span>
+              <span className={`font-bold ${Math.abs(totalTargetPct - 100) <= 0.5 ? 'text-emerald-500' : 'text-amber-500'}`}>
+                {totalTargetPct}%
+              </span>
+            </div>
             <button
               onClick={() => runCalculation()}
               disabled={loading}
-              className="px-4 py-2 rounded-lg bg-sky-500 text-white font-semibold text-xs hover:opacity-95 active:scale-[0.98] transition cursor-pointer flex items-center space-x-1.5"
+              className="px-4 py-2 rounded-lg bg-sky-500 text-white font-semibold text-xs hover:opacity-95 active:scale-[0.98] transition cursor-pointer flex items-center space-x-1.5 shrink-0"
             >
               <Calculator className="w-3.5 h-3.5" />
-              <span>{loading ? 'Calculating...' : 'Compute Orders'}</span>
+              <span>{loading ? 'Calculating...' : 'Compute'}</span>
             </button>
           </div>
         </div>

@@ -462,9 +462,9 @@ export const StatusToastHost: React.FC = () => {
       key={toast.id}
       role="status"
       aria-live="polite"
-      className="md:hidden fixed top-[calc(0.75rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[70] pointer-events-none animate-apple-pop"
+      className="md:hidden fixed top-[calc(0.5rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-[70] pointer-events-none animate-apple-liquid-toast"
     >
-      <div className="relative inline-flex items-center gap-2 px-4 py-2 rounded-full shadow-[0_14px_34px_-8px_rgba(0,0,0,0.45)] overflow-hidden max-w-[86vw]">
+      <div className="relative inline-flex items-center gap-2 h-12 px-4 rounded-full shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] overflow-hidden max-w-[86vw]">
         <LiquidGlassLayer variant="dock" className="rounded-full" />
         {toast.tone === 'success' ? (
           <CheckCircle2 className="relative z-10 w-4 h-4 text-emerald-500 shrink-0" />

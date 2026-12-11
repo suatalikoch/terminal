@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -19,7 +20,6 @@ import {
   TrendingUp,
   TrendingDown,
   Coins,
-  PieChart,
   Settings,
   ArrowDownLeft,
   ArrowUpRight,
@@ -34,6 +34,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useContextMenu } from '../context/ContextMenuContext';
 import { LiquidGlassLayer, GlassTooltipCard } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
+import { GlassSwitch } from './GlassSwitch';
 import { MobileSkeleton, showStatusToast } from './AppleMotion';
 import { HoldingLogo } from './HoldingLogo';
 import { StockFinancialsSection } from './StockFinancialsSection';
@@ -80,6 +81,9 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [moreMenuView, setMoreMenuView] = useState<'menu' | 'alert'>('menu');
+  const [moreMenuAnchor, setMoreMenuAnchor] = useState<{ top: number; right: number } | null>(null);
+  const moreMenuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const moreMenuSubNavRef = useRef(false);
   const [alertModalOpen, setAlertModalOpen] = useState(false);
   const [alertCondition, setAlertCondition] = useState<AlertCondition>('BELOW');
   const [alertTargetInput, setAlertTargetInput] = useState('');
@@ -527,41 +531,72 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
           </div>
         )}
 
-        <div className="relative pointer-events-auto">
+        <div className="relative h-12 w-12 pointer-events-auto shrink-0">
+          {/* Collapsed ••• Trigger */}
           <button
+            ref={moreMenuBtnRef}
             type="button"
             onClick={() => {
               hapticTap();
+              moreMenuSubNavRef.current = false;
               setMoreMenuView('menu');
               setAlertTargetInput(curMktPrice > 0 ? curMktPrice.toFixed(2) : '');
-              setMoreMenuOpen((p) => !p);
+              const rect = moreMenuBtnRef.current?.getBoundingClientRect();
+              if (rect) {
+                setMoreMenuAnchor({
+                  top: rect.top,
+                  right: Math.max(12, window.innerWidth - rect.right),
+                });
+              }
+              setMoreMenuOpen(true);
             }}
             title="Stock Actions"
             aria-label="Stock Actions"
-            className="relative h-12 w-12 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] cursor-pointer active:scale-[0.94] transition-transform"
+            aria-expanded={moreMenuOpen}
+            className={`relative h-12 w-12 rounded-full flex items-center justify-center text-slate-800 dark:text-zinc-100 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] cursor-pointer active:scale-[0.94] transition-all duration-200 ${
+              moreMenuOpen ? 'opacity-0 scale-75 pointer-events-none' : 'opacity-100 scale-100'
+            }`}
           >
             <LiquidGlassLayer variant="dock" className="rounded-full" />
-            <MoreHorizontal className={`relative z-10 w-5 h-5 transition-transform duration-200 ${moreMenuOpen ? 'rotate-90 scale-90' : ''}`} />
+            <MoreHorizontal className="relative z-10 w-5 h-5" />
           </button>
 
-          {moreMenuOpen && (
+          {typeof document !== 'undefined' && createPortal(
             <>
-              <div
-                aria-hidden="true"
-                onClick={() => {
-                  setMoreMenuOpen(false);
-                  setMoreMenuView('menu');
-                }}
-                className="fixed inset-0 z-40 animate-apple-fade"
-              />
+              {moreMenuOpen && (
+                <div
+                  aria-hidden="true"
+                  onClick={() => {
+                    moreMenuSubNavRef.current = false;
+                    setMoreMenuOpen(false);
+                    setMoreMenuView('menu');
+                  }}
+                  className="fixed inset-0 z-50 animate-apple-fade"
+                />
+              )}
               <div
                 role="menu"
-                className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-transparent shadow-[0_20px_50px_-10px_rgba(0,0,0,0.55)] overflow-hidden origin-top-right animate-apple-menu z-50"
+                aria-hidden={!moreMenuOpen}
+                style={{
+                  top: moreMenuAnchor ? `${moreMenuAnchor.top}px` : 'max(0.75rem, env(safe-area-inset-top))',
+                  right: moreMenuAnchor ? `${moreMenuAnchor.right}px` : '0.75rem',
+                  transformOrigin: 'calc(100% - 24px) 24px',
+                }}
+                className={`fixed z-50 w-56 rounded-[24px] bg-transparent shadow-[0_14px_36px_-8px_rgba(0,0,0,0.38)] overflow-hidden ${
+                  moreMenuOpen
+                    ? 'opacity-100 visible pointer-events-auto animate-apple-liquid-menu'
+                    : 'opacity-0 scale-[0.3] invisible pointer-events-none transition-[transform,opacity,visibility] duration-180 ease-out'
+                }`}
               >
-                <LiquidGlassLayer variant="dock" className="rounded-2xl" />
-                <div className="relative z-10">
+                <LiquidGlassLayer variant="dock" className="rounded-[24px]" />
+                <div className="relative z-10 p-1.5">
                   {moreMenuView === 'menu' ? (
-                    <div key="menu" className="divide-y divide-slate-200/50 dark:divide-white/[0.10] animate-apple-slide-back">
+                    <div
+                      key="menu"
+                      className={`divide-y divide-slate-200/40 dark:divide-white/[0.08] ${
+                        moreMenuSubNavRef.current ? 'animate-apple-slide-back' : ''
+                      }`}
+                    >
                       <button
                         type="button"
                         onClick={() => {
@@ -571,7 +606,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                           setMoreMenuOpen(false);
                           showStatusToast(next ? `${ticker} added to Watchlist` : `${ticker} removed from Watchlist`);
                         }}
-                        className="w-full px-4 py-3 flex items-center justify-between text-left text-[0.8125rem] font-medium text-slate-900 dark:text-white active:bg-black/5 dark:active:bg-white/10 active:scale-[0.98] transition cursor-pointer"
+                        className="w-full px-3.5 py-3 flex items-center justify-between text-left text-[0.8125rem] font-medium text-slate-900 dark:text-white active:bg-black/5 dark:active:bg-white/10 active:scale-[0.98] transition cursor-pointer"
                       >
                         <span>{watched ? 'Remove from Watchlist' : 'Add to Watchlist'}</span>
                         <Star className={`w-4 h-4 transition-transform ${watched ? 'text-amber-500 fill-current scale-110' : 'text-slate-500 dark:text-zinc-400'}`} />
@@ -580,10 +615,11 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                         type="button"
                         onClick={() => {
                           hapticTap();
+                          moreMenuSubNavRef.current = true;
                           setAlertTargetInput(curMktPrice > 0 ? curMktPrice.toFixed(2) : '');
                           setMoreMenuView('alert');
                         }}
-                        className="w-full px-4 py-3 flex items-center justify-between text-left text-[0.8125rem] font-medium text-slate-900 dark:text-white active:bg-black/5 dark:active:bg-white/10 active:scale-[0.98] transition cursor-pointer"
+                        className="w-full px-3.5 py-3 flex items-center justify-between text-left text-[0.8125rem] font-medium text-slate-900 dark:text-white active:bg-black/5 dark:active:bg-white/10 active:scale-[0.98] transition cursor-pointer"
                       >
                         <span>Set Price Alert</span>
                         <Bell className="w-4 h-4 text-sky-500" />
@@ -596,7 +632,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                           setMoreMenuOpen(false);
                           showStatusToast(`Copied ${ticker}`);
                         }}
-                        className="w-full px-4 py-3 flex items-center justify-between text-left text-[0.8125rem] font-medium text-slate-900 dark:text-white active:bg-black/5 dark:active:bg-white/10 active:scale-[0.98] transition cursor-pointer"
+                        className="w-full px-3.5 py-3 flex items-center justify-between text-left text-[0.8125rem] font-medium text-slate-900 dark:text-white active:bg-black/5 dark:active:bg-white/10 active:scale-[0.98] transition cursor-pointer"
                       >
                         <span>Copy Ticker ({ticker})</span>
                         <Copy className="w-4 h-4 text-slate-500 dark:text-zinc-400" />
@@ -618,11 +654,12 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                           targetPrice: target,
                           currency: mktCurr || currency
                         });
+                        moreMenuSubNavRef.current = false;
                         setMoreMenuOpen(false);
                         setMoreMenuView('menu');
                         showStatusToast(`Alert set for ${ticker}`);
                       }}
-                      className="p-3 space-y-2.5 animate-apple-slide-forward"
+                      className="p-2.5 space-y-2.5 animate-apple-slide-forward"
                     >
                       <div className="text-xs font-semibold text-slate-900 dark:text-white">
                         Price Alert &bull; {ticker}
@@ -664,7 +701,8 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                   )}
                 </div>
               </div>
-            </>
+            </>,
+            document.body
           )}
         </div>
       </div>
@@ -837,40 +875,40 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
           </div>
 
           {/* KPI Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
+          <div className="grid grid-rows-2 grid-flow-col auto-cols-[46vw] overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2.5 md:grid-flow-row md:grid-rows-none md:grid-cols-2 lg:grid-cols-3 md:overflow-visible md:gap-4">
+            <div className="snap-start p-3 md:p-4 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
               <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Position Value</div>
               <div className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-1 privacy-mask">
                 {pos ? fmt(pos.value) : 'Not Held'}
               </div>
-              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask truncate">
                 {pos
                   ? `${pos.quantity.toLocaleString(undefined, { maximumFractionDigits: 4 })} shares (${pos.weight}% weight)`
                   : '0 shares'}
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
+            <div className="snap-start p-3 md:p-4 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
               <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Cost Basis & Avg Price</div>
               <div className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-1 privacy-mask">
                 {pos ? fmt(pos.averagePrice) : '—'}
               </div>
-              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask truncate">
                 {pos ? `Invested: ${fmt(pos.invested)}` : 'No active cost basis'}
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
+            <div className="snap-start p-3 md:p-4 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
               <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Unrealized P&L</div>
               <div className={`text-lg font-bold font-mono mt-1 privacy-mask ${isPplPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                 {pos ? `${isPplPos ? '+' : ''}${fmt(pos.ppl)}` : '—'}
               </div>
-              <div className={`text-[0.6875rem] font-mono mt-0.5 ${isPplPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+              <div className={`text-[0.6875rem] font-mono mt-0.5 truncate ${isPplPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                 {pos ? `${isPplPos ? '+' : ''}${pos.returnPercent}% return` : '—'}
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-1.5">
+            <div className="snap-start p-3 md:p-4 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-1.5">
               <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">52-Week Range</div>
               <div className="flex justify-between text-xs font-mono font-semibold text-slate-900 dark:text-white">
                 <span>{w52Low > 0 ? fmt(w52Low, mktCurr) : '—'}</span>
@@ -881,22 +919,22 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
+            <div className="snap-start p-3 md:p-4 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
               <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Day Range & Volume</div>
-              <div className="text-sm font-bold font-mono text-slate-900 dark:text-white mt-1">
+              <div className="text-sm font-bold font-mono text-slate-900 dark:text-white mt-1 truncate">
                 {market && market.dayLow > 0 ? `${fmt(market.dayLow, mktCurr)} – ${fmt(market.dayHigh, mktCurr)}` : '—'}
               </div>
-              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">
                 Vol: {market && market.regularMarketVolume > 0 ? market.regularMarketVolume.toLocaleString() : '—'}
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
+            <div className="snap-start p-3 md:p-4 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
               <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Dividends & Yield</div>
               <div className="text-lg font-bold font-mono text-amber-500 dark:text-amber-400 mt-1">
                 {pos?.estimatedDividendYield ?? meta?.dividendYield ?? 0}%
               </div>
-              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask">
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask truncate">
                 Received: {fmt(data?.totalDividendsReceived ?? 0)}
                 {meta?.expenseRatio !== undefined ? ` • TER ${meta.expenseRatio}%` : ''}
               </div>
@@ -904,7 +942,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
           </div>
 
           {/* Price History Chart */}
-          <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
+          <div className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center space-x-2">
                 <TrendingUp className="w-4 h-4 text-sky-500" />
@@ -965,17 +1003,13 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                       ].map((item) => (
                         <div key={item.label} className="flex items-center justify-between text-xs">
                           <span className="text-slate-700 dark:text-zinc-300">{item.label}</span>
-                          <button
-                            type="button"
-                            onClick={item.toggle}
-                            className={`h-5 w-9 rounded-full transition-colors p-0.5 cursor-pointer ${item.value ? 'bg-sky-500' : 'bg-slate-300 dark:bg-[#242838]'
-                              }`}
-                          >
-                            <div
-                              className={`h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${item.value ? 'translate-x-4' : 'translate-x-0'
-                                }`}
-                            />
-                          </button>
+                          <GlassSwitch
+                            checked={item.value}
+                            onChange={() => item.toggle()}
+                            ariaLabel={item.label}
+                            size="sm"
+                            tone="sky"
+                          />
                         </div>
                       ))}
                   </GlassPopover>
@@ -1201,13 +1235,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
           <StockFinancialsSection financials={financials} loading={finLoading} />
 
           {data && data.pies.length > 0 && (
-            <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
-              <div className="flex items-center space-x-2">
-                <PieChart className="w-4 h-4 text-sky-500" />
-                <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
-                  AutoInvest Pies Holding {ticker}
-                </h3>
-              </div>
+            <div className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {data.pies.map((p) => (
                   <button

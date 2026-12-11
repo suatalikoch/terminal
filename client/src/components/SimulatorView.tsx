@@ -7,6 +7,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { LiquidGlassLayer, GlassTooltipCard } from './LiquidGlass';
 import { SegmentedControl } from './SegmentedControl';
 import { GlassPopover } from './GlassOverlay';
+import { GlassSwitch } from './GlassSwitch';
 import { hapticSelection, hapticTap } from '../utils/haptics';
 import { readStorage } from '../utils/storage';
 
@@ -409,16 +410,11 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
 
         <div className="flex items-center justify-between pt-1 border-t border-slate-200/60 dark:border-white/10">
           <span className="font-medium text-slate-700 dark:text-zinc-200">Reinvest Dividends (DRIP)</span>
-          <button
-            type="button"
-            onClick={() => {
-              hapticTap();
-              setDrip(!drip);
-            }}
-            className={`h-6 w-11 rounded-full transition-colors p-0.5 cursor-pointer ${drip ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-[#242838]'}`}
-          >
-            <div className={`h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${drip ? 'translate-x-5' : 'translate-x-0'}`} />
-          </button>
+          <GlassSwitch
+            checked={drip}
+            onChange={setDrip}
+            ariaLabel="Reinvest Dividends (DRIP)"
+          />
         </div>
 
         <button
@@ -543,13 +539,12 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
 
               <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-[#1e222d]">
                 <span className="font-medium text-slate-700 dark:text-zinc-300">Reinvest Dividends (DRIP)</span>
-                <button
-                  type="button"
-                  onClick={() => setDrip(!drip)}
-                  className={`h-6 w-11 rounded-full transition-colors p-0.5 cursor-pointer ${drip ? 'bg-sky-500' : 'bg-slate-300 dark:bg-[#242838]'}`}
-                >
-                  <div className={`h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${drip ? 'translate-x-5' : 'translate-x-0'}`} />
-                </button>
+                <GlassSwitch
+                  checked={drip}
+                  onChange={setDrip}
+                  ariaLabel="Reinvest Dividends (DRIP)"
+                  tone="sky"
+                />
               </div>
 
               <div className="pt-2 border-t border-slate-200 dark:border-[#1e222d] space-y-2">
@@ -701,7 +696,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
       </div>
 
       {/* Chart & Outcome */}
-      <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
+      <div className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-4">
           <div className="hidden md:grid grid-cols-3 gap-3">
             <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]">
               <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">
@@ -781,17 +776,13 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                   ].map((item) => (
                     <div key={item.label} className="flex items-center justify-between text-xs">
                       <span className="text-slate-700 dark:text-zinc-300">{item.label}</span>
-                      <button
-                        type="button"
-                        onClick={item.toggle}
-                        className={`h-5 w-9 rounded-full transition-colors p-0.5 cursor-pointer ${item.value ? 'bg-sky-500' : 'bg-slate-300 dark:bg-[#242838]'
-                          }`}
-                      >
-                        <div
-                          className={`h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${item.value ? 'translate-x-4' : 'translate-x-0'
-                            }`}
-                        />
-                      </button>
+                      <GlassSwitch
+                        checked={item.value}
+                        onChange={() => item.toggle()}
+                        ariaLabel={item.label}
+                        size="sm"
+                        tone="sky"
+                      />
                     </div>
                   ))}
               </GlassPopover>

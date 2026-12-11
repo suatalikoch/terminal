@@ -34,18 +34,57 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
   children,
 }) => {
   const isMobile = useIsMobile();
+  const [mounted, setMounted] = useState(open);
+  const [entered, setEntered] = useState(false);
   const [dragY, setDragY] = useState(0);
+  const dragYRef = useRef(0);
   const startYRef = useRef<number | null>(null);
   const draggingRef = useRef(false);
   const desktopRef = useRef<HTMLDivElement | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!open) {
+    if (!isMobile) {
+      setMounted(open);
+      setEntered(open);
+      return;
+    }
+
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+
+    if (open) {
+      setMounted(true);
       setDragY(0);
+      dragYRef.current = 0;
       startYRef.current = null;
       draggingRef.current = false;
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setEntered(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        if (raf2) cancelAnimationFrame(raf2);
+      };
+    } else if (mounted) {
+      setEntered(false);
+      closeTimerRef.current = window.setTimeout(() => {
+        setMounted(false);
+        setDragY(0);
+        dragYRef.current = 0;
+        closeTimerRef.current = null;
+      }, 260);
+      return () => {
+        if (closeTimerRef.current) {
+          window.clearTimeout(closeTimerRef.current);
+          closeTimerRef.current = null;
+        }
+      };
     }
-  }, [open]);
+  }, [open, isMobile, mounted]);
 
   useEffect(() => {
     if (!open || isMobile || !onClose) return;
@@ -76,9 +115,9 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, isMobile, onClose]);
 
-  if (!open) return null;
-
   if (isMobile) {
+    if (!mounted) return null;
+
     const startDrag = (clientY: number) => {
       startYRef.current = clientY;
       draggingRef.current = true;
@@ -86,19 +125,28 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
     const moveDrag = (clientY: number) => {
       if (!draggingRef.current || startYRef.current === null) return;
       const dy = Math.max(0, clientY - startYRef.current);
+      dragYRef.current = dy;
       setDragY(dy);
     };
     const endDrag = () => {
       if (!draggingRef.current) return;
       draggingRef.current = false;
       startYRef.current = null;
-      if (dragY > 64) {
-        setDragY(0);
+      const currentDrag = dragYRef.current;
+      dragYRef.current = 0;
+      setDragY(0);
+      if (currentDrag > 64) {
         onClose?.();
-      } else {
-        setDragY(0);
       }
     };
+
+    const isDragging = dragY > 0;
+    const backdropOpacity = !entered ? 0 : isDragging ? Math.max(0.15, 1 - dragY / 280) : 1;
+    const sheetTransform = !entered
+      ? 'translate3d(0, calc(100% + 24px), 0)'
+      : isDragging
+        ? `translate3d(0, ${dragY}px, 0)`
+        : 'translate3d(0, 0, 0)';
 
     const sheet = (
       <div
@@ -111,23 +159,33 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
           onClose?.();
         }}
       >
-        {/* Figure & Ground Dimmed Backdrop (keeps background visible enough for real Liquid Glass refraction) */}
+        {/* Figure & Ground Dimmed Backdrop */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-black/30 dark:bg-black/45 animate-apple-fade"
-          style={dragY > 0 ? { opacity: Math.max(0.2, 1 - dragY / 280) } : undefined}
+          className="absolute inset-0 bg-black/24 dark:bg-black/34 transition-opacity duration-250 ease-out"
+          style={{ opacity: backdropOpacity }}
         />
 
         {/* iOS 26 Floating Liquid Glass Sheet */}
         <div
           onClick={(e) => e.stopPropagation()}
           style={{
-            transform: dragY > 0 ? `translate3d(0, ${dragY}px, 0)` : undefined,
-            transition: dragY > 0 ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+            transform: sheetTransform,
+            transition: isDragging ? 'none' : 'transform 280ms cubic-bezier(0.22, 1.08, 0.36, 1)',
           }}
-          className="relative w-full rounded-[32px] bg-transparent shadow-[0_18px_50px_-10px_rgba(0,0,0,0.55)] overflow-hidden animate-sheet-up max-h-[82dvh] flex flex-col"
+          className="relative w-full rounded-[32px] bg-transparent shadow-[0_18px_50px_-10px_rgba(0,0,0,0.55)] overflow-hidden max-h-[82dvh] flex flex-col"
         >
-          <LiquidGlassLayer variant="dock" className="rounded-[32px]" />
+          <LiquidGlassLayer
+            variant="dock"
+            optics={{
+              bezelWidth: 24,
+              thickness: 30,
+              blurPx: 2.5,
+              saturate: 1.8,
+              specular: 1.15
+            }}
+            className="rounded-[32px]"
+          />
           <div className="relative z-10 px-4 pt-2 pb-4 flex flex-col min-h-0">
             {/* Interactive iOS Grabber Handle + Draggable Header */}
             <div
@@ -145,12 +203,12 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
               onPointerCancel={endDrag}
               className="touch-none select-none cursor-grab active:cursor-grabbing shrink-0"
             >
-              <div className="py-1.5 flex justify-center">
-                <div className="w-10 h-1.5 rounded-full bg-slate-500/45 dark:bg-white/35" />
+              <div className="py-2 flex justify-center">
+                <div className="w-10 h-1.5 rounded-full bg-slate-500/50 dark:bg-white/40" />
               </div>
 
               {/* Sheet Header */}
-              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200/50 dark:border-white/10">
+              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200/45 dark:border-white/10">
                 <h3 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">{title}</h3>
                 {onClose && (
                   <button
@@ -158,7 +216,7 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={onClose}
                     aria-label="Close"
-                    className="h-8 w-8 rounded-full bg-slate-900/10 dark:bg-white/10 text-slate-700 dark:text-zinc-200 flex items-center justify-center cursor-pointer"
+                    className="h-8 w-8 rounded-full bg-slate-900/10 dark:bg-white/10 text-slate-700 dark:text-zinc-200 flex items-center justify-center cursor-pointer active:scale-90 transition"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -175,6 +233,8 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
 
     return typeof document !== 'undefined' ? createPortal(sheet, document.body) : sheet;
   }
+
+  if (!open) return null;
 
   const posClass = align === 'left' ? 'left-0 origin-top-left' : 'right-0 origin-top-right';
   return (
