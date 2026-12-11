@@ -115,8 +115,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
     const next = getApiBaseUrl();
     setApiUrlInput(next);
     setActiveApiUrl(next);
-    setApiTestStatus({ ok: true, text: 'Saved. Reloading data from server...' });
-    showStatusToast('Backend URL saved');
+    setApiTestStatus({ ok: true, text: 'Saved. Reloading data…' });
+    showStatusToast('Server URL saved');
     onCacheCleared();
     setTimeout(() => setApiTestStatus(null), 4000);
   };
@@ -126,7 +126,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
     setApiBaseUrl(def);
     setApiUrlInput(def);
     setActiveApiUrl(def);
-    setApiTestStatus({ ok: true, text: def ? `Reset to build default (${def})` : 'Cleared override (same-origin)' });
+    setApiTestStatus({ ok: true, text: def ? `Reset to build default (${def})` : 'Cleared custom URL' });
     onCacheCleared();
   };
 
@@ -314,10 +314,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
                 </span>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
-                <span className="text-xs text-slate-400 dark:text-zinc-500">
+                <span className="text-xs text-slate-500 dark:text-zinc-400">
                   {consent.thirdPartyEmbeds ? 'Allowed' : 'Blocked'}
                 </span>
-                <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-500" />
+                <ChevronRight className="w-4 h-4 text-slate-500 dark:text-zinc-400" />
               </div>
             </button>
           </div>
@@ -347,10 +347,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
                 </span>
               </div>
               <div className="flex items-center gap-1.5 min-w-0 max-w-[44%]">
-                <span className="text-xs font-mono text-slate-400 dark:text-zinc-500 truncate">
-                  {activeApiUrl ? activeApiUrl.replace(/^https?:\/\//, '') : 'Same Origin'}
+                <span className="text-xs font-mono text-slate-500 dark:text-zinc-400 truncate">
+                  {activeApiUrl ? activeApiUrl.replace(/^https?:\/\//, '') : 'Default'}
                 </span>
-                <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-500 shrink-0" />
+                <ChevronRight className="w-4 h-4 text-slate-500 dark:text-zinc-400 shrink-0" />
               </div>
             </button>
 
@@ -372,10 +372,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
                 </span>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
-                <span className="text-xs font-mono text-slate-400 dark:text-zinc-500">
-                  {rateLimits.length} endpoints
+                <span className="text-xs font-mono text-slate-500 dark:text-zinc-400">
+                  {rateLimits.length} services
                 </span>
-                <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-500" />
+                <ChevronRight className="w-4 h-4 text-slate-500 dark:text-zinc-400" />
               </div>
             </button>
 
@@ -398,10 +398,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className={`w-2 h-2 rounded-full ${logsPaused ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'}`} />
-                <span className="text-xs font-mono text-slate-400 dark:text-zinc-500">
-                  {logs.length}
+                <span className="text-[0.6875rem] font-medium text-slate-600 dark:text-zinc-300">
+                  {logsPaused ? 'Paused' : 'Live'}
                 </span>
-                <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-500" />
+                <span className="text-xs font-mono text-slate-500 dark:text-zinc-400">
+                  ({logs.length})
+                </span>
+                <ChevronRight className="w-4 h-4 text-slate-500 dark:text-zinc-400" />
               </div>
             </button>
           </div>
@@ -422,7 +425,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
               className="w-full px-3.5 py-3 flex items-center gap-3 text-left text-[0.875rem] font-medium text-sky-600 dark:text-sky-400 active:bg-slate-50 dark:active:bg-[#141720] transition cursor-pointer"
             >
               <RefreshCw className="w-4 h-4 shrink-0" />
-              <span>Clear Backend Cache</span>
+              <span>Clear Cache</span>
             </button>
             <button
               type="button"
@@ -433,7 +436,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
               className="w-full px-3.5 py-3 flex items-center gap-3 text-left text-[0.875rem] font-medium text-rose-600 dark:text-rose-400 active:bg-slate-50 dark:active:bg-[#141720] transition cursor-pointer"
             >
               <Trash2 className="w-4 h-4 shrink-0" />
-              <span>Erase All Local Browser Data</span>
+              <span>Erase Local Data</span>
             </button>
           </div>
         </div>
@@ -518,16 +521,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
         <GlassPopover
           open={mobileSheet === 'server'}
           onClose={() => setMobileSheet(null)}
-          title="Backend Server URL"
+          title="Server URL"
           contentClassName="space-y-3"
         >
           <form onSubmit={handleSaveApiUrl} className="space-y-3">
             <p className="text-xs text-slate-500 dark:text-zinc-400">
-              Update Cloudflared tunnel or remote API without rebuilding the app.
+              Connect to a custom server URL without rebuilding the app.
             </p>
             <input
               type="url"
-              aria-label="Backend Server URL"
+              aria-label="Server URL"
               placeholder="https://your-tunnel.trycloudflare.com"
               value={apiUrlInput}
               onChange={(e) => setApiUrlInput(e.target.value)}
@@ -545,7 +548,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
                 disabled={testingApi}
                 className="py-2.5 rounded-xl text-xs font-semibold bg-slate-100/90 dark:bg-white/10 text-slate-800 dark:text-zinc-100 cursor-pointer disabled:opacity-50"
               >
-                {testingApi ? 'Testing...' : 'Test'}
+                {testingApi ? 'Testing…' : 'Test'}
               </button>
               <button
                 type="submit"
@@ -582,9 +585,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
               >
                 <div className="min-w-0">
                   <div className="font-semibold text-slate-900 dark:text-white truncate">{item.description}</div>
-                  <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400">{item.officialLimit}</div>
+                  <div className="text-[0.6875rem] font-mono text-slate-600 dark:text-zinc-400">{item.officialLimit}</div>
                 </div>
-                <span className="px-2 py-0.5 rounded-md text-[0.625rem] font-mono font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 shrink-0">
+                <span className="px-2 py-0.5 rounded-md text-[0.6875rem] font-mono font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 shrink-0">
                   {item.status}
                 </span>
               </div>
@@ -621,9 +624,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
               </button>
             </div>
           </div>
-          <div className="h-[46dvh] overflow-y-auto rounded-xl bg-[#090b10] text-zinc-200 p-2.5 font-mono text-[0.625rem] space-y-1.5 border border-white/10">
+          <div className="h-[46dvh] overflow-y-auto rounded-xl bg-[#090b10] text-zinc-200 p-2.5 font-mono text-[0.6875rem] space-y-1.5 border border-white/10">
             {logs.length === 0 ? (
-              <div className="text-zinc-500">Waiting for server log events...</div>
+              <div className="text-zinc-500">Waiting for server logs…</div>
             ) : (
               logs.map((l) => (
                 <div key={l.id} className="leading-relaxed break-words">
@@ -651,19 +654,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center space-x-2">
             <Server className="w-4 h-4 text-sky-500" />
-            <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
-              Backend Server URL
+            <h2 className="text-xs sm:text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
+              Server URL
             </h2>
           </div>
-          <span className="text-[0.625rem] text-slate-500 dark:text-zinc-400">
-            Update Cloudflared tunnel without rebuilding APK/IPA
+          <span className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">
+            Connect to a custom server URL without rebuilding the app
           </span>
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2">
           <input
             type="url"
-            aria-label="Backend Server URL"
+            aria-label="Server URL"
             placeholder="https://your-tunnel.trycloudflare.com"
             value={apiUrlInput}
             onChange={(e) => setApiUrlInput(e.target.value)}
@@ -676,7 +679,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
               disabled={testingApi}
               className="px-3 py-2 rounded-lg text-xs font-medium bg-slate-100 dark:bg-[#141824] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200 hover:bg-slate-200 dark:hover:bg-[#1a1f2b] transition cursor-pointer disabled:opacity-50"
             >
-              {testingApi ? 'Testing...' : 'Test'}
+              {testingApi ? 'Testing…' : 'Test'}
             </button>
             <button
               type="submit"
@@ -708,14 +711,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
       >
         <div className="flex items-center space-x-2">
           <User className="w-4 h-4 text-sky-500" />
-          <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+          <h2 className="text-xs sm:text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
             Profile
           </h2>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="space-y-1">
-            <label htmlFor="settings-profile-name" className="text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">Name</label>
+            <label htmlFor="settings-profile-name" className="text-[0.6875rem] font-semibold tracking-wide text-slate-600 dark:text-zinc-400">Name</label>
             <input
               id="settings-profile-name"
               type="text"
@@ -725,7 +728,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="settings-profile-email" className="text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">Email</label>
+            <label htmlFor="settings-profile-email" className="text-[0.6875rem] font-semibold tracking-wide text-slate-600 dark:text-zinc-400">Email</label>
             <input
               id="settings-profile-email"
               type="email"
@@ -735,7 +738,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
             />
           </div>
           <div className="space-y-1">
-            <label htmlFor="settings-profile-avatar" className="text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">Avatar Image URL (Optional)</label>
+            <label htmlFor="settings-profile-avatar" className="text-[0.6875rem] font-semibold tracking-wide text-slate-600 dark:text-zinc-400">Avatar Image URL (Optional)</label>
             <input
               id="settings-profile-avatar"
               type="url"
@@ -779,7 +782,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
       </form>
 
       <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-4">
-        <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+        <h2 className="text-xs sm:text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
           Terminal Preferences
         </h2>
 
@@ -800,8 +803,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
 
           <div className="py-3.5 flex items-center justify-between gap-3">
             <div>
-              <div className="text-xs font-semibold text-slate-900 dark:text-white">Workspace Base Currency (FX Sync)</div>
-              <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">Convert Crypto, Personal Finances &amp; Real Estate to your chosen currency</div>
+              <div className="text-xs font-semibold text-slate-900 dark:text-white">Workspace Currency</div>
+              <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">Convert Crypto, Personal Finances &amp; Real Estate to your chosen currency.</div>
             </div>
             <select
               aria-label="Desktop Workspace Base Currency"
@@ -838,7 +841,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
             <div>
               <div className="text-xs font-semibold text-slate-900 dark:text-white">Cookie &amp; Third-Party Embed Consent</div>
               <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">
-                Third-party embeds (maps, logos): {consent.thirdPartyEmbeds ? 'Enabled' : 'Disabled'} • Analytics: {consent.analytics ? 'Enabled' : 'Disabled'}
+                Third-party embeds (maps, logos): {consent.thirdPartyEmbeds ? 'Allowed' : 'Not Allowed'} • Analytics: {consent.analytics ? 'Allowed' : 'Not Allowed'}
               </div>
             </div>
             <button
@@ -852,7 +855,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
 
           <div className="py-3.5 flex items-center justify-between gap-3">
             <div>
-              <div className="text-xs font-semibold text-slate-900 dark:text-white">Erase Local Browser Data (GDPR Right to Erasure)</div>
+              <div className="text-xs font-semibold text-slate-900 dark:text-white">Erase Local Data</div>
               <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">
                 Permanently delete all locally stored profile, watchlist, and workspace data from this browser.
               </div>
@@ -870,14 +873,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
             <div className="flex items-center space-x-2.5">
               <Shield className="w-4 h-4 text-sky-500" />
               <div>
-                <div className="text-xs font-semibold text-slate-900 dark:text-white">Privacy Mask Mode</div>
-                <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">Blur all balances and monetary quantities across the terminal</div>
+                <div className="text-xs font-semibold text-slate-900 dark:text-white">Privacy Mask</div>
+                <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">Blur all balances and amounts across the app.</div>
               </div>
             </div>
             <GlassSwitch
               checked={isPrivacyMode}
               onChange={() => togglePrivacyMode()}
-              ariaLabel="Toggle Privacy Mask Mode"
+              ariaLabel="Toggle Privacy Mask"
               tone="sky"
             />
           </div>
@@ -886,8 +889,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
             <div className="flex items-center space-x-2.5">
               <Trash2 className="w-4 h-4 text-rose-500" />
               <div>
-                <div className="text-xs font-semibold text-slate-900 dark:text-white">Clear Backend Cache</div>
-                <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">Force fresh pull from Trading 212 endpoints</div>
+                <div className="text-xs font-semibold text-slate-900 dark:text-white">Clear Cache</div>
+                <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400">Refresh all market and portfolio data from Trading 212.</div>
               </div>
             </div>
             <button
@@ -906,8 +909,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
       <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs space-y-3">
         <div className="flex items-center space-x-2">
           <Activity className="w-4 h-4 text-sky-500" />
-          <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
-            Trading 212 API Rate Limiter Status
+          <h3 className="text-xs sm:text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
+            Trading 212 Request Limits
           </h3>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -915,9 +918,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
             <div key={item.id} className="p-3 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] flex items-center justify-between text-xs">
               <div>
                 <div className="font-semibold text-slate-900 dark:text-white">{item.description}</div>
-                <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400">{item.officialLimit}</div>
+                <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">{item.officialLimit}</div>
               </div>
-              <span className="px-2 py-0.5 rounded-md text-[0.625rem] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800/80">
+              <span className="px-2 py-0.5 rounded-md text-[0.6875rem] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-400 dark:border-emerald-800/80">
                 {item.status}
               </span>
             </div>
@@ -930,12 +933,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center space-x-2">
             <Terminal className="w-4 h-4 text-emerald-500" />
-            <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+            <h3 className="text-xs sm:text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
               Live Server Logs
             </h3>
-            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[0.625rem] font-mono bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md text-[0.6875rem] font-mono bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
               <span className={`w-1.5 h-1.5 rounded-full ${logsPaused ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'}`} />
-              <span>{logsPaused ? 'PAUSED' : 'STREAMING'}</span>
+              <span>{logsPaused ? 'Paused' : 'Live'}</span>
             </span>
           </div>
 
@@ -978,7 +981,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ onCacheCleared }) =>
                   <span className="text-zinc-500 shrink-0 tabular-nums">
                     {new Date(l.timestamp).toLocaleTimeString([], { hour12: false })}
                   </span>
-                  <span className={`px-1.5 py-0.5 rounded border text-[0.625rem] font-bold uppercase tracking-wider shrink-0 w-18 text-center ${badgeStyle}`}>
+                  <span className={`px-1.5 py-0.5 rounded border text-[0.6875rem] font-bold uppercase tracking-wider shrink-0 w-18 text-center ${badgeStyle}`}>
                     {l.level}
                   </span>
                   <span className="text-zinc-400 font-semibold shrink-0 w-16 truncate">

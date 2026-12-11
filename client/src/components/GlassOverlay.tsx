@@ -41,6 +41,8 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
   const startYRef = useRef<number | null>(null);
   const draggingRef = useRef(false);
   const desktopRef = useRef<HTMLDivElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -108,11 +110,47 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
 
   useEffect(() => {
     if (!open || !isMobile) return;
+    prevFocusRef.current = document.activeElement as HTMLElement | null;
+    const focusTimer = window.setTimeout(() => {
+      const container = sheetRef.current;
+      if (!container) return;
+      const focusable = container.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      focusable[0]?.focus();
+    }, 30);
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose?.();
+      if (e.key === 'Escape') {
+        onClose?.();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const container = sheetRef.current;
+        if (!container) return;
+        const focusable = Array.from(
+          container.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKey);
+      prevFocusRef.current?.focus?.();
+    };
   }, [open, isMobile, onClose]);
 
   if (isMobile) {
@@ -168,6 +206,7 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
 
         {/* iOS 26 Floating Liquid Glass Sheet */}
         <div
+          ref={sheetRef}
           onClick={(e) => e.stopPropagation()}
           style={{
             transform: sheetTransform,
@@ -216,9 +255,11 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={onClose}
                     aria-label="Close"
-                    className="h-8 w-8 rounded-full bg-slate-900/10 dark:bg-white/10 text-slate-700 dark:text-zinc-200 flex items-center justify-center cursor-pointer active:scale-90 transition"
+                    className="h-11 w-11 -mr-1.5 flex items-center justify-center cursor-pointer active:scale-90 transition"
                   >
-                    <X className="w-4 h-4" />
+                    <span className="h-8 w-8 rounded-full bg-slate-900/10 dark:bg-white/10 text-slate-700 dark:text-zinc-200 flex items-center justify-center">
+                      <X className="w-4 h-4" />
+                    </span>
                   </button>
                 )}
               </div>
@@ -240,6 +281,8 @@ export const GlassPopover: React.FC<GlassPopoverProps> = ({
   return (
     <div
       ref={desktopRef}
+      role="dialog"
+      aria-label={title}
       className={`absolute ${posClass} mt-2 ${widthClass} rounded-2xl bg-transparent shadow-[0_20px_50px_-12px_rgba(0,0,0,0.5)] p-3.5 z-30 animate-apple-pop overflow-hidden ${className}`}
     >
       <LiquidGlassLayer variant="popover" className="rounded-2xl" />

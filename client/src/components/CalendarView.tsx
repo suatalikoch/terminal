@@ -152,15 +152,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
       {/* Mobile-Only Horizontal Half-Card Peek KPI Strip */}
       <div className="md:hidden apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
         <div className="w-[42vw] min-w-[144px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Ex-Dividends</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">Ex-Dividends</div>
           <div className="text-lg font-bold font-mono text-amber-600 dark:text-amber-400 mt-0.5 tabular-nums">{counts.dividend}</div>
         </div>
         <div className="w-[42vw] min-w-[144px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Earnings</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">Earnings</div>
           <div className="text-lg font-bold font-mono text-sky-600 dark:text-sky-400 mt-0.5 tabular-nums">{counts.earnings}</div>
         </div>
         <div className="w-[42vw] min-w-[144px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Macro &amp; Banks</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">Macro &amp; Banks</div>
           <div className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">{counts.macro}</div>
         </div>
       </div>
@@ -168,25 +168,25 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
       {/* Desktop KPI Strip (Unchanged) */}
       <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">90-Day Events</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">90-Day Events</div>
           <div className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-1">{counts.all}</div>
-          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">Scheduled &amp; projected</div>
+          <div className="text-[0.6875rem] font-sans text-slate-500 dark:text-zinc-400 mt-0.5">Scheduled &amp; projected</div>
         </div>
 
         <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Ex-Dividends</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">Ex-Dividends</div>
           <div className="text-lg font-bold font-mono text-amber-600 dark:text-amber-400 mt-1">{counts.dividend}</div>
-          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">From holding cadence</div>
+          <div className="text-[0.6875rem] font-sans text-slate-500 dark:text-zinc-400 mt-0.5">From holding cadence</div>
         </div>
 
         <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Earnings Windows</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">Earnings Windows</div>
           <div className="text-lg font-bold font-mono text-sky-600 dark:text-sky-400 mt-1">{counts.earnings}</div>
-          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">Quarterly equity calls</div>
+          <div className="text-[0.6875rem] font-sans text-slate-500 dark:text-zinc-400 mt-0.5">Quarterly equity calls</div>
         </div>
 
         <div className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
-          <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Macro &amp; Central Banks</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">Macro &amp; Central Banks</div>
           <div className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">{counts.macro}</div>
           <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5">CPI, NFP, FOMC &amp; ECB</div>
         </div>
@@ -201,14 +201,27 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
           </h2>
         </div>
 
-        <div className="min-w-0 w-full md:w-auto">
-          <SegmentedControl
-            size="xs"
-            scrollable
-            value={filter}
-            onChange={setFilter}
-            options={FILTERS}
-          />
+        <div className="flex items-center gap-2 min-w-0 w-full md:w-auto">
+          <div className="min-w-0 flex-1 md:flex-initial">
+            <SegmentedControl
+              size="xs"
+              scrollable
+              value={filter}
+              onChange={setFilter}
+              options={FILTERS}
+            />
+          </div>
+          <div className="hidden md:block shrink-0">
+            <SegmentedControl
+              size="xs"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { id: 'TIMELINE', label: 'Timeline' },
+                { id: 'MONTH', label: 'Month Grid' }
+              ]}
+            />
+          </div>
         </div>
       </div>
 
@@ -233,8 +246,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                 <button
                   type="button"
                   onClick={() => setMonthCursor((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))}
-                  className="h-7 w-7 rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] flex items-center justify-center text-slate-600 dark:text-zinc-300 cursor-pointer"
+                  className="h-10 w-10 md:h-7 md:w-7 rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] flex items-center justify-center text-slate-600 dark:text-zinc-300 cursor-pointer"
                   title="Previous month"
+                  aria-label="Previous month"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -244,15 +258,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                     const now = new Date();
                     setMonthCursor(new Date(now.getFullYear(), now.getMonth(), 1));
                   }}
-                  className="h-7 px-2.5 rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] text-[0.6875rem] font-mono text-slate-700 dark:text-zinc-200 cursor-pointer"
+                  className="h-10 md:h-7 px-3 md:px-2.5 rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] text-[0.6875rem] font-mono text-slate-700 dark:text-zinc-200 cursor-pointer"
                 >
                   Today
                 </button>
                 <button
                   type="button"
                   onClick={() => setMonthCursor((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1))}
-                  className="h-7 w-7 rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] flex items-center justify-center text-slate-600 dark:text-zinc-300 cursor-pointer"
+                  className="h-10 w-10 md:h-7 md:w-7 rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] flex items-center justify-center text-slate-600 dark:text-zinc-300 cursor-pointer"
                   title="Next month"
+                  aria-label="Next month"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -262,7 +277,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
             {/* Weekday Header */}
             <div className="grid grid-cols-7 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14]">
               {WEEKDAYS.map((w) => (
-                <div key={w} className="py-2 text-center text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                <div key={w} className="py-2 text-center text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">
                   {w}
                 </div>
               ))}
@@ -282,7 +297,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                 return (
                   <div
                     key={cell.iso}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setSelectedDay(isSelected ? null : cell.iso)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedDay(isSelected ? null : cell.iso);
+                      }
+                    }}
                     className={`min-h-[60px] sm:min-h-[96px] p-1 sm:p-1.5 transition-colors cursor-pointer flex flex-col gap-1 ${
                       isSelected
                         ? 'bg-sky-50/70 dark:bg-[#161c2c]'
@@ -291,7 +314,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                   >
                     <div className="flex items-center justify-between">
                       <span
-                        className={`text-[0.625rem] sm:text-[0.6875rem] font-mono w-5 h-5 flex items-center justify-center rounded-full ${
+                        className={`text-[0.6875rem] font-mono w-5 h-5 flex items-center justify-center rounded-full ${
                           isToday
                             ? 'bg-sky-500 text-white font-bold'
                             : 'text-slate-600 dark:text-zinc-300'
@@ -371,7 +394,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                 <button
                   type="button"
                   onClick={() => setSelectedDay(null)}
-                  className="text-[0.625rem] font-mono text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
+                  className="text-[0.6875rem] font-sans text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 cursor-pointer"
                 >
                   Close
                 </button>
@@ -380,7 +403,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                 {(eventsByDateMap.get(selectedDay) || []).map((ev) => (
                   <div
                     key={ev.id}
+                    role={ev.ticker ? 'button' : undefined}
+                    tabIndex={ev.ticker ? 0 : undefined}
                     onClick={ev.ticker ? () => onSelectStock(ev.ticker!) : undefined}
+                    onKeyDown={
+                      ev.ticker
+                        ? (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onSelectStock(ev.ticker!);
+                            }
+                          }
+                        : undefined
+                    }
                     className={`px-4 py-3 flex items-center justify-between gap-3 ${
                       ev.ticker ? 'hover:bg-slate-50 dark:hover:bg-[#141720] cursor-pointer' : ''
                     }`}
@@ -415,7 +450,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                 <span className="text-xs font-mono font-semibold text-slate-900 dark:text-white">
                   {formatDateHeading(date)}
                 </span>
-                <span className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400">
+                <span className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">
                   {dayEvents.length} {dayEvents.length === 1 ? 'event' : 'events'}
                 </span>
               </div>
@@ -432,7 +467,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ currency, onSelectSt
                   return (
                     <div
                       key={ev.id}
+                      role={ev.ticker ? 'button' : undefined}
+                      tabIndex={ev.ticker ? 0 : undefined}
                       onClick={ev.ticker ? () => onSelectStock(ev.ticker!) : undefined}
+                      onKeyDown={
+                        ev.ticker
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                onSelectStock(ev.ticker!);
+                              }
+                            }
+                          : undefined
+                      }
                       className={`px-4 py-3 flex items-center justify-between gap-3 ${
                         ev.ticker ? 'hover:bg-slate-50 dark:hover:bg-[#141720] transition-colors cursor-pointer' : ''
                       }`}

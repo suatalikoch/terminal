@@ -106,7 +106,7 @@ export const LiquidGlassLayer: React.FC<LiquidGlassLayerProps> = ({ variant = 'm
   const frost = `${frostBlur > 0 ? `blur(${frostBlur}px) ` : ''}saturate(${params.saturate})`;
 
   return (
-    <div ref={ref} aria-hidden="true" className={`pointer-events-none absolute inset-0 z-0 overflow-hidden ${className}`}>
+    <div ref={ref} aria-hidden="true" className={`liquid-glass-surface pointer-events-none absolute inset-0 z-0 overflow-hidden ${className}`}>
       {/* 1. Frost + tint */}
       <div
         className="absolute inset-0"

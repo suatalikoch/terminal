@@ -469,7 +469,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigatePage, onEnte
             {UTILITIES.map((item) => (
               <div
                 key={item.label}
+                role={item.tab ? 'button' : undefined}
+                tabIndex={item.tab ? 0 : undefined}
                 onClick={item.tab ? () => onEnter(item.tab) : undefined}
+                onKeyDown={
+                  item.tab
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onEnter(item.tab!);
+                        }
+                      }
+                    : undefined
+                }
                 className={`p-3.5 rounded-lg bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] flex items-start space-x-3 ${
                   item.tab
                     ? 'hover:border-slate-300 dark:hover:border-[#2b3242] transition cursor-pointer'

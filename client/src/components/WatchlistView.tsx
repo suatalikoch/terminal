@@ -184,7 +184,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelect
               type="text"
               value={newTicker}
               onChange={(e) => setNewTicker(e.target.value.toUpperCase())}
-              placeholder="e.g. AAPL, MSFT, VWCE"
+              placeholder="AAPL, MSFT, VWCE"
               className="w-full rounded-xl px-3 py-2.5 text-sm font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
             />
           </div>
@@ -199,7 +199,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelect
               step="any"
               value={newTarget}
               onChange={(e) => setNewTarget(e.target.value)}
-              placeholder="Alert when price drops below..."
+              placeholder="Alert when price drops below…"
               className="w-full rounded-xl px-3 py-2.5 text-sm font-mono border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
             />
           </div>
@@ -229,7 +229,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelect
             type="text"
             value={newTicker}
             onChange={(e) => setNewTicker(e.target.value.toUpperCase())}
-            placeholder="Ticker (e.g. AAPL)"
+            placeholder="Ticker symbol"
             className="w-36 rounded-lg px-3 py-1.5 text-xs font-mono border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
           />
           <input
@@ -253,7 +253,8 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelect
             type="button"
             onClick={() => fetchQuotes(items)}
             title="Refresh Quotes"
-            className="h-8 w-8 flex items-center justify-center rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-[#1a1f2b] transition cursor-pointer"
+            aria-label="Refresh Quotes"
+            className="h-10 w-10 md:h-8 md:w-8 flex items-center justify-center rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-[#1a1f2b] transition cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
           </button>
@@ -284,7 +285,15 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelect
                   className={isLeaving ? 'apple-item-leave' : isReturning ? 'apple-item-return' : ''}
                 >
                   <div
+                    role="button"
+                    tabIndex={0}
                     onClick={() => onSelectStock(item.ticker)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectStock(item.ticker);
+                      }
+                    }}
                     className="p-3 flex items-center justify-between gap-2 active:bg-slate-50 dark:active:bg-[#141720] cursor-pointer transition"
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -298,8 +307,8 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelect
                             </span>
                           )}
                         </div>
-                        <div className="text-[0.625rem] text-slate-400 truncate">
-                          {q?.name || (q?.loading ? 'Loading...' : item.ticker)}
+                        <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">
+                          {q?.name || (q?.loading ? 'Loading…' : item.ticker)}
                         </div>
                       </div>
                     </div>
@@ -307,7 +316,7 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelect
                     <div className="text-right font-mono shrink-0">
                       <div className="text-xs font-semibold text-slate-900 dark:text-white">
                         {q?.loading
-                          ? '...'
+                          ? '…'
                           : typeof q?.price === 'number'
                             ? `${sym}${q.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                             : 'N/A'}
@@ -375,8 +384,8 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ currency, onSelect
                           <HoldingLogo ticker={item.ticker} name={q?.name || item.ticker} />
                           <div>
                             <div className="font-semibold text-slate-900 dark:text-white">{item.ticker}</div>
-                            <div className="text-[0.625rem] text-slate-400 truncate max-w-44">
-                              {q?.name || (q?.loading ? 'Loading...' : item.ticker)}
+                            <div className="text-[0.6875rem] text-slate-400 truncate max-w-44">
+                              {q?.name || (q?.loading ? 'Loading…' : item.ticker)}
                             </div>
                           </div>
                         </div>

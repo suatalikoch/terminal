@@ -827,7 +827,7 @@ function TerminalApp() {
           { id: 'refresh', label: 'Refresh Portfolio', icon: <RefreshCw className="w-3.5 h-3.5" />, onClick: () => loadPortfolio(true) },
           { id: 'cmd', label: 'Command Palette', icon: <Search className="w-3.5 h-3.5" />, shortcut: '⌘K', onClick: () => setCommandOpen(true) },
           { type: 'separator' },
-          { id: 'privacy', label: isPrivacyMode ? 'Disable Privacy Mask' : 'Enable Privacy Mask', icon: <Eye className="w-3.5 h-3.5" />, checked: isPrivacyMode, onClick: togglePrivacyMode },
+          { id: 'privacy', label: isPrivacyMode ? 'Turn Off Privacy Mask' : 'Turn On Privacy Mask', icon: <Eye className="w-3.5 h-3.5" />, checked: isPrivacyMode, onClick: togglePrivacyMode },
           { id: 'theme', label: resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode', icon: <Sun className="w-3.5 h-3.5" />, onClick: toggleTheme },
           { type: 'separator' },
           { id: 'report', label: 'Print / PDF Report', icon: <FileText className="w-3.5 h-3.5" />, disabled: !summary, onClick: () => summary && printExecutiveReport(summary) },
@@ -885,7 +885,7 @@ function TerminalApp() {
         />
 
         <main
-          className="flex-1 p-3 sm:p-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6 w-full space-y-4 sm:space-y-5"
+          className="flex-1 py-3 sm:py-6 ios-safe-x pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6 w-full space-y-4 sm:space-y-5"
           style={
             tabSwipeX !== 0
               ? { transform: `translate3d(${tabSwipeX * 0.38}px, 0, 0)`, transition: 'none' }
@@ -916,7 +916,7 @@ function TerminalApp() {
                   />
                   <span className="relative z-10 tracking-tight">
                     {pullRefreshing
-                      ? 'Refreshing...'
+                      ? 'Refreshing…'
                       : pullDistance >= 64
                         ? 'Release to refresh'
                         : 'Pull to refresh'}

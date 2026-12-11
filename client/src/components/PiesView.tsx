@@ -130,7 +130,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
     return (
       <div className="p-8 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] text-center space-y-2">
         <PieIcon className="w-8 h-8 text-slate-400 mx-auto" />
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">No AutoInvest Pies Found</h3>
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">No Pies Yet</h3>
         <p className="text-xs text-slate-500 dark:text-zinc-400">
           Create an AutoInvest Pie in Trading 212 to track target vs. actual slice weights here.
         </p>
@@ -302,7 +302,8 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                   type="button"
                   onClick={() => setSettingsOpen((p) => !p)}
                   title="Pie Chart Settings"
-                  className={`h-8 w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${
+                  aria-label="Pie Chart Settings"
+                  className={`h-10 w-10 md:h-8 md:w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${
                     settingsOpen
                       ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
                       : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300'
@@ -502,7 +503,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
               { id: 'copy-pie', label: 'Copy Pie Name', icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(selectedPie.name) },
               { id: 'copy-val', label: `Copy Pie Value (${fmt(selectedPie.value)})`, icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(fmt(selectedPie.value)) },
               { type: 'separator' },
-              { id: 'privacy', label: isPrivacyMode ? 'Disable Privacy Mask' : 'Enable Privacy Mask', icon: <Eye className="w-3.5 h-3.5" />, checked: isPrivacyMode, onClick: togglePrivacyMode }
+              { id: 'privacy', label: isPrivacyMode ? 'Turn Off Privacy Mask' : 'Turn On Privacy Mask', icon: <Eye className="w-3.5 h-3.5" />, checked: isPrivacyMode, onClick: togglePrivacyMode }
             ])
           }
           className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-2.5 md:space-y-4"
@@ -543,7 +544,8 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                   type="button"
                   onClick={() => setPieSettingsOpen((p) => !p)}
                   title="Pie Settings"
-                  className={`h-8 w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${
+                  aria-label="Pie Settings"
+                  className={`h-10 w-10 md:h-8 md:w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${
                     pieSettingsOpen
                       ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
                       : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300'
@@ -641,7 +643,19 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
               return (
                 <div
                   key={inst.ticker}
+                  role={onSelectStock ? 'button' : undefined}
+                  tabIndex={onSelectStock ? 0 : undefined}
                   onClick={() => onSelectStock?.(inst.ticker, selectedPie.name)}
+                  onKeyDown={
+                    onSelectStock
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onSelectStock(inst.ticker, selectedPie.name);
+                          }
+                        }
+                      : undefined
+                  }
                   onContextMenu={(e) =>
                     openContextMenu(e, `${inst.ticker} — Slice`, [
                       ...(onSelectStock ? [{ id: 'open-detail', label: 'View Stock Details', icon: <ChevronRight className="w-3.5 h-3.5" />, onClick: () => onSelectStock(inst.ticker, selectedPie.name) }] : []),
@@ -719,7 +733,7 @@ export const PiesView: React.FC<PiesViewProps> = ({ pies, currency, initialPieId
                 { id: 'copy-pie', label: 'Copy Pie Name', icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(pie.name) },
                 { id: 'copy-val', label: `Copy Pie Value (${fmt(pie.value)})`, icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(fmt(pie.value)) },
                 { type: 'separator' },
-                { id: 'privacy', label: isPrivacyMode ? 'Disable Privacy Mask' : 'Enable Privacy Mask', icon: <Eye className="w-3.5 h-3.5" />, checked: isPrivacyMode, onClick: togglePrivacyMode }
+                { id: 'privacy', label: isPrivacyMode ? 'Turn Off Privacy Mask' : 'Turn On Privacy Mask', icon: <Eye className="w-3.5 h-3.5" />, checked: isPrivacyMode, onClick: togglePrivacyMode }
               ])
             }
             className="text-left p-3 sm:p-5 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] hover:border-sky-300 dark:hover:border-sky-800/60 shadow-xs transition active:scale-[0.98] active:opacity-90 cursor-pointer flex items-center gap-3 sm:gap-4"

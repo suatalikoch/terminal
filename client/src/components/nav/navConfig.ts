@@ -125,7 +125,7 @@ export const MOBILE_WORKSPACE_TABS: Record<
   realestate: [
     { id: 're_overview', label: 'Map', icon: MapPin },
     { id: 're_properties', label: 'Assets', icon: Building2 },
-    { id: 're_cashflow', label: 'Cashflow', icon: TrendingUp }
+    { id: 're_cashflow', label: 'Cash Flow', icon: TrendingUp }
   ]
 };
 

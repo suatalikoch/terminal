@@ -90,7 +90,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         openContextMenu(e, 'Top Bar', [
           { id: 'search', label: 'Command Search', icon: <Search className="w-3.5 h-3.5" />, shortcut: '⌘K', onClick: onOpenCommand },
           { type: 'separator' },
-          { id: 'privacy', label: isPrivacyMode ? 'Disable Privacy Mask' : 'Enable Privacy Mask', icon: <Eye className="w-3.5 h-3.5" />, checked: isPrivacyMode, onClick: togglePrivacyMode },
+          { id: 'privacy', label: isPrivacyMode ? 'Turn Off Privacy Mask' : 'Turn On Privacy Mask', icon: <Eye className="w-3.5 h-3.5" />, checked: isPrivacyMode, onClick: togglePrivacyMode },
           { id: 'theme', label: resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode', icon: <Sun className="w-3.5 h-3.5" />, onClick: toggleTheme },
           { type: 'separator' },
           { id: 'report', label: 'Print / PDF Report', icon: <FileText className="w-3.5 h-3.5" />, disabled: !hasData, onClick: onPrintReport },
@@ -109,7 +109,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               onOpenMobileMenu();
             }}
             aria-label="Switch workspace"
-            className="pointer-events-auto md:hidden relative h-12 px-4 rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] inline-flex items-center space-x-2 text-xs font-mono uppercase tracking-wider shrink-0 overflow-hidden select-none cursor-pointer"
+            className="pointer-events-auto md:hidden relative h-12 px-4 rounded-full bg-transparent shadow-[0_12px_32px_-8px_rgba(0,0,0,0.34)] inline-flex items-center space-x-2 text-[0.8125rem] tracking-tight shrink-0 overflow-hidden select-none cursor-pointer"
           >
             <LiquidGlassLayer variant="dock" workspace={workspace} className="rounded-full" />
             <span className="relative z-10 inline-flex items-center space-x-2">
@@ -122,7 +122,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               ) : (
                 <Activity className="w-4 h-4 text-sky-500 shrink-0" />
               )}
-              <span className="text-slate-900 dark:text-white font-semibold">
+              <span className="text-slate-900 dark:text-white font-semibold capitalize">
                 {workspace === 'realestate' ? 'Real Estate' : workspace}
               </span>
             </span>
@@ -156,17 +156,20 @@ export const TopBar: React.FC<TopBarProps> = ({
           {unreadNotifications > 0 && (
             <span
               aria-label={`${unreadNotifications} unread notifications`}
-              className="absolute top-0 right-0 z-20 w-3.5 h-3.5 rounded-full overflow-hidden shadow-[0_2px_8px_rgba(244,63,94,0.55)]"
+              className="absolute -top-0.5 -right-0.5 z-20 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full overflow-hidden shadow-[0_2px_8px_rgba(244,63,94,0.55)] flex items-center justify-center"
             >
               <LiquidGlassLayer
                 variant="pill"
                 optics={{
-                  tintDark: 'rgba(244, 63, 94, 0.68)',
-                  tintLight: 'rgba(244, 63, 94, 0.72)',
+                  tintDark: 'rgba(244, 63, 94, 0.85)',
+                  tintLight: 'rgba(239, 68, 68, 0.9)',
                   specular: 1.15
                 }}
                 className="rounded-full"
               />
+              <span className="relative z-10 text-[0.6875rem] font-bold leading-none text-white tabular-nums">
+                {unreadNotifications > 9 ? '9+' : unreadNotifications}
+              </span>
             </span>
           )}
         </button>
@@ -225,8 +228,8 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <button
           onClick={togglePrivacyMode}
-          title={isPrivacyMode ? 'Disable Privacy Mask (Ctrl+H)' : 'Enable Privacy Mask (Ctrl+H)'}
-          aria-label={isPrivacyMode ? 'Disable Privacy Mask' : 'Enable Privacy Mask'}
+          title={isPrivacyMode ? 'Turn Off Privacy Mask (Ctrl+H)' : 'Turn On Privacy Mask (Ctrl+H)'}
+          aria-label={isPrivacyMode ? 'Turn Off Privacy Mask' : 'Turn On Privacy Mask'}
           className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-300 cursor-pointer"
         >
           <MorphIcon

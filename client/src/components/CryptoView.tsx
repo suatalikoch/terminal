@@ -479,7 +479,7 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
               type="text"
               value={wallet}
               onChange={(e) => setWallet(e.target.value)}
-              placeholder="Wallet (e.g. Ledger, Kraken)"
+              placeholder="Ledger or Kraken"
               className="w-full px-3 py-2.5 rounded-xl text-xs border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
             />
             <button
@@ -533,7 +533,7 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
               type="text"
               value={wallet}
               onChange={(e) => setWallet(e.target.value)}
-              placeholder="Wallet (e.g. Ledger, Kraken)"
+              placeholder="Ledger or Kraken"
               className="px-3 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
             />
             <input
@@ -565,7 +565,7 @@ export const CryptoView: React.FC<CryptoViewProps> = ({
               className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] text-xs font-mono inline-flex items-center space-x-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>CSV</span>
+              <span>Export CSV</span>
             </button>
           </div>
 

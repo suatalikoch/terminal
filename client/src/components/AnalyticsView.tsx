@@ -6,6 +6,7 @@ import { PerformancePoint, PortfolioSnapshotRecord, PortfolioSummary } from '../
 import { ApiService } from '../services/api';
 import { useTheme } from '../context/ThemeContext';
 import { HoldingLogo } from './HoldingLogo';
+import { LoadMoreButton, useLoadMore } from './LoadMoreButton';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { AnimateInView } from './AnimateInView';
 import { RoundedBarCursor } from './RoundedBarCursor';
@@ -26,7 +27,6 @@ type HoldingFilter = 'ALL' | 'WINNERS' | 'LOSERS';
 
 export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectStock }) => {
   const isMobile = useIsMobile();
-  const [visibleCount, setVisibleCount] = useState(25);
   const [search, setSearch] = useState('');
   const [pnlFilter, setPnlFilter] = useState<HoldingFilter>('ALL');
   const [sortKey, setSortKey] = useState<HoldingSortKey | null>(null);
@@ -231,14 +231,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
     });
   }, [metrics.sortedByWeight, search, pnlFilter, sortKey, sortDir]);
 
-  useEffect(() => {
-    setVisibleCount(25);
-  }, [search, pnlFilter, sortKey, sortDir]);
-
-  const visibleHoldings = useMemo(() => {
-    return tableHoldings.slice(0, visibleCount);
-  }, [tableHoldings, visibleCount]);
-  const remainingCount = Math.max(0, tableHoldings.length - visibleHoldings.length);
+  const { visible: visibleHoldings, remaining: remainingCount, loadMore } = useLoadMore(
+    tableHoldings,
+    [search, pnlFilter, sortKey, sortDir]
+  );
 
   return (
     <div className="space-y-4">
@@ -255,49 +251,49 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
       {/* Mobile-Only Horizontal Half-Card Peek Strip (Law of Closure) */}
       <div className="md:hidden apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
         <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-          <div className="flex items-center justify-between text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center justify-between text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400">
             <span>Diversification</span>
             <ShieldAlert className="w-3.5 h-3.5 text-sky-500 shrink-0" />
           </div>
           <div className="text-lg font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 tabular-nums">
-            {metrics.divScore}<span className="text-xs font-normal text-slate-400">/100</span>
+            {metrics.divScore}<span className="text-xs font-normal text-slate-500 dark:text-zinc-400">/100</span>
           </div>
-          <div className="text-[0.625rem] text-slate-400 mt-0.5 truncate">{summary.positions.length} active holdings</div>
+          <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{summary.positions.length} active holdings</div>
         </div>
 
         <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-          <div className="flex items-center justify-between text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center justify-between text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400">
             <span>Top 5 Weight</span>
             <Layers className="w-3.5 h-3.5 text-amber-500 shrink-0" />
           </div>
           <div className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
             {summary.topHoldingsConcentration.top5.toFixed(1)}%
           </div>
-          <div className="text-[0.625rem] text-slate-400 mt-0.5 truncate">Top 3: {summary.topHoldingsConcentration.top3.toFixed(1)}%</div>
+          <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 mt-0.5 truncate">Top 3: {summary.topHoldingsConcentration.top3.toFixed(1)}%</div>
         </div>
 
         <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-          <div className="flex items-center justify-between text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center justify-between text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400">
             <span>Win Rate</span>
             <Award className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
           </div>
           <div className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
             {metrics.winRate}%
           </div>
-          <div className="text-[0.625rem] text-slate-400 mt-0.5 truncate">{metrics.winnersCount}W / {metrics.losersCount}L</div>
+          <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{metrics.winnersCount}W / {metrics.losersCount}L</div>
         </div>
 
         <div className="w-[44vw] min-w-[152px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-          <div className="flex items-center justify-between text-[0.625rem] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center justify-between text-[0.6875rem] font-medium text-slate-500 dark:text-zinc-400">
             <span>Avg W / L</span>
             <TrendingUp className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
           </div>
           <div className="text-sm font-bold font-mono mt-1.5 flex items-center space-x-1 tabular-nums">
             <span className="text-emerald-600 dark:text-emerald-400">+{metrics.avgWinnerPct}%</span>
-            <span className="text-slate-400 text-xs">/</span>
+            <span className="text-slate-500 dark:text-zinc-400 text-xs">/</span>
             <span className="text-rose-500">{metrics.avgLoserPct}%</span>
           </div>
-          <div className="text-[0.625rem] text-slate-400 mt-0.5 truncate">Total {summary.totalReturnPercent >= 0 ? '+' : ''}{summary.totalReturnPercent}%</div>
+          <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 mt-0.5 truncate">Total {summary.totalReturnPercent >= 0 ? '+' : ''}{summary.totalReturnPercent}%</div>
         </div>
       </div>
 
@@ -384,7 +380,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
                 type="button"
                 onClick={() => setPnlSettingsOpen((prev) => !prev)}
                 title="Contributor Display Settings"
-                className={`h-7 w-7 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${
+                className={`h-10 w-10 md:h-7 md:w-7 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${
                   pnlSettingsOpen
                     ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
                     : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300'
@@ -552,10 +548,19 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
       {/* Concentration & Risk Breakdown Table */}
       <div className={`${mobileSection === 'HOLDINGS' ? 'block' : 'hidden md:block'} md:rounded-xl md:overflow-hidden md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3 md:space-y-0`}>
         <div className="px-0.5 md:p-3.5 md:border-b md:border-slate-200 md:dark:border-[#1e222d] md:bg-slate-50 md:dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 md:gap-3">
+          <div className="hidden md:flex items-center space-x-2">
+            <h2 className="text-xs font-semibold tracking-tight text-slate-900 dark:text-white">
+              Holdings Concentration &amp; Return
+            </h2>
+            <span className="text-[0.6875rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+              {tableHoldings.length}
+            </span>
+          </div>
+
           <TableSearchFilterBar
             search={search}
             onSearchChange={setSearch}
-            placeholder="Filter ticker or sector..."
+            placeholder="Filter ticker or sector…"
           >
             <SegmentedControl
               size="xs"
@@ -576,7 +581,15 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
             visibleHoldings.map((p) => (
               <div
                 key={p.ticker}
+                role="button"
+                tabIndex={0}
                 onClick={() => onSelectStock(p.ticker)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectStock(p.ticker);
+                  }
+                }}
                 className="p-3 flex items-center justify-between gap-3 active:bg-slate-50 dark:active:bg-[#141720] cursor-pointer transition"
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -700,17 +713,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
             </tbody>
           </table>
         </div>
-        {remainingCount > 0 && (
-          <div className="pt-1 md:p-3.5 md:border-t md:border-slate-200 md:dark:border-[#1e222d] flex justify-center">
-            <button
-              type="button"
-              onClick={() => setVisibleCount((c) => c + 25)}
-              className="w-full md:w-auto px-5 py-2.5 md:py-2 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] md:bg-slate-100 md:dark:bg-[#161922] hover:bg-slate-50 dark:hover:bg-[#1a1f2b] border border-slate-200/80 dark:border-[#1e222d] text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 transition active:scale-[0.98] cursor-pointer"
-            >
-              Load More ({remainingCount} remaining)
-            </button>
-          </div>
-        )}
+        <LoadMoreButton remaining={remainingCount} onLoadMore={loadMore} />
       </div>
 
       {/* Daily Portfolio Snapshot History */}

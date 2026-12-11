@@ -198,9 +198,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <>
       {/* iOS 26 Liquid Glass 4-Tab Pill + Detached Circular Search Button */}
-      <div className="md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 right-3 sm:max-w-md mx-auto z-50 flex items-center gap-2.5">
+      <div className="md:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] sm:max-w-md mx-auto z-50 flex items-center gap-2.5">
         <nav
           ref={navRef}
+          aria-label="Primary navigation"
           onContextMenu={(e) => e.preventDefault()}
           onPointerDown={handleNavPointerDown}
           onPointerMove={handleNavPointerMove}
@@ -273,6 +274,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 ref={(el) => {
                   buttonRefs.current[idx] = el;
                 }}
+                type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => {
                   if (suppressClickRef.current) return;
                   if (active) {
@@ -286,14 +289,14 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                     onSelectTab(id);
                   }
                 }}
-                className={`relative z-10 flex flex-col items-center justify-center py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-200 active:scale-95 select-none cursor-pointer ${
+                className={`relative z-10 flex flex-col items-center justify-center min-h-[44px] py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-200 active:scale-95 select-none cursor-pointer ${
                   highlighted
                     ? `${activeTextCls} scale-[1.03]`
                     : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span className={`text-[0.625rem] mt-0.5 leading-none truncate max-w-full ${highlighted ? 'font-semibold' : 'font-medium'}`}>{label}</span>
+                <span className={`text-[0.6875rem] mt-0.5 leading-none truncate max-w-full ${highlighted ? 'font-semibold' : 'font-medium'}`}>{label}</span>
               </button>
             );
           })}
@@ -303,19 +306,20 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             ref={(el) => {
               buttonRefs.current[moreSlotIdx] = el;
             }}
+            aria-expanded={drawerOpen}
             onClick={() => {
               if (suppressClickRef.current) return;
               hapticTap();
               onSetDrawerOpen(!drawerOpen);
             }}
-            className={`relative z-10 flex flex-col items-center justify-center py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-200 active:scale-95 select-none cursor-pointer ${
+            className={`relative z-10 flex flex-col items-center justify-center min-h-[44px] py-1.5 px-1 rounded-full min-w-0 flex-1 overflow-hidden transition-all duration-200 active:scale-95 select-none cursor-pointer ${
               highlightedIdx === moreSlotIdx
                 ? `${activeTextCls} scale-[1.03]`
                 : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
             }`}
           >
             <Menu className="w-4 h-4 shrink-0" />
-            <span className={`text-[0.625rem] mt-0.5 leading-none truncate max-w-full ${highlightedIdx === moreSlotIdx ? 'font-semibold' : 'font-medium'}`}>More</span>
+            <span className={`text-[0.6875rem] mt-0.5 leading-none truncate max-w-full ${highlightedIdx === moreSlotIdx ? 'font-semibold' : 'font-medium'}`}>More</span>
           </button>
         </nav>
 

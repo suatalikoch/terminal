@@ -519,7 +519,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                       max={8}
                       allowDecimal
                       onChange={setDivYield}
-                      title="Click to edit Dividend Yield %"
+                      title="Edit dividend yield"
                       className="w-12 text-right bg-transparent hover:bg-slate-100 dark:hover:bg-[#1a1e28] focus:bg-white dark:focus:bg-[#141720] rounded px-1 py-0.5 text-xs font-mono font-semibold text-emerald-500 focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-text transition"
                     />
                     <span>%</span>
@@ -750,7 +750,8 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({ summary }) => {
                 type="button"
                 onClick={() => setSettingsOpen((p) => !p)}
                 title="Chart Settings"
-                className={`h-8 w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${settingsOpen
+                aria-label="Chart Settings"
+                className={`h-10 w-10 md:h-8 md:w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${settingsOpen
                   ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
                   : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300'
                   }`}

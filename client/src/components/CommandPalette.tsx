@@ -273,8 +273,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search tickers (AAPL, BTC-USD), holdings, views..."
-              className="relative z-10 flex-1 bg-transparent text-sm md:text-xs text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none"
+              placeholder="Search tickers, holdings, or views…"
+              className="relative z-10 flex-1 bg-transparent text-sm md:text-xs text-slate-900 dark:text-zinc-100 placeholder-slate-500 dark:placeholder-zinc-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/70 rounded-md px-1"
             />
             {searchingRemote && (
               <RefreshCw className="relative z-10 w-3.5 h-3.5 animate-spin text-sky-500 shrink-0" />

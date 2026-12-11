@@ -162,7 +162,7 @@ export const GlassSwitch: React.FC<GlassSwitchProps> = ({
         onChange(!checked);
       }}
       style={{ width: trackW, height: trackH }}
-      className={`relative rounded-full shrink-0 select-none touch-none overflow-visible transition-colors duration-200 ${
+      className={`relative rounded-full shrink-0 select-none touch-none overflow-visible transition-colors duration-200 before:content-[''] before:absolute before:-inset-y-2.5 before:-inset-x-1 md:before:hidden ${
         disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
       } ${
         isVisuallyOn ? activeBg : 'bg-slate-300/90 dark:bg-[#262b3b]'

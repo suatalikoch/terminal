@@ -231,7 +231,7 @@ export const FinancesSavingsTab: React.FC<FinancesSavingsTabProps> = ({
             <div className="px-3.5 py-3 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-[0.8125rem] font-semibold text-slate-900 dark:text-white truncate">{acc.name}</div>
-                <div className="text-[0.625rem] font-mono uppercase text-slate-400 mt-0.5">{acc.type}</div>
+                <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 mt-0.5">{acc.type}</div>
               </div>
               <div className={`text-[0.8125rem] font-bold font-mono tabular-nums privacy-mask shrink-0 ${acc.type === 'DEBT' ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
                 {acc.type === 'DEBT' ? '-' : ''}{fmt(acc.balance)}
@@ -246,7 +246,7 @@ export const FinancesSavingsTab: React.FC<FinancesSavingsTabProps> = ({
         {accounts.map((acc) => (
           <div key={acc.id} className="p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs flex items-center justify-between">
             <div>
-              <div className="text-[0.625rem] font-mono uppercase text-slate-400">{acc.type}</div>
+              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">{acc.type}</div>
               <div className="text-sm font-semibold text-slate-900 dark:text-white">{acc.name}</div>
               <div className={`text-base font-bold font-mono mt-1 privacy-mask ${acc.type === 'DEBT' ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
                 {acc.type === 'DEBT' ? '-' : ''}{fmt(acc.balance)}
@@ -255,7 +255,8 @@ export const FinancesSavingsTab: React.FC<FinancesSavingsTabProps> = ({
             <button
               type="button"
               onClick={() => handleDeleteAccount(acc.id)}
-              className="p-1.5 text-slate-400 hover:text-rose-500 transition cursor-pointer"
+              className="h-10 w-10 md:h-auto md:w-auto flex items-center justify-center p-1.5 text-slate-500 dark:text-zinc-400 hover:text-rose-500 transition cursor-pointer"
+              aria-label={`Remove ${acc.name}`}
               title="Remove account"
             >
               <Trash2 className="w-4 h-4" />

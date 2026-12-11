@@ -20,6 +20,7 @@ import {
   TrendingUp,
   TrendingDown,
   Coins,
+  PieChart,
   Settings,
   ArrowDownLeft,
   ArrowUpRight,
@@ -875,13 +876,13 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
           </div>
 
           {/* KPI Strip */}
-          <div className="grid grid-rows-2 grid-flow-col auto-cols-[46vw] overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2.5 md:grid-flow-row md:grid-rows-none md:grid-cols-2 lg:grid-cols-3 md:overflow-visible md:gap-4">
+          <div className="grid grid-rows-2 grid-flow-col auto-cols-[48vw] overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2.5 md:grid-flow-row md:grid-rows-none md:grid-cols-2 lg:grid-cols-3 md:overflow-visible md:gap-4">
             <div className="snap-start p-3 md:p-4 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Position Value</div>
+              <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">Position Value</div>
               <div className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-1 privacy-mask">
                 {pos ? fmt(pos.value) : 'Not Held'}
               </div>
-              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask truncate">
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask line-clamp-2 leading-tight">
                 {pos
                   ? `${pos.quantity.toLocaleString(undefined, { maximumFractionDigits: 4 })} shares (${pos.weight}% weight)`
                   : '0 shares'}
@@ -889,27 +890,27 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
             </div>
 
             <div className="snap-start p-3 md:p-4 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Cost Basis & Avg Price</div>
+              <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">Cost Basis & Avg Price</div>
               <div className="text-lg font-bold font-mono text-slate-900 dark:text-white mt-1 privacy-mask">
                 {pos ? fmt(pos.averagePrice) : '—'}
               </div>
-              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask truncate">
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask line-clamp-2 leading-tight">
                 {pos ? `Invested: ${fmt(pos.invested)}` : 'No active cost basis'}
               </div>
             </div>
 
             <div className="snap-start p-3 md:p-4 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Unrealized P&L</div>
+              <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">Unrealized P&L</div>
               <div className={`text-lg font-bold font-mono mt-1 privacy-mask ${isPplPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                 {pos ? `${isPplPos ? '+' : ''}${fmt(pos.ppl)}` : '—'}
               </div>
-              <div className={`text-[0.6875rem] font-mono mt-0.5 truncate ${isPplPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+              <div className={`text-[0.6875rem] font-mono mt-0.5 line-clamp-2 leading-tight ${isPplPos ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                 {pos ? `${isPplPos ? '+' : ''}${pos.returnPercent}% return` : '—'}
               </div>
             </div>
 
             <div className="snap-start p-3 md:p-4 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] space-y-1.5">
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">52-Week Range</div>
+              <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">52-Week Range</div>
               <div className="flex justify-between text-xs font-mono font-semibold text-slate-900 dark:text-white">
                 <span>{w52Low > 0 ? fmt(w52Low, mktCurr) : '—'}</span>
                 <span>{w52High > 0 ? fmt(w52High, mktCurr) : '—'}</span>
@@ -920,21 +921,21 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
             </div>
 
             <div className="snap-start p-3 md:p-4 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Day Range & Volume</div>
-              <div className="text-sm font-bold font-mono text-slate-900 dark:text-white mt-1 truncate">
+              <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">Day Range & Volume</div>
+              <div className="text-sm font-bold font-mono text-slate-900 dark:text-white mt-1 line-clamp-2 leading-tight">
                 {market && market.dayLow > 0 ? `${fmt(market.dayLow, mktCurr)} – ${fmt(market.dayHigh, mktCurr)}` : '—'}
               </div>
-              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 line-clamp-2 leading-tight">
                 Vol: {market && market.regularMarketVolume > 0 ? market.regularMarketVolume.toLocaleString() : '—'}
               </div>
             </div>
 
             <div className="snap-start p-3 md:p-4 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d]">
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Dividends & Yield</div>
+              <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">Dividends & Yield</div>
               <div className="text-lg font-bold font-mono text-amber-500 dark:text-amber-400 mt-1">
                 {pos?.estimatedDividendYield ?? meta?.dividendYield ?? 0}%
               </div>
-              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask truncate">
+              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 privacy-mask line-clamp-2 leading-tight">
                 Received: {fmt(data?.totalDividendsReceived ?? 0)}
                 {meta?.expenseRatio !== undefined ? ` • TER ${meta.expenseRatio}%` : ''}
               </div>
@@ -967,7 +968,8 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                     type="button"
                     onClick={() => setSettingsOpen((p) => !p)}
                     title="Chart Settings"
-                    className={`h-8 w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${settingsOpen
+                    aria-label="Chart Settings"
+                    className={`h-10 w-10 md:h-8 md:w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${settingsOpen
                       ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
                       : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300'
                       }`}
@@ -982,7 +984,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                     widthClass="w-56"
                     contentClassName="space-y-3"
                   >
-                      <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                      <div className="text-[0.6875rem] font-sans font-semibold text-slate-500 dark:text-zinc-400">
                         Chart Display
                       </div>
                       <div className="flex items-center justify-between text-xs">
@@ -1236,6 +1238,12 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
 
           {data && data.pies.length > 0 && (
             <div className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3">
+              <div className="hidden md:flex items-center space-x-2">
+                <PieChart className="w-4 h-4 text-sky-500" />
+                <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+                  AutoInvest Pies Holding {ticker}
+                </h3>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {data.pies.map((p) => (
                   <button
@@ -1247,8 +1255,8 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-sans font-semibold text-slate-900 dark:text-white truncate">{p.name}</span>
                       <div className="flex items-center space-x-1 shrink-0">
-                        <span className="text-[0.625rem] text-emerald-500">{p.status}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                        <span className="text-[0.6875rem] text-emerald-500">{p.status}</span>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
                       </div>
                     </div>
                     <div className="flex justify-between text-[0.6875rem] text-slate-500 dark:text-zinc-400">
@@ -1342,7 +1350,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                     </table>
                   </>
                 ) : (
-                  <div className="p-6 text-center text-xs font-mono text-slate-400">No orders recorded for {ticker}</div>
+                  <div className="p-6 text-center text-xs text-slate-500 dark:text-zinc-400">No Orders Recorded for {ticker}</div>
                 )}
               </div>
             </div>
@@ -1352,10 +1360,10 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
               <div className="p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex items-center justify-between">
                 <div className="flex items-center space-x-2">
                   <Coins className="w-3.5 h-3.5 text-amber-500" />
-                  <h3 className="text-xs font-semibold uppercase tracking-wider font-mono text-slate-900 dark:text-white">
+                  <h3 className="text-xs font-semibold tracking-tight text-slate-900 dark:text-white">
                     Dividend Payouts
                   </h3>
-                  <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+                  <span className="text-[0.6875rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
                     {data?.dividends.length ?? 0}
                   </span>
                 </div>
@@ -1409,7 +1417,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
                     </table>
                   </>
                 ) : (
-                  <div className="p-6 text-center text-xs font-mono text-slate-400">No dividend payouts recorded for {ticker}</div>
+                  <div className="p-6 text-center text-xs text-slate-500 dark:text-zinc-400">No Dividend Payouts for {ticker}</div>
                 )}
               </div>
             </div>

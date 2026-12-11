@@ -131,7 +131,7 @@ export const PositionsTable: React.FC<PositionsTableProps> = React.memo(({ posit
         sortable: true,
         sortValue: (p) => p.estimatedDividendYield,
         render: (pos) => (
-          <span className={pos.estimatedDividendYield > 0 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400 dark:text-zinc-600'}>
+          <span className={pos.estimatedDividendYield > 0 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-500 dark:text-zinc-400'}>
             {pos.estimatedDividendYield > 0 ? `${pos.estimatedDividendYield}%` : '—'}
           </span>
         ),
@@ -146,7 +146,7 @@ export const PositionsTable: React.FC<PositionsTableProps> = React.memo(({ posit
         render: (pos) => {
           const amt = pos.underlyingAnnualDividend ?? pos.projectedAnnualDividend;
           return (
-            <span className={amt > 0 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400 dark:text-zinc-600'}>
+            <span className={amt > 0 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-500 dark:text-zinc-400'}>
               {amt > 0 ? fmt(amt) : '—'}
             </span>
           );
@@ -158,12 +158,13 @@ export const PositionsTable: React.FC<PositionsTableProps> = React.memo(({ posit
 
   return (
     <DataTable
+      title="Open Positions"
       borderlessMobile
       data={classFiltered}
       columns={columns}
       getRowId={(p) => p.ticker}
       enableSearch
-      searchPlaceholder="Filter ticker, name, sector..."
+      searchPlaceholder="Filter ticker, name, sector…"
       searchValue={search}
       onSearchChange={setSearch}
       searchFilter={(p, q) =>
@@ -189,7 +190,6 @@ export const PositionsTable: React.FC<PositionsTableProps> = React.memo(({ posit
       }}
       enableRowAnimations
       enablePagination
-      paginationMode="loadMore"
       defaultPageSize={25}
       onRowClick={(pos) => onSelectStock?.(pos.ticker)}
       onRowContextMenu={(e, pos) =>
@@ -212,17 +212,30 @@ export const PositionsTable: React.FC<PositionsTableProps> = React.memo(({ posit
         const gain = pos.ppl >= 0;
         return (
           <div
+            role={onSelectStock ? 'button' : undefined}
+            tabIndex={onSelectStock ? 0 : undefined}
             onClick={() => {
               hapticTap();
               onSelectStock?.(pos.ticker);
             }}
+            onKeyDown={
+              onSelectStock
+                ? (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      hapticTap();
+                      onSelectStock(pos.ticker);
+                    }
+                  }
+                : undefined
+            }
             className="p-3.5 flex items-center justify-between gap-3 transition active:bg-slate-100/80 dark:active:bg-[#141720] cursor-pointer"
           >
             <div className="flex items-center space-x-2.5 min-w-0">
               <HoldingLogo ticker={pos.ticker} logoUrl={pos.logoUrl} name={pos.name} />
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{pos.name}</div>
-                <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 flex items-center space-x-1.5 mt-0.5">
+                <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 flex items-center space-x-1.5 mt-0.5">
                   <span>{pos.ticker}</span>
                   <span>&bull;</span>
                   <span>{pos.weight}%</span>

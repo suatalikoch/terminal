@@ -197,7 +197,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ summary }) => {
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Goal title (e.g. €250k FIRE)"
+            placeholder="Retirement fund"
             className="w-full px-3 py-2.5 text-sm rounded-xl bg-white/80 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
           />
           <select
@@ -290,7 +290,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ summary }) => {
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Goal title (e.g. €250k FIRE)"
+            placeholder="Retirement fund"
             className="lg:col-span-2 px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200 dark:border-[#242838] text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
           />
 

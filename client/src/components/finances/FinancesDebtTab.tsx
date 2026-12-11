@@ -228,7 +228,7 @@ export const FinancesDebtTab: React.FC<FinancesDebtTabProps> = ({
             type="text"
             value={debtName}
             onChange={(e) => setDebtName(e.target.value)}
-            placeholder="Loan name (e.g. Mortgage)"
+            placeholder="Mortgage or car loan"
             className="w-full px-3 py-2.5 rounded-xl text-xs border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
             required
           />
@@ -435,7 +435,7 @@ export const FinancesDebtTab: React.FC<FinancesDebtTabProps> = ({
           type="text"
           value={debtName}
           onChange={(e) => setDebtName(e.target.value)}
-          placeholder="Loan name (e.g. Mortgage)"
+          placeholder="Mortgage or car loan"
           className="px-3 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
           required
         />

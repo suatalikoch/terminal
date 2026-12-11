@@ -126,7 +126,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{ws.label}</div>
-                  <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400 truncate">{ws.sub}</div>
+                  <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 truncate">{ws.sub}</div>
                 </div>
               </button>
             );
@@ -168,7 +168,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <ChevronRight className="w-4 h-4 text-slate-300 dark:text-zinc-600" />
+                      <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
                     </div>
                   </button>
                 );
@@ -199,7 +199,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
               </span>
               <span className="text-sm font-medium text-slate-900 dark:text-white">Terminal Settings</span>
             </div>
-            <ChevronRight className="w-4 h-4 text-slate-300 dark:text-zinc-600" />
+            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
           </button>
           {onGoHome && (
             <button
@@ -217,7 +217,7 @@ export const MoreView: React.FC<MoreViewProps> = ({
                 </span>
                 <span className="text-sm font-medium text-slate-900 dark:text-white">Back to Website</span>
               </div>
-              <ChevronRight className="w-4 h-4 text-slate-300 dark:text-zinc-600" />
+              <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
             </button>
           )}
         </div>

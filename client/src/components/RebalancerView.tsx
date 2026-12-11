@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles, Calculator } from 'lucide-react';
+import { Scale, Sparkles, Calculator } from 'lucide-react';
 import { PortfolioSummary, RebalanceAction, RebalanceTarget } from '../types';
 import { ApiService } from '../services/api';
 import { HoldingLogo } from './HoldingLogo';
@@ -75,12 +75,19 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
           Rebalancer
         </h1>
         <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-          Adjust target weights &amp; compute orders
+          Adjust target weights &amp; calculate orders
         </p>
       </div>
 
       <div className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-end sm:justify-between gap-3">
+          <div className="hidden md:flex items-center space-x-2">
+            <Scale className="w-4 h-4 text-sky-500" />
+            <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+              Smart Target Rebalancer
+            </h2>
+          </div>
+
           <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible max-w-full no-scrollbar gap-2">
             {([
               { id: 'CORE_GROWTH', label: 'Core Growth' },
@@ -126,10 +133,10 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
             <button
               onClick={() => runCalculation()}
               disabled={loading}
-              className="px-4 py-2 rounded-lg bg-sky-500 text-white font-semibold text-xs hover:opacity-95 active:scale-[0.98] transition cursor-pointer flex items-center space-x-1.5 shrink-0"
+              className="hidden md:flex px-4 py-2 rounded-lg bg-sky-500 text-white font-semibold text-xs hover:opacity-95 active:scale-[0.98] transition cursor-pointer items-center space-x-1.5 shrink-0"
             >
               <Calculator className="w-3.5 h-3.5" />
-              <span>{loading ? 'Calculating...' : 'Compute'}</span>
+              <span>{loading ? 'Calculating…' : 'Calculate'}</span>
             </button>
           </div>
         </div>
@@ -292,7 +299,7 @@ export const RebalancerView: React.FC<RebalancerViewProps> = ({ summary }) => {
                 className="relative z-10 px-3.5 py-1.5 rounded-full bg-sky-500 text-white font-semibold text-xs inline-flex items-center gap-1.5 active:scale-[0.95] transition cursor-pointer disabled:opacity-50 shrink-0"
               >
                 <Calculator className="w-3.5 h-3.5" />
-                <span>{loading ? '...' : 'Compute'}</span>
+                <span>{loading ? '…' : 'Calculate'}</span>
               </button>
             </div>
           </div>,

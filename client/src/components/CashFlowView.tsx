@@ -10,6 +10,7 @@ import { AnimateInView } from './AnimateInView';
 import { RoundedBarCursor } from './RoundedBarCursor';
 import { GlassTooltipCard } from './LiquidGlass';
 import { SegmentedControl } from './SegmentedControl';
+import { LoadMoreButton, useLoadMore } from './LoadMoreButton';
 import { MobileSkeleton } from './AppleMotion';
 import { currencySymbol, formatCurrency, groupByMonth } from '../utils/format';
 
@@ -28,7 +29,6 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<TxSortKey | null>(null);
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
-  const [visibleCount, setVisibleCount] = useState(25);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
 
@@ -141,14 +141,10 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
     });
   }, [transactions, filter, search, sortKey, sortDir]);
 
-  useEffect(() => {
-    setVisibleCount(25);
-  }, [filter, search, sortKey, sortDir]);
-
-  const paginated = useMemo(() => {
-    return filtered.slice(0, visibleCount);
-  }, [filtered, visibleCount]);
-  const remainingCount = Math.max(0, filtered.length - paginated.length);
+  const { visible: paginated, remaining: remainingCount, loadMore } = useLoadMore(
+    filtered,
+    [filter, search, sortKey, sortDir]
+  );
 
   if (loading) {
     return (
@@ -183,19 +179,19 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
 
         <div className="apple-scroll-peek -mx-3 px-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
           <div className="w-[45vw] min-w-[154px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Total Deposits</div>
+            <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">Total Deposits</div>
             <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums privacy-mask">
               +{fmt(totalDeposits)}
             </div>
           </div>
           <div className="w-[45vw] min-w-[154px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Withdrawals</div>
+            <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">Withdrawals</div>
             <div className="text-base font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 tabular-nums privacy-mask">
               -{fmt(totalWithdrawals)}
             </div>
           </div>
           <div className="w-[45vw] min-w-[154px] shrink-0 p-3.5 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d]">
-            <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400">Transfers</div>
+            <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400">Transfers</div>
             <div className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
               {transactions.length}
             </div>
@@ -206,25 +202,25 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
       {/* Desktop KPI Cards (Unchanged) */}
       <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Total Deposits</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400 truncate">Total Deposits</div>
           <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 truncate privacy-mask">
             +{fmt(totalDeposits)}
           </div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Total Withdrawals</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400 truncate">Total Withdrawals</div>
           <div className="text-base sm:text-xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 truncate privacy-mask">
             -{fmt(totalWithdrawals)}
           </div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Net Cash Contributed</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400 truncate">Net Cash Contributed</div>
           <div className={`text-base sm:text-xl font-bold font-mono mt-1 truncate privacy-mask ${netFlow >= 0 ? 'text-sky-600 dark:text-sky-400' : 'text-rose-500'}`}>
             {netFlow >= 0 ? '+' : ''}{fmt(netFlow)}
           </div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Transactions</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400 truncate">Transactions</div>
           <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 truncate">
             {transactions.length}
           </div>
@@ -277,10 +273,19 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
       {/* Transactions Table */}
       <div className="md:rounded-xl md:overflow-hidden md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3 md:space-y-0">
         <div className="px-0.5 md:p-3.5 md:border-b md:border-slate-200 md:dark:border-[#1e222d] md:bg-slate-50 md:dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 md:gap-3">
+          <div className="hidden md:flex items-center space-x-2">
+            <h2 className="text-xs font-semibold tracking-tight text-slate-900 dark:text-white">
+              Cash Transactions
+            </h2>
+            <span className="text-[0.6875rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+              {filtered.length}
+            </span>
+          </div>
+
           <TableSearchFilterBar
             search={search}
             onSearchChange={setSearch}
-            placeholder="Filter type or reference..."
+            placeholder="Filter type or reference…"
           >
             <SegmentedControl
               size="xs"
@@ -321,7 +326,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
                       <div key={tx.id} className="px-3.5 py-3 flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <span
-                            className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[0.625rem] font-mono font-semibold ${
+                            className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[0.6875rem] font-mono font-semibold ${
                               isWithdraw
                                 ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
                                 : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
@@ -348,14 +353,14 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
               </div>
             ))
           ) : (
-            <div className="py-8 text-center text-xs font-mono text-slate-400">No cash transactions found.</div>
+            <div className="py-8 text-center text-xs font-mono text-slate-500 dark:text-zinc-400">No cash transactions found.</div>
           )}
         </div>
 
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
-              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] uppercase border-b border-slate-200 dark:border-[#1e222d]">
+              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.6875rem] font-sans border-b border-slate-200 dark:border-[#1e222d]">
                 <th onClick={() => handleSort('dateTime')} className="py-2.5 px-4 cursor-pointer hover:text-slate-900 dark:hover:text-white">
                   <div className="flex items-center space-x-1">
                     <span>Date</span>
@@ -427,17 +432,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ currency }) => {
           </table>
         </div>
 
-        {remainingCount > 0 && (
-          <div className="pt-1 md:p-3.5 md:border-t md:border-slate-200 md:dark:border-[#1e222d] flex justify-center">
-            <button
-              type="button"
-              onClick={() => setVisibleCount((c) => c + 25)}
-              className="w-full md:w-auto px-5 py-2.5 md:py-2 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] md:bg-slate-100 md:dark:bg-[#161922] hover:bg-slate-50 dark:hover:bg-[#1a1f2b] border border-slate-200/80 dark:border-[#1e222d] text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 transition active:scale-[0.98] cursor-pointer"
-            >
-              Load More ({remainingCount} remaining)
-            </button>
-          </div>
-        )}
+        <LoadMoreButton remaining={remainingCount} onLoadMore={loadMore} />
       </div>
     </div>
   );

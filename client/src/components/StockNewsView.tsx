@@ -76,7 +76,7 @@ export const StockNewsView: React.FC<StockNewsViewProps> = ({ onSelectStock }) =
         <TableSearchFilterBar
           search={search}
           onSearchChange={setSearch}
-          placeholder="Search headline or ticker..."
+          placeholder="Search headline or ticker…"
           iconOnlyWhenIdle
         >
           <SegmentedControl

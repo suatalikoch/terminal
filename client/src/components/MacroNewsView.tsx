@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Globe, ExternalLink, RefreshCw, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { Landmark, Globe, ExternalLink, RefreshCw, TrendingUp, TrendingDown, Minus, Gauge, Activity } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
 import { MacroCategory, NewsArticle, FearGreedResponse } from '../types';
 import { ApiService } from '../services/api';
@@ -43,13 +43,26 @@ function getFgBadgeClass(score: number): string {
 
 const FearGreedGauge: React.FC<{ score: number; rating: string }> = ({ score, rating }) => {
   const clamped = Math.max(0, Math.min(100, score));
-  const angleDeg = -90 + (clamped / 100) * 180;
-  const theta = Math.PI + (clamped / 100) * Math.PI;
+  const [animatedScore, setAnimatedScore] = useState(() => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return clamped;
+    }
+    return 0;
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setAnimatedScore(clamped);
+      return;
+    }
+    const raf = requestAnimationFrame(() => setAnimatedScore(clamped));
+    return () => cancelAnimationFrame(raf);
+  }, [clamped]);
+
+  const angleDeg = -90 + (animatedScore / 100) * 180;
   const cx = 100;
   const cy = 102;
   const r = 76;
-  const mx = cx + r * Math.cos(theta);
-  const my = cy + r * Math.sin(theta);
   const color = getFgColor(clamped);
 
   const ticks = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((v) => {
@@ -132,29 +145,27 @@ const FearGreedGauge: React.FC<{ score: number; rating: string }> = ({ score, ra
           />
         ))}
 
-        {/* Tapered needle */}
+        {/* Tapered needle + active arc ring (sweeps smoothly along arc on mount) */}
         <g
           style={{
             transform: `translate(${cx}px, ${cy}px) rotate(${angleDeg}deg)`,
-            transition: 'transform 700ms cubic-bezier(0.22, 1, 0.36, 1)'
+            transition: 'transform 750ms cubic-bezier(0.22, 1, 0.36, 1)'
           }}
         >
           <polygon points="-2.2,0 0,-60 2.2,0" fill={color} opacity="0.92" />
           <circle cx="0" cy="0" r="6.5" fill={color} opacity="0.22" />
           <circle cx="0" cy="0" r="4.2" fill={color} />
           <circle cx="0" cy="0" r="1.8" className="fill-white dark:fill-[#0b0d12]" />
+          <circle
+            cx="0"
+            cy={-r}
+            r="6"
+            fill={color}
+            stroke="#ffffff"
+            strokeWidth="2"
+            filter="url(#fgGlow)"
+          />
         </g>
-
-        {/* Active position ring on arc */}
-        <circle
-          cx={mx}
-          cy={my}
-          r="6"
-          fill={color}
-          stroke="#ffffff"
-          strokeWidth="2"
-          filter="url(#fgGlow)"
-        />
 
         {/* Scale labels */}
         <text x="15" y="114" fontSize="8.5" textAnchor="middle" className="fill-slate-400 dark:fill-zinc-500 font-mono">0</text>
@@ -231,6 +242,29 @@ export const MacroNewsView: React.FC = () => {
       {/* Fear & Greed Index Panel */}
       {fearGreed && (
         <div className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-4">
+          <div className="hidden md:flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center space-x-2">
+              <Gauge className="w-4 h-4 text-sky-500" />
+              <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+                Market Sentiment — Fear &amp; Greed Index
+              </h2>
+              <span className="text-[0.625rem] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-[#1a1e28] text-slate-500 dark:text-zinc-400">
+                {fearGreed.source === 'CNN' ? 'CNN Markets' : 'VIX + S&amp;P 500 Composite'}
+              </span>
+            </div>
+
+            {fearGreed.crypto && (
+              <div className="inline-flex items-center space-x-2 px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28] text-[0.6875rem] font-mono">
+                <Activity className="w-3.5 h-3.5 text-amber-500" />
+                <span className="text-slate-500 dark:text-zinc-400">Crypto F&amp;G:</span>
+                <span className="font-bold text-slate-900 dark:text-white">{fearGreed.crypto.score}</span>
+                <span className={`px-1.5 py-0.5 rounded text-[0.625rem] border ${getFgBadgeClass(fearGreed.crypto.score)}`}>
+                  {fearGreed.crypto.rating}
+                </span>
+              </div>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
             {/* Gauge + Historical Comparison */}
             <div className="lg:col-span-4 flex flex-col items-center justify-center md:p-3 md:rounded-xl md:bg-slate-50 md:dark:bg-[#0d0f14] md:border md:border-slate-200/80 md:dark:border-[#1a1e28] space-y-3">
@@ -332,10 +366,20 @@ export const MacroNewsView: React.FC = () => {
       )}
 
       <div className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="hidden md:flex items-center space-x-2">
+          <Landmark className="w-4 h-4 text-amber-500" />
+          <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
+            Economics, Politics &amp; Central Banks
+          </h2>
+          <span className="text-[0.625rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+            {filtered.length}
+          </span>
+        </div>
+
         <TableSearchFilterBar
           search={search}
           onSearchChange={setSearch}
-          placeholder="Search Fed, ECB, CPI, tariffs..."
+          placeholder="Search Fed, ECB, CPI, tariffs…"
           iconOnlyWhenIdle
         >
           <SegmentedControl

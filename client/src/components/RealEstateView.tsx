@@ -495,7 +495,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
                   onClick={() => setMapFullscreen((prev) => !prev)}
                   title={mapFullscreen ? 'Exit Fullscreen' : 'Fullscreen Map'}
                   aria-label={mapFullscreen ? 'Exit Fullscreen' : 'Fullscreen Map'}
-                  className="h-7 w-7 flex items-center justify-center rounded-lg bg-slate-100 dark:bg-[#141824] hover:bg-slate-200 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200 transition active:scale-95 cursor-pointer"
+                  className="h-10 w-10 md:h-7 md:w-7 flex items-center justify-center rounded-lg bg-slate-100 dark:bg-[#141824] hover:bg-slate-200 dark:hover:bg-[#1a1f2b] border border-slate-200 dark:border-[#242838] text-slate-700 dark:text-zinc-200 transition active:scale-95 cursor-pointer"
                 >
                   {mapFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
                 </button>
@@ -592,7 +592,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Property name (e.g. Beach Apartment)"
+              placeholder="Property name"
               className="w-full px-3 py-2.5 rounded-xl text-xs border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-white/5 text-slate-900 dark:text-white"
               required
             />
@@ -664,7 +664,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Property name (e.g. Beach Apartment)"
+              placeholder="Property name"
               className="px-3 py-2 rounded-lg text-xs border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] text-slate-900 dark:text-white"
               required
             />
@@ -795,7 +795,7 @@ export const RealEstateView: React.FC<RealEstateViewProps> = ({
               className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#242838] bg-slate-50 dark:bg-[#141720] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] text-xs font-mono inline-flex items-center space-x-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>CSV</span>
+              <span>Export CSV</span>
             </button>
           </div>
 

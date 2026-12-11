@@ -20,7 +20,7 @@ interface TableSearchFilterBarProps {
 export const TableSearchFilterBar: React.FC<TableSearchFilterBarProps> = ({
   search,
   onSearchChange,
-  placeholder = 'Search...',
+  placeholder = 'Search…',
   iconOnlyWhenIdle = false,
   children,
   trailing

@@ -14,6 +14,7 @@ import { GlassTooltipCard } from './LiquidGlass';
 import { GlassPopover } from './GlassOverlay';
 import { GlassSwitch } from './GlassSwitch';
 import { MobileSkeleton } from './AppleMotion';
+import { LoadMoreButton, useLoadMore } from './LoadMoreButton';
 import { currencySymbol, formatCurrency, groupByMonth } from '../utils/format';
 
 interface DividendsViewProps {
@@ -30,7 +31,6 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
   const [loading, setLoading] = useState(true);
   const [sortKey, setSortKey] = useState<DivSortKey | null>(null);
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
-  const [visibleCount, setVisibleCount] = useState(25);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [barLayout, setBarLayout] = useState<'GROUPED' | 'STACKED'>(() => {
     const saved = localStorage.getItem('p212_div_chart_layout');
@@ -64,10 +64,6 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
   useEffect(() => {
     localStorage.setItem('p212_div_chart_grid', String(showGrid));
   }, [showGrid]);
-
-  useEffect(() => {
-    setVisibleCount(25);
-  }, [sortKey, sortDir]);
 
   const handleSort = (key: DivSortKey) => {
     if (sortKey !== key) {
@@ -123,6 +119,11 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
       .finally(() => setLoading(false));
   }, []);
 
+  const { visible: visibleRecords, remaining: remainingCount, loadMore, reset: resetVisibleRows, isExpanded } = useLoadMore(
+    sortedRecords,
+    [sortKey, sortDir]
+  );
+
   if (loading) {
     return (
       <>
@@ -135,10 +136,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
     );
   }
 
-  const allRecords = sortedRecords;
-  const totalItems = allRecords.length;
-  const visibleRecords = allRecords.slice(0, visibleCount);
-  const remainingCount = Math.max(0, totalItems - visibleRecords.length);
+  const totalItems = sortedRecords.length;
 
   // Apple Wallet-style monthly grouping for mobile payout ledger
   const groupedMobileRecords = groupByMonth(visibleRecords, (d) => d.paidOn, 'Other Payouts').map((g) => ({
@@ -161,27 +159,27 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
       {/* KPI Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] min-w-0">
-          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Total Received</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400 truncate">Total Received</div>
           <div className="text-base sm:text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 truncate privacy-mask">
             {fmt(divData?.totalDividendsReceived ?? 0)}
           </div>
-          <div className="text-[0.625rem] sm:text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{divData?.count ?? 0} payouts</div>
+          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">{divData?.count ?? 0} payouts</div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] min-w-0">
-          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Projected Annual Income</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400 truncate">Projected Annual Income</div>
           <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 truncate privacy-mask">
             {fmt(calData?.projectedAnnual ?? 0)}
           </div>
-          <div className="text-[0.625rem] sm:text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">
+          <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">
             Avg {fmt(calData?.monthlyAverage ?? 0)} / mo
           </div>
         </div>
         <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] min-w-0">
-          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Effective Portfolio Yield</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400 truncate">Effective Portfolio Yield</div>
           <div className="text-base sm:text-xl font-bold font-mono text-amber-500 dark:text-amber-400 mt-1 truncate">
             {calData?.portfolioYield ?? 0}%
           </div>
-          <div className="text-[0.625rem] sm:text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 mt-0.5 truncate">Weighted by market value</div>
+          <div className="text-[0.6875rem] font-sans text-slate-500 dark:text-zinc-400 mt-0.5 truncate">Weighted by market value</div>
         </div>
       </div>
 
@@ -199,8 +197,8 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
         }
         className="md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3"
       >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center space-x-2">
+        <div className="flex items-center justify-end md:justify-between gap-2">
+          <div className="hidden md:flex items-center space-x-2">
             <Coins className="w-4 h-4 text-amber-500" />
             <h3 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
               Monthly Dividend Forecast & History
@@ -211,7 +209,8 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
             <button
               onClick={() => setSettingsOpen((prev) => !prev)}
               title="Chart Settings"
-              className={`h-8 w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${
+              aria-label="Chart Settings"
+              className={`h-10 w-10 md:h-8 md:w-8 flex items-center justify-center rounded-lg border transition active:scale-[0.98] cursor-pointer ${
                 settingsOpen
                   ? 'bg-sky-50 dark:bg-[#161c2c] text-sky-600 dark:text-sky-400 border-sky-200 dark:border-sky-800/50'
                   : 'bg-slate-50 dark:bg-[#141824] hover:bg-slate-100 dark:hover:bg-[#1a1f2b] border-slate-200 dark:border-[#242838] text-slate-600 dark:text-zinc-300'
@@ -228,7 +227,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
               contentClassName="space-y-4"
             >
                 <div className="space-y-1.5">
-                  <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <div className="text-[0.6875rem] font-sans font-semibold text-slate-500 dark:text-zinc-400">
                     Bar Layout
                   </div>
                   <SegmentedControl
@@ -243,7 +242,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                 </div>
 
                 <div className="pt-2.5 border-t border-slate-100 dark:border-[#1e222d] space-y-2">
-                  <div className="text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  <div className="text-[0.6875rem] font-sans font-semibold text-slate-500 dark:text-zinc-400">
                     Series & Display
                   </div>
 
@@ -333,16 +332,24 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
         onContextMenu={(e) =>
           openContextMenu(e, 'Dividend Payout Ledger', [
             { id: 'clear-sort', label: 'Clear Sort Order', icon: <ArrowUpDown className="w-3.5 h-3.5" />, disabled: sortKey === null, onClick: () => setSortKey(null) },
-            { id: 'reset-page', label: 'Show 25 Rows', icon: <RotateCcw className="w-3.5 h-3.5" />, disabled: visibleCount <= 25, onClick: () => setVisibleCount(25) }
+            { id: 'reset-page', label: 'Show 25 Rows', icon: <RotateCcw className="w-3.5 h-3.5" />, disabled: !isExpanded, onClick: resetVisibleRows }
           ])
         }
         className="md:rounded-xl md:overflow-hidden md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] space-y-3 md:space-y-0"
       >
+        <div className="hidden md:flex p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] items-center space-x-2">
+          <h3 className="text-xs font-semibold tracking-tight text-slate-900 dark:text-white">
+            Dividend Payout Ledger
+          </h3>
+          <span className="text-[0.6875rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+            {totalItems}
+          </span>
+        </div>
         {/* Mobile Apple Wallet-Style Month-Grouped Ledger */}
         <div className="md:hidden space-y-4">
           {groupedMobileRecords.length === 0 ? (
-            <div className="py-8 text-center text-xs font-mono text-slate-400">
-              No dividend payouts recorded yet.
+            <div className="py-8 text-center text-xs font-mono text-slate-500 dark:text-zinc-400">
+              No Dividend Payouts Yet
             </div>
           ) : (
             groupedMobileRecords.map((group) => (
@@ -364,7 +371,19 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                     return (
                       <div
                         key={d.id}
+                        role={onSelectStock ? 'button' : undefined}
+                        tabIndex={onSelectStock ? 0 : undefined}
                         onClick={() => onSelectStock?.(d.ticker)}
+                        onKeyDown={
+                          onSelectStock
+                            ? (e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  onSelectStock(d.ticker);
+                                }
+                              }
+                            : undefined
+                        }
                         className="px-3.5 py-3 flex items-center justify-between gap-3 active:bg-slate-50 dark:active:bg-[#141720] transition-colors cursor-pointer"
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -382,7 +401,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
                           <div className="text-[0.8125rem] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums privacy-mask">
                             +{fmt(d.amount)}
                           </div>
-                          <div className="text-[0.625rem] text-slate-500 dark:text-zinc-400 tabular-nums">
+                          <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 tabular-nums">
                             {fmt(d.grossAmountPerShare)}/sh
                           </div>
                         </div>
@@ -398,7 +417,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] font-mono uppercase tracking-wider border-b border-slate-200 dark:border-[#1e222d]">
+              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.6875rem] font-sans border-b border-slate-200 dark:border-[#1e222d]">
                 <th onClick={() => handleSort('paidOn')} className="py-2.5 px-3.5 cursor-pointer hover:text-slate-900 dark:hover:text-white">
                   <div className="flex items-center space-x-1">
                     <span>Date</span>
@@ -467,17 +486,7 @@ export const DividendsView: React.FC<DividendsViewProps> = ({ currency, onSelect
           </table>
         </div>
 
-        {remainingCount > 0 && (
-          <div className="pt-1 md:p-3.5 md:border-t md:border-slate-200 md:dark:border-[#1e222d] flex justify-center">
-            <button
-              type="button"
-              onClick={() => setVisibleCount((c) => c + 25)}
-              className="w-full md:w-auto px-5 py-2.5 md:py-2 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] md:bg-slate-100 md:dark:bg-[#161922] hover:bg-slate-50 dark:hover:bg-[#1a1f2b] border border-slate-200/80 dark:border-[#1e222d] text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 transition active:scale-[0.98] cursor-pointer"
-            >
-              Load More ({remainingCount} remaining)
-            </button>
-          </div>
-        )}
+        <LoadMoreButton remaining={remainingCount} onLoadMore={loadMore} />
       </div>
     </div>
   );

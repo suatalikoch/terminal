@@ -468,7 +468,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               setShowNewAlert((p) => !p);
             }}
             aria-label="New Price Alert"
-            className="relative h-10 w-10 rounded-full flex items-center justify-center text-sky-600 dark:text-sky-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden"
+            className="relative h-11 w-11 rounded-full flex items-center justify-center text-sky-600 dark:text-sky-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden"
           >
             <LiquidGlassLayer variant="dock" className="rounded-full" />
             <Plus className="relative z-10 w-4 h-4" />
@@ -477,8 +477,8 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             <button
               type="button"
               onClick={markAllRead}
-              aria-label="Mark all read"
-              className="relative h-10 w-10 rounded-full flex items-center justify-center text-sky-600 dark:text-sky-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden"
+              aria-label="Mark All as Read"
+              className="relative h-11 w-11 rounded-full flex items-center justify-center text-sky-600 dark:text-sky-400 shadow-[0_8px_22px_-6px_rgba(0,0,0,0.28)] cursor-pointer active:scale-[0.94] transition-transform overflow-hidden"
             >
               <LiquidGlassLayer variant="dock" className="rounded-full" />
               <CheckCheck className="relative z-10 w-4 h-4" />
@@ -495,7 +495,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             Notifications &amp; Alerts
           </h2>
           {unreadCount > 0 && (
-            <span className="px-2 py-0.5 rounded-full text-[0.625rem] font-mono font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400">
+            <span className="px-2 py-0.5 rounded-full text-[0.6875rem] font-mono font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400">
               {unreadCount} unread
             </span>
           )}
@@ -531,7 +531,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-[#141720] cursor-pointer"
             >
               <CheckCheck className="w-3.5 h-3.5 text-sky-500" />
-              <span>Mark all read</span>
+              <span>Mark All as Read</span>
             </button>
           )}
         </div>
@@ -621,13 +621,16 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                     hapticTap();
                     togglePriceAlert(al.id);
                   }}
-                  className={`w-2.5 h-2.5 rounded-full shrink-0 cursor-pointer ${
-                    al.active ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-zinc-600'
+                  aria-label={`${al.ticker} alert is ${al.active ? 'active' : 'paused'}. Tap to ${al.active ? 'pause' : 'resume'}`}
+                  className={`min-h-[44px] md:min-h-[28px] px-2 -ml-1 rounded-lg inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:bg-slate-100 dark:hover:bg-[#1a1e28] transition ${
+                    al.active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-zinc-400'
                   }`}
-                  title={al.active ? 'Active (click to pause)' : 'Paused (click to resume)'}
-                />
+                >
+                  <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${al.active ? 'bg-emerald-500' : 'bg-slate-400 dark:bg-zinc-500'}`} />
+                  <span className="text-[0.6875rem] font-medium">{al.active ? 'Active' : 'Paused'}</span>
+                </button>
                 <span className="font-mono font-bold text-slate-900 dark:text-white">{al.ticker}</span>
-                <span className="text-[0.625rem] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#181c26] text-slate-500 dark:text-zinc-400">
+                <span className="text-[0.6875rem] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#181c26] text-slate-500 dark:text-zinc-400">
                   {al.assetType}
                 </span>
                 <span className="text-slate-600 dark:text-zinc-300 truncate">
@@ -641,9 +644,9 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                   removePriceAlert(al.id);
                 }}
                 aria-label={`Remove ${al.ticker} alert`}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                className="h-11 w-11 md:h-8 md:w-8 flex items-center justify-center rounded-lg text-slate-500 dark:text-zinc-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer shrink-0 transition"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
               </button>
             </div>
           ))}
@@ -654,7 +657,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
       {visibleItems.length === 0 ? (
         <div className="p-10 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] text-center space-y-2">
           <BellOff className="w-8 h-8 text-slate-400 mx-auto" />
-          <div className="text-sm font-semibold text-slate-900 dark:text-white">No notifications</div>
+          <div className="text-sm font-semibold text-slate-900 dark:text-white">No Notifications</div>
           <p className="text-xs text-slate-500 dark:text-zinc-400">
             Price target alerts, upcoming dividends, earnings, and payouts will appear here.
           </p>
@@ -674,7 +677,10 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                     <div className="relative mt-0.5 w-8 h-8 rounded-full bg-slate-100 dark:bg-[#1a1e28] flex items-center justify-center shrink-0">
                       {iconForItem(item)}
                       {isUnread && (
-                        <span className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#101217]" />
+                        <>
+                          <span aria-hidden="true" className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#101217]" />
+                          <span className="sr-only">Unread</span>
+                        </>
                       )}
                     </div>
                     <div className="min-w-0">
@@ -687,10 +693,10 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[0.625rem] font-mono text-slate-400 dark:text-zinc-500">
+                    <span className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400">
                       {item.timeLabel}
                     </span>
-                    <ChevronRight className="w-4 h-4 text-slate-300 dark:text-zinc-600" />
+                    <ChevronRight className="w-4 h-4 text-slate-400 dark:text-zinc-400" />
                   </div>
                 </button>
               </SwipeToDeleteRow>

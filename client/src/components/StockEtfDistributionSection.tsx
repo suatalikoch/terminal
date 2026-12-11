@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Building2, ChevronRight, Globe, Search } from 'lucide-react';
 import { useConsent } from '../context/ConsentContext';
 import { HoldingLogo } from './HoldingLogo';
+import { LoadMoreButton, useLoadMore } from './LoadMoreButton';
 
 const DIST_COLORS = [
   '#0ea5e9',
@@ -68,16 +69,10 @@ export const StockEtfDistributionSection: React.FC<StockEtfDistributionSectionPr
   onSelectStock
 }) => {
   const [holdingSearch, setHoldingSearch] = useState('');
-  const [visibleHoldingsCount, setVisibleHoldingsCount] = useState(25);
 
   useEffect(() => {
     setHoldingSearch('');
-    setVisibleHoldingsCount(25);
   }, [ticker]);
-
-  useEffect(() => {
-    setVisibleHoldingsCount(25);
-  }, [holdingSearch]);
 
   if (distribution.countries.length === 0 && distribution.holdings.length === 0) {
     return null;
@@ -93,8 +88,10 @@ export const StockEtfDistributionSection: React.FC<StockEtfDistributionSectionPr
       )
     : distribution.holdings;
   const totalHoldings = filteredHoldings.length;
-  const pageHoldings = filteredHoldings.slice(0, visibleHoldingsCount);
-  const remainingHoldings = Math.max(0, totalHoldings - pageHoldings.length);
+  const { visible: pageHoldings, remaining: remainingHoldings, loadMore } = useLoadMore(
+    filteredHoldings,
+    [ticker, holdingSearch]
+  );
 
   return (
     <div className="space-y-4">
@@ -153,7 +150,7 @@ export const StockEtfDistributionSection: React.FC<StockEtfDistributionSectionPr
                 type="text"
                 value={holdingSearch}
                 onChange={(e) => setHoldingSearch(e.target.value)}
-                placeholder="Search company or ticker..."
+                placeholder="Search company or ticker…"
                 className="w-full sm:w-56 pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-[#242838] bg-white dark:bg-[#141720] text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition"
               />
             </div>
@@ -197,17 +194,7 @@ export const StockEtfDistributionSection: React.FC<StockEtfDistributionSectionPr
             })}
           </div>
 
-          {remainingHoldings > 0 && (
-            <div className="pt-1 flex justify-center">
-              <button
-                type="button"
-                onClick={() => setVisibleHoldingsCount((c) => c + 25)}
-                className="w-full md:w-auto px-5 py-2.5 md:py-2 rounded-2xl md:rounded-xl bg-slate-100 dark:bg-[#161922] hover:bg-slate-200/70 dark:hover:bg-[#1a1f2b] border border-slate-200/80 dark:border-[#1e222d] text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 transition active:scale-[0.98] cursor-pointer"
-              >
-                Load More ({remainingHoldings} remaining)
-              </button>
-            </div>
-          )}
+          <LoadMoreButton remaining={remainingHoldings} onLoadMore={loadMore} withDivider={false} />
         </div>
       )}
     </div>

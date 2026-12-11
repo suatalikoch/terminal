@@ -32,7 +32,7 @@ export const AllocationCharts: React.FC<AllocationChartsProps> = React.memo(({ s
       <div
         onContextMenu={(e) =>
           openContextMenu(e, 'Sector Allocation Pie', [
-            { id: 'privacy', label: isPrivacyMode ? 'Disable Privacy Mask' : 'Enable Privacy Mask', icon: <Eye className="w-3.5 h-3.5" />, checked: isPrivacyMode, onClick: togglePrivacyMode },
+            { id: 'privacy', label: isPrivacyMode ? 'Turn Off Privacy Mask' : 'Turn On Privacy Mask', icon: <Eye className="w-3.5 h-3.5" />, checked: isPrivacyMode, onClick: togglePrivacyMode },
             ...(topSector ? [{ id: 'copy-top', label: `Copy Top Sector (${topSector.name})`, icon: <Copy className="w-3.5 h-3.5" />, onClick: () => navigator.clipboard?.writeText(`${topSector.name}: ${topSector.percentage}%`) }] : [])
           ])
         }

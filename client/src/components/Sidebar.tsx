@@ -706,8 +706,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 {/* Folder Header */}
                 <div
+                  role="button"
+                  tabIndex={0}
                   onClick={() => {
                     if (editingGroupId !== group.id) toggleGroup(group.id);
+                  }}
+                  onKeyDown={(e) => {
+                    if (editingGroupId !== group.id && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      toggleGroup(group.id);
+                    }
                   }}
                   onDoubleClick={(e) => {
                     e.stopPropagation();

@@ -11,6 +11,7 @@ import { RoundedBarCursor } from './RoundedBarCursor';
 import { LiquidGlassChartTooltip, LiquidGlassLayer } from './LiquidGlass';
 import { HoldingLogo } from './HoldingLogo';
 import { SegmentedControl } from './SegmentedControl';
+import { LoadMoreButton, useLoadMore } from './LoadMoreButton';
 import { GlassPopover } from './GlassOverlay';
 import { MobileSkeleton } from './AppleMotion';
 import { hapticTap } from '../utils/haptics';
@@ -58,7 +59,6 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
   const [sortDir, setSortDir] = useState<'desc' | 'asc'>('desc');
   const [{ capGainsRate, divTaxRate }, setRates] = useState(loadTaxRates);
   const [ratesSheetOpen, setRatesSheetOpen] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(25);
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
 
@@ -214,10 +214,6 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
     };
   }, [realizedEvents, dividends, selectedYear, capGainsRate, divTaxRate]);
 
-  useEffect(() => {
-    setVisibleCount(25);
-  }, [selectedYear, search, pnlFilter, sortKey, sortDir]);
-
   const handleSort = (key: DisposalSortKey) => {
     if (sortKey !== key) {
       setSortKey(key);
@@ -265,10 +261,10 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
     });
   }, [filteredEvents, search, pnlFilter, sortKey, sortDir]);
 
-  const paginated = useMemo(() => {
-    return tableEvents.slice(0, visibleCount);
-  }, [tableEvents, visibleCount]);
-  const remainingCount = Math.max(0, tableEvents.length - paginated.length);
+  const { visible: paginated, remaining: remainingCount, loadMore } = useLoadMore(
+    tableEvents,
+    [selectedYear, search, pnlFilter, sortKey, sortDir]
+  );
 
   if (loading) {
     return (
@@ -439,25 +435,25 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
       {/* Desktop KPI Cards (Unchanged) */}
       <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Realized Gains (FIFO)</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400 truncate">Realized Gains (FIFO)</div>
           <div className={`text-base sm:text-xl font-bold font-mono mt-1 truncate privacy-mask ${totalRealizedGain >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
             {totalRealizedGain >= 0 ? '+' : ''}{fmt(totalRealizedGain)}
           </div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Taxable Dividends</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400 truncate">Taxable Dividends</div>
           <div className="text-base sm:text-xl font-bold font-mono text-sky-600 dark:text-sky-400 mt-1 truncate privacy-mask">
             +{fmt(totalDividends)}
           </div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Est. Tax Liability</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400 truncate">Est. Tax Liability</div>
           <div className="text-base sm:text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1 truncate privacy-mask">
             {fmt(estTax)}
           </div>
         </div>
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
-          <div className="text-[0.625rem] sm:text-[0.625rem] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400 truncate">Net After-Tax Income</div>
+          <div className="text-[0.6875rem] font-sans font-medium text-slate-500 dark:text-zinc-400 truncate">Net After-Tax Income</div>
           <div className="text-base sm:text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 truncate privacy-mask">
             {fmt(netAfterTax)}
           </div>
@@ -497,10 +493,19 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
       {/* Realized Sales Table */}
       <div className="md:rounded-xl md:overflow-hidden md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3 md:space-y-0">
         <div className="px-0.5 md:p-3.5 md:border-b md:border-slate-200 md:dark:border-[#1e222d] md:bg-slate-50 md:dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 md:gap-3">
+          <div className="hidden md:flex items-center space-x-2">
+            <h2 className="text-xs font-semibold tracking-tight text-slate-900 dark:text-white">
+              Realized Disposals
+            </h2>
+            <span className="text-[0.6875rem] font-mono rounded-md px-2 py-0.5 bg-slate-200/70 dark:bg-[#1a1e28] text-slate-700 dark:text-zinc-300">
+              {tableEvents.length}
+            </span>
+          </div>
+
           <TableSearchFilterBar
             search={search}
             onSearchChange={setSearch}
-            placeholder="Filter ticker..."
+            placeholder="Filter ticker…"
           >
             <SegmentedControl
               size="xs"
@@ -521,14 +526,22 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
             paginated.map((e) => (
               <div
                 key={e.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => onSelectStock(e.ticker)}
+                onKeyDown={(ev) => {
+                  if (ev.key === 'Enter' || ev.key === ' ') {
+                    ev.preventDefault();
+                    onSelectStock(e.ticker);
+                  }
+                }}
                 className="p-3 flex items-center justify-between gap-3 active:bg-slate-50 dark:active:bg-[#141720] cursor-pointer transition"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <HoldingLogo ticker={e.ticker} logoUrl={e.logoUrl} name={e.name} />
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">{e.name}</div>
-                    <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                    <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
                       {e.ticker} &bull; {new Date(e.date).toLocaleDateString()} &bull; <span className="privacy-mask">{e.qty.toLocaleString(undefined, { maximumFractionDigits: 4 })}</span> sh
                     </div>
                   </div>
@@ -537,7 +550,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
                   <div className={`text-xs font-semibold privacy-mask ${e.gain >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
                     {e.gain >= 0 ? '+' : ''}{fmt(e.gain)}
                   </div>
-                  <div className="text-[0.625rem] text-slate-400 privacy-mask">
+                  <div className="text-[0.6875rem] text-slate-500 dark:text-zinc-400 privacy-mask">
                     {fmt(e.proceeds)} / {fmt(e.costBasis)}
                   </div>
                 </div>
@@ -553,7 +566,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
-              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.625rem] uppercase border-b border-slate-200 dark:border-[#1e222d]">
+              <tr className="bg-slate-50 dark:bg-[#0b0c10] text-slate-500 dark:text-zinc-400 text-[0.6875rem] font-sans border-b border-slate-200 dark:border-[#1e222d]">
                 <th onClick={() => handleSort('date')} className="py-2.5 px-4 cursor-pointer hover:text-slate-900 dark:hover:text-white">
                   <div className="flex items-center space-x-1">
                     <span>Date</span>
@@ -632,17 +645,7 @@ export const TaxView: React.FC<TaxViewProps> = ({ currency, onSelectStock }) => 
             </tbody>
           </table>
         </div>
-        {remainingCount > 0 && (
-          <div className="pt-1 md:p-3.5 md:border-t md:border-slate-200 md:dark:border-[#1e222d] flex justify-center">
-            <button
-              type="button"
-              onClick={() => setVisibleCount((c) => c + 25)}
-              className="w-full md:w-auto px-5 py-2.5 md:py-2 rounded-2xl md:rounded-xl bg-white dark:bg-[#101217] md:bg-slate-100 md:dark:bg-[#161922] hover:bg-slate-50 dark:hover:bg-[#1a1f2b] border border-slate-200/80 dark:border-[#1e222d] text-xs font-mono font-semibold text-slate-700 dark:text-zinc-200 transition active:scale-[0.98] cursor-pointer"
-            >
-              Load More ({remainingCount} remaining)
-            </button>
-          </div>
-        )}
+        <LoadMoreButton remaining={remainingCount} onLoadMore={loadMore} />
       </div>
     </div>
   );

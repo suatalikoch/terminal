@@ -30,8 +30,8 @@ export function SegmentedControl<T extends string>({
   const isMobile = useIsMobile();
   const padClass =
     size === 'xs'
-      ? 'px-2.5 py-1 md:px-2 md:py-0.5 text-[0.6875rem] md:text-[0.625rem]'
-      : 'px-3.5 py-1.5 md:px-2.5 md:py-1 text-xs md:text-[0.6875rem]';
+      ? 'min-h-[36px] md:min-h-0 px-2.5 py-1 md:px-2 md:py-0.5 text-[0.6875rem] md:text-[0.6875rem]'
+      : 'min-h-[40px] md:min-h-0 px-3.5 py-1.5 md:px-2.5 md:py-1 text-xs md:text-[0.6875rem]';
 
   const layoutClass = fullWidth
     ? 'grid auto-cols-fr grid-flow-col w-full'
@@ -220,6 +220,7 @@ export function SegmentedControl<T extends string>({
 
       <div
         ref={trackRef}
+        role="radiogroup"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={() => finishDrag(true)}
@@ -266,6 +267,21 @@ export function SegmentedControl<T extends string>({
                 btnRefs.current[opt.id] = el;
               }}
               type="button"
+              role="radio"
+              aria-checked={active}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                  e.preventDefault();
+                  const delta = e.key === 'ArrowRight' ? 1 : -1;
+                  const nextIdx = (idx + delta + options.length) % options.length;
+                  const nextOpt = options[nextIdx];
+                  if (nextOpt) {
+                    hapticSelection();
+                    onChange(nextOpt.id);
+                    btnRefs.current[nextOpt.id]?.focus();
+                  }
+                }
+              }}
               onClick={() => {
                 if (suppressClickRef.current) return;
                 if (opt.id !== value) hapticSelection();
