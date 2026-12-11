@@ -429,6 +429,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
     const pts = data?.points;
     const el = chartWrapRef.current;
     if (!pts?.length || !el || !e.touches[0]) return;
+    el.querySelector('.recharts-wrapper')?.removeAttribute('data-touch-dismissed');
     const rect = el.getBoundingClientRect();
     const plotWidth = Math.max(1, rect.width - 42);
     const ratio = Math.max(0, Math.min(1, (e.touches[0].clientX - rect.left) / plotWidth));

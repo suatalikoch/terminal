@@ -139,6 +139,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
     const pts = chartStyle === 'candles' ? candlePoints : market?.points;
     const el = chartWrapRef.current;
     if (!pts?.length || !el || !e.touches[0]) return;
+    el.querySelector('.recharts-wrapper')?.removeAttribute('data-touch-dismissed');
     const rect = el.getBoundingClientRect();
     const yAxisWidth = range === '1D' && prevClose > 0 ? 78 : 66;
     const plotWidth = Math.max(1, rect.width - yAxisWidth - 8);

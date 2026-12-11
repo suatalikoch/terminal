@@ -76,7 +76,18 @@ export function initAppleMotion(): () => void {
     activeSpotlight = null;
   };
 
+  const pendingClearTimers = new WeakMap<Element, number>();
+
+  const cancelClearTimer = (wrapper: Element) => {
+    const t = pendingClearTimers.get(wrapper);
+    if (t !== undefined) {
+      window.clearTimeout(t);
+      pendingClearTimers.delete(wrapper);
+    }
+  };
+
   const clearChartWrapper = (wrapper: Element) => {
+    cancelClearTimer(wrapper);
     wrapper.setAttribute('data-touch-dismissed', 'true');
     const fire = () => {
       wrapper.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'touch' }));
@@ -89,7 +100,13 @@ export function initAppleMotion(): () => void {
     };
     fire();
     // Mobile browsers can fire a delayed compatibility mousemove ~30-50ms after touchend
-    window.setTimeout(fire, 60);
+    const timer = window.setTimeout(() => {
+      pendingClearTimers.delete(wrapper);
+      if (wrapper.getAttribute('data-touch-dismissed') === 'true') {
+        fire();
+      }
+    }, 60);
+    pendingClearTimers.set(wrapper, timer);
   };
 
   const dismissChartTooltips = (exceptWrapper: Element | null = null) => {
@@ -99,20 +116,52 @@ export function initAppleMotion(): () => void {
     });
   };
 
-  const onTouchStart = (e: TouchEvent) => {
+  const findChartWrapperFromTouch = (e: TouchEvent): Element | null => {
     const target = e.target as Element | null;
-    const wrapper = target?.closest('.recharts-wrapper') ?? null;
+    const direct = target?.closest('.recharts-wrapper');
+    if (direct) return direct;
+    const touch = e.touches[0];
+    if (!touch) return null;
+    const wrappers = document.querySelectorAll('.recharts-wrapper');
+    for (const w of wrappers) {
+      const r = w.getBoundingClientRect();
+      if (touch.clientX >= r.left && touch.clientX <= r.right && touch.clientY >= r.top && touch.clientY <= r.bottom) {
+        return w;
+      }
+    }
+    return null;
+  };
+
+  const forwardTouchMoveToChart = (wrapper: Element, e: TouchEvent) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    const surface = wrapper.querySelector('.recharts-surface') ?? wrapper;
+    surface.dispatchEvent(
+      new MouseEvent('mousemove', {
+        bubbles: true,
+        cancelable: true,
+        clientX: touch.clientX,
+        clientY: touch.clientY,
+      })
+    );
+  };
+
+  const onTouchStart = (e: TouchEvent) => {
+    const wrapper = findChartWrapperFromTouch(e);
     if (wrapper) {
+      cancelClearTimer(wrapper);
       wrapper.removeAttribute('data-touch-dismissed');
+      forwardTouchMoveToChart(wrapper, e);
     }
     dismissChartTooltips(wrapper);
   };
 
   const onTouchMove = (e: TouchEvent) => {
-    const target = e.target as Element | null;
-    const wrapper = target?.closest('.recharts-wrapper') ?? null;
+    const wrapper = findChartWrapperFromTouch(e);
     if (wrapper) {
+      cancelClearTimer(wrapper);
       wrapper.removeAttribute('data-touch-dismissed');
+      forwardTouchMoveToChart(wrapper, e);
     }
   };
 
@@ -125,8 +174,11 @@ export function initAppleMotion(): () => void {
     if (e.pointerType !== 'mouse') return;
     const target = e.target as Element | null;
     const wrapper = target?.closest('.recharts-wrapper');
-    if (wrapper && wrapper.hasAttribute('data-touch-dismissed')) {
-      wrapper.removeAttribute('data-touch-dismissed');
+    if (wrapper) {
+      cancelClearTimer(wrapper);
+      if (wrapper.hasAttribute('data-touch-dismissed')) {
+        wrapper.removeAttribute('data-touch-dismissed');
+      }
     }
   };
 
@@ -134,10 +186,13 @@ export function initAppleMotion(): () => void {
     dismissChartTooltips(null);
   };
 
-  window.addEventListener('pointermove', onPointerMove, { passive: true });
-  window.addEventListener('pointermove', onMouseEnterChart, { passive: true });
-  document.addEventListener('pointerleave', onPointerLeave, { passive: true });
-  window.addEventListener('blur', onPointerLeave, { passive: true });
+  const isFinePointer = finePointer.matches;
+  if (isFinePointer) {
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointermove', onMouseEnterChart, { passive: true });
+    document.addEventListener('pointerleave', onPointerLeave, { passive: true });
+    window.addEventListener('blur', onPointerLeave, { passive: true });
+  }
   window.addEventListener('touchstart', onTouchStart, { passive: true, capture: true });
   window.addEventListener('touchmove', onTouchMove, { passive: true, capture: true });
   window.addEventListener('touchend', onTouchEnd, { passive: true, capture: true });
@@ -145,10 +200,12 @@ export function initAppleMotion(): () => void {
   window.addEventListener('scroll', onScrollDismiss, { passive: true, capture: true });
 
   return () => {
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointermove', onMouseEnterChart);
-    document.removeEventListener('pointerleave', onPointerLeave);
-    window.removeEventListener('blur', onPointerLeave);
+    if (isFinePointer) {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointermove', onMouseEnterChart);
+      document.removeEventListener('pointerleave', onPointerLeave);
+      window.removeEventListener('blur', onPointerLeave);
+    }
     window.removeEventListener('touchstart', onTouchStart, true);
     window.removeEventListener('touchmove', onTouchMove, true);
     window.removeEventListener('touchend', onTouchEnd, true);

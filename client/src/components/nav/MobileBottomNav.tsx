@@ -21,7 +21,7 @@ export interface MobileBottomNavProps {
   onPopToRoot?: () => void;
 }
 
-export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
+export const MobileBottomNav: React.FC<MobileBottomNavProps> = React.memo(({
   workspace,
   activeTab,
   onSelectTab,
@@ -356,4 +356,4 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       </div>
     </>
   );
-};
+});

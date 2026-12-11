@@ -15,6 +15,8 @@
   --accent-green: #34c759;
   --accent-red: #ff383c;
   --accent-orange: #ff8d28;
+  --ease-apple-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-apple-sheet: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 html.dark {
@@ -67,17 +69,22 @@ html.dark {
   }
   button, [role="button"], a[href], select {
     touch-action: manipulation;
-    transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(1);
-    transition: transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease, box-shadow 180ms ease;
+    transition: transform 140ms var(--ease-apple-spring), background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease, box-shadow 160ms ease;
   }
-  [data-magnetic-active="true"] {
-    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease, box-shadow 180ms ease;
+  @media (hover: hover) and (pointer: fine) {
+    button, [role="button"], a[href], select {
+      transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(1);
+      transition: transform 280ms var(--ease-apple-spring), background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease, box-shadow 160ms ease;
+    }
+    [data-magnetic-active="true"] {
+      transition: transform 120ms var(--ease-apple-spring), background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease, box-shadow 160ms ease;
+    }
   }
   button:active:not(:disabled),
   [role="button"]:active:not([aria-disabled="true"]),
   a[href]:active {
-    transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(0.955);
-    transition-duration: 90ms;
+    transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(0.965);
+    transition-duration: 80ms;
     transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
   }
   .recharts-wrapper:focus:not(:focus-visible),
@@ -250,28 +257,28 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 }
 
 .animate-sheet-up {
-  animation: sheetUp 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  animation: sheetUp 220ms var(--ease-apple-sheet) forwards;
 }
 
 /* NOTE: never animate `filter` here. A retained `filter` (fill-mode: both) turns the element
    into a backdrop root and kills Liquid Glass (backdrop-filter) on its children. */
 @keyframes applePopIn {
   from {
-    transform: translateY(-6px) scale(0.93);
+    transform: translate3d(0, -6px, 0) scale(0.95);
   }
   to {
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .animate-apple-pop {
-  animation: applePopIn 210ms cubic-bezier(0.175, 0.885, 0.32, 1.1) both;
+  animation: applePopIn 190ms var(--ease-apple-spring) both;
 }
 
 @keyframes appleMenuIn {
   0% {
     opacity: 0;
-    transform: translate3d(0, -10px, 0) scale(0.68);
+    transform: translate3d(0, -8px, 0) scale(0.88);
   }
   100% {
     opacity: 1;
@@ -280,7 +287,7 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 }
 
 .animate-apple-menu {
-  animation: appleMenuIn 260ms cubic-bezier(0.22, 1.22, 0.36, 1) both;
+  animation: appleMenuIn 220ms var(--ease-apple-spring) both;
   will-change: transform, opacity;
 }
 
@@ -341,20 +348,20 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 
 .animate-apple-morph-menu {
   transform-origin: calc(100% - 24px) 24px;
-  animation: appleMorphMenuIn 260ms cubic-bezier(0.2, 1.16, 0.36, 1) backwards;
+  animation: appleMorphMenuIn 220ms var(--ease-apple-spring) backwards;
 }
 
 @keyframes appleModalIn {
   from {
-    transform: translateY(-10px) scale(0.955);
+    transform: translate3d(0, -8px, 0) scale(0.965);
   }
   to {
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .animate-apple-modal {
-  animation: appleModalIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: appleModalIn 220ms var(--ease-apple-spring) both;
 }
 
 @keyframes appleFadeIn {
@@ -367,17 +374,17 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 }
 
 .animate-apple-fade {
-  animation: appleFadeIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: appleFadeIn 160ms var(--ease-apple-spring) both;
 }
 
 @keyframes appleViewIn {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.992);
+    transform: translate3d(0, 6px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -414,13 +421,13 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 }
 
 .animate-apple-view {
-  animation: appleViewIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: appleViewIn 200ms var(--ease-apple-spring) both;
 }
 
 @keyframes appleSlideForward {
   from {
     opacity: 0;
-    transform: translate3d(28px, 0, 0);
+    transform: translate3d(20px, 0, 0);
   }
   to {
     opacity: 1;
@@ -431,7 +438,7 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 @keyframes appleSlideBack {
   from {
     opacity: 0;
-    transform: translate3d(-28px, 0, 0);
+    transform: translate3d(-20px, 0, 0);
   }
   to {
     opacity: 1;
@@ -440,17 +447,17 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 }
 
 .animate-apple-slide-forward {
-  animation: appleSlideForward 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: appleSlideForward 220ms var(--ease-apple-sheet) both;
 }
 
 .animate-apple-slide-back {
-  animation: appleSlideBack 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: appleSlideBack 220ms var(--ease-apple-sheet) both;
 }
 
 @keyframes appleToastIn {
   from {
     opacity: 0;
-    transform: translate3d(0, 16px, 0) scale(0.94);
+    transform: translate3d(0, 14px, 0) scale(0.96);
   }
   to {
     opacity: 1;
@@ -459,7 +466,7 @@ html.dark ::-webkit-scrollbar-thumb:hover {
 }
 
 .animate-apple-toast {
-  animation: appleToastIn 300ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: appleToastIn 240ms var(--ease-apple-spring) both;
 }
 
 @keyframes undoCountdown {
