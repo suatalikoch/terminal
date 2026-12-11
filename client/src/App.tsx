@@ -10,7 +10,6 @@ import { liquidGlassEngine, workspaceToAccentRgb } from './utils/liquidGlass';
 import { LiquidGlassLayer } from './components/LiquidGlass';
 import { initAppleMotion } from './utils/appleMotion';
 import { UndoToastProvider, StatusToastHost, showStatusToast } from './components/AppleMotion';
-import { SegmentedControl } from './components/SegmentedControl';
 import { RefreshCw, AlertCircle, Fingerprint, Search, Eye, Sun, FileText, Download, ArrowUp, ArrowLeft, WifiOff } from 'lucide-react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { PrivacyProvider, usePrivacy } from './context/PrivacyContext';
@@ -136,7 +135,6 @@ function TerminalApp() {
   const tabSwipeStartRef = useRef<{ x: number; y: number; time: number; locked: 'x' | 'y' | null } | null>(null);
   const tabSwipeXRef = useRef(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
-  const [mobileOverviewTab, setMobileOverviewTab] = useState<'HOLDINGS' | 'ALLOCATION' | 'HEATMAP'>('HOLDINGS');
   const scrollPositionsRef = useRef<Record<string, number>>({});
   const prevDepthRef = useRef<number>(0);
   const prevTabIdxRef = useRef<number>(VALID_TABS.indexOf(activeTab));
@@ -1089,37 +1087,17 @@ function TerminalApp() {
                       />
                       <PerformanceChart summary={summary} onScrubChange={setOverviewScrubPoint} />
 
-                      {/* Mobile-Only Apple Stocks Overview Section Switcher */}
-                      <div className="md:hidden">
-                        <SegmentedControl
-                          fullWidth
-                          value={mobileOverviewTab}
-                          onChange={setMobileOverviewTab}
-                          options={[
-                            { id: 'HOLDINGS', label: 'Holdings' },
-                            { id: 'ALLOCATION', label: 'Allocation' },
-                            { id: 'HEATMAP', label: 'Heatmap' }
-                          ]}
-                        />
-                      </div>
-
-                      <div className={mobileOverviewTab === 'HEATMAP' ? 'block' : 'hidden md:block'}>
-                        <PortfolioHeatmap
-                          positions={summary.positions}
-                          currency={summary.currency}
-                          onSelectStock={handleSelectOverviewStock}
-                        />
-                      </div>
-                      <div className={mobileOverviewTab === 'ALLOCATION' ? 'block' : 'hidden md:block'}>
-                        <AllocationCharts summary={summary} />
-                      </div>
-                      <div className={mobileOverviewTab === 'HOLDINGS' ? 'block' : 'hidden md:block'}>
-                        <PositionsTable
-                          positions={summary.positions}
-                          currency={summary.currency}
-                          onSelectStock={handleSelectOverviewStock}
-                        />
-                      </div>
+                      <PortfolioHeatmap
+                        positions={summary.positions}
+                        currency={summary.currency}
+                        onSelectStock={handleSelectOverviewStock}
+                      />
+                      <AllocationCharts summary={summary} />
+                      <PositionsTable
+                        positions={summary.positions}
+                        currency={summary.currency}
+                        onSelectStock={handleSelectOverviewStock}
+                      />
                     </div>
                   )}
 

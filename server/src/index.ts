@@ -60,16 +60,60 @@ app.get('/api/portfolio', async (req, res) => {
   }
 });
 
-app.get('/api/performance', async (req, res) => {
-  try {
+const perfCache = new Map<string, { data: any; expiresAt: number }>();
+const perfInflight = new Map<string, Promise<any>>();
+let perfPrewarmStarted = false;
+
+async function getCachedPerformance(range: string) {
+  const now = Date.now();
+  const hit = perfCache.get(range);
+  if (hit && hit.expiresAt > now) return hit.data;
+
+  const inflight = perfInflight.get(range);
+  if (inflight) return inflight;
+
+  const task = (async () => {
     const { apiKey, apiSecret, env } = getCredentials();
-    const range = (req.query.range as string) || '1Y';
     const [portfolio, orders, transactions] = await Promise.all([
       trading212Service.getFullPortfolio(apiKey, apiSecret, env, false),
       trading212Service.getOrders(apiKey, apiSecret, env).catch(() => []),
       trading212Service.getTransactions(apiKey, apiSecret, env).catch(() => [])
     ]);
     const performance = await calculateHistoricalPerformance(portfolio, orders, range, transactions);
+    if (performance?.points?.length) {
+      const ttlMs = range === '1D' ? 60_000 : 5 * 60_000;
+      perfCache.set(range, { data: performance, expiresAt: Date.now() + ttlMs });
+    }
+    return performance;
+  })().finally(() => {
+    perfInflight.delete(range);
+  });
+
+  perfInflight.set(range, task);
+  return task;
+}
+
+function prewarmPerformanceRanges(excludeRange: string) {
+  if (perfPrewarmStarted) return;
+  perfPrewarmStarted = true;
+  const ranges = ['MAX', '1Y', 'YTD', '6M', '3M', '1M', '1W', '1D'].filter((r) => r !== excludeRange);
+  setTimeout(async () => {
+    for (const r of ranges) {
+      try {
+        await getCachedPerformance(r);
+      } catch {
+        // silent background prewarm
+      }
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+  }, 1500);
+}
+
+app.get('/api/performance', async (req, res) => {
+  try {
+    const range = String(req.query.range || '1Y').toUpperCase();
+    const performance = await getCachedPerformance(range);
+    prewarmPerformanceRanges(range);
     res.json(performance);
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to calculate performance' });

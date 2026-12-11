@@ -61,8 +61,8 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
     return saved === 'true';
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [data, setData] = useState<PerformanceSummaryData | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [data, setData] = useState<PerformanceSummaryData | null>(() => ApiService.getCachedPerformanceLocal(range));
+  const [loading, setLoading] = useState<boolean>(() => !ApiService.getCachedPerformanceLocal(range));
   const [scrubPoint, setScrubPoint] = useState<PerformancePoint | null>(null);
   const lastScrubDateRef = useRef<string | null>(null);
   const { resolvedTheme } = useTheme();
@@ -114,11 +114,19 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
     setScrubPoint(null);
     lastScrubDateRef.current = null;
     onScrubChange?.(null);
+    const cached = ApiService.getCachedPerformanceLocal(range);
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     let cancelled = false;
-    setLoading(true);
     ApiService.getPerformance(range)
       .then((res) => {
-        if (!cancelled) setData(res);
+        if (!cancelled) {
+          setData(res);
+        }
       })
       .catch((err) => console.error('Failed to load performance:', err))
       .finally(() => {

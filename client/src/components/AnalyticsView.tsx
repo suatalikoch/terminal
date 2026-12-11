@@ -37,7 +37,6 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
     return localStorage.getItem('p212_pnl_contrib_mode') === 'PERCENT' ? 'PERCENT' : 'AMOUNT';
   });
   const [pnlSettingsOpen, setPnlSettingsOpen] = useState(false);
-  const [mobileSection, setMobileSection] = useState<'SUMMARY' | 'RETURNS' | 'HOLDINGS'>('SUMMARY');
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
 
@@ -297,20 +296,6 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
         </div>
       </div>
 
-      {/* Mobile-Only Apple Health Segmented Sub-View Switcher */}
-      <div className="md:hidden">
-        <SegmentedControl
-          fullWidth
-          value={mobileSection}
-          onChange={setMobileSection}
-          options={[
-            { id: 'SUMMARY', label: 'Summary' },
-            { id: 'RETURNS', label: 'Returns' },
-            { id: 'HOLDINGS', label: 'Holdings' }
-          ]}
-        />
-      </div>
-
       {/* Desktop Top Risk & Performance Metrics (Unchanged) */}
       <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="p-3 sm:p-4 rounded-xl bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs min-w-0">
@@ -369,7 +354,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
       </div>
 
       {/* P&L Contribution Chart + Currency Exposure */}
-      <div className={`${mobileSection === 'SUMMARY' ? 'grid' : 'hidden md:grid'} grid-cols-1 lg:grid-cols-3 gap-4`}>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 md:p-5 md:rounded-xl md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
@@ -490,7 +475,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
 
       {/* Monthly Returns Matrix */}
       {monthlyMatrix.length > 0 && (
-        <div className={`${mobileSection === 'RETURNS' ? 'block' : 'hidden md:block'} rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs`}>
+        <div className="rounded-xl overflow-hidden bg-white dark:bg-[#101217] border border-slate-200 dark:border-[#1e222d] shadow-xs">
           <div className="p-4 border-b border-slate-200 dark:border-[#1e222d] flex items-center space-x-2">
             <Calendar className="w-4 h-4 text-sky-500" />
             <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">
@@ -546,7 +531,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ summary, onSelectS
       )}
 
       {/* Concentration & Risk Breakdown Table */}
-      <div className={`${mobileSection === 'HOLDINGS' ? 'block' : 'hidden md:block'} md:rounded-xl md:overflow-hidden md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3 md:space-y-0`}>
+      <div className="md:rounded-xl md:overflow-hidden md:bg-white md:dark:bg-[#101217] md:border md:border-slate-200 md:dark:border-[#1e222d] md:shadow-xs space-y-3 md:space-y-0">
         <div className="px-0.5 md:p-3.5 md:border-b md:border-slate-200 md:dark:border-[#1e222d] md:bg-slate-50 md:dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 md:gap-3">
           <div className="hidden md:flex items-center space-x-2">
             <h2 className="text-xs font-semibold tracking-tight text-slate-900 dark:text-white">

@@ -160,6 +160,7 @@ export const PositionsTable: React.FC<PositionsTableProps> = React.memo(({ posit
     <DataTable
       title="Open Positions"
       borderlessMobile
+      hideToolbarOnMobile
       data={classFiltered}
       columns={columns}
       getRowId={(p) => p.ticker}

@@ -78,6 +78,8 @@ export interface DataTableProps<T> {
   compact?: boolean;
   /** Remove the outer card wrapper and title on mobile (<768px) while keeping md: desktop card styling. */
   borderlessMobile?: boolean;
+  /** Hide the entire header/search/filter toolbar on mobile (<768px) while keeping it on desktop. */
+  hideToolbarOnMobile?: boolean;
 }
 
 /**
@@ -118,6 +120,7 @@ export function DataTable<T>({
   className = '',
   compact = false,
   borderlessMobile = false,
+  hideToolbarOnMobile = false,
 }: DataTableProps<T>) {
   const [internalSearch, setInternalSearch] = useState('');
   const [internalSortKey, setInternalSortKey] = useState<string | null>(defaultSortKey);
@@ -207,11 +210,11 @@ export function DataTable<T>({
     >
       {showHeaderBar && (
         <div
-          className={
+          className={`${hideToolbarOnMobile ? 'hidden md:flex' : 'flex'} ${
             borderlessMobile
-              ? 'px-0.5 md:p-3.5 md:border-b md:border-slate-200 md:dark:border-[#1e222d] md:bg-slate-50 md:dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 md:gap-3'
-              : 'p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3'
-          }
+              ? 'px-0.5 md:p-3.5 md:border-b md:border-slate-200 md:dark:border-[#1e222d] md:bg-slate-50 md:dark:bg-[#0d0f14] flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 md:gap-3'
+              : 'p-3.5 border-b border-slate-200 dark:border-[#1e222d] bg-slate-50 dark:bg-[#0d0f14] flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3'
+          }`}
         >
           {title && (
             <div className={`${borderlessMobile ? 'hidden md:flex' : 'flex'} items-center space-x-2 min-w-0`}>
