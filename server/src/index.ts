@@ -62,18 +62,25 @@ app.get('/api/portfolio', async (req, res) => {
 
 const perfCache = new Map<string, { data: any; expiresAt: number }>();
 const perfInflight = new Map<string, Promise<any>>();
-let perfPrewarmStarted = false;
 
 async function getCachedPerformance(range: string) {
   const now = Date.now();
   const hit = perfCache.get(range);
   if (hit && hit.expiresAt > now) return hit.data;
 
+  const { apiKey, apiSecret, env } = getCredentials();
+  const dbKey = `perf:${env}:${range}`;
+  const dbHit = dbService.getComputedCache<any>(dbKey);
+  if (dbHit && dbHit.points?.length) {
+    const ttlMs = range === '1D' ? 60_000 : 10 * 60_000;
+    perfCache.set(range, { data: dbHit, expiresAt: now + ttlMs });
+    return dbHit;
+  }
+
   const inflight = perfInflight.get(range);
   if (inflight) return inflight;
 
   const task = (async () => {
-    const { apiKey, apiSecret, env } = getCredentials();
     const [portfolio, orders, transactions] = await Promise.all([
       trading212Service.getFullPortfolio(apiKey, apiSecret, env, false),
       trading212Service.getOrders(apiKey, apiSecret, env).catch(() => []),
@@ -81,8 +88,9 @@ async function getCachedPerformance(range: string) {
     ]);
     const performance = await calculateHistoricalPerformance(portfolio, orders, range, transactions);
     if (performance?.points?.length) {
-      const ttlMs = range === '1D' ? 60_000 : 5 * 60_000;
+      const ttlMs = range === '1D' ? 60_000 : 10 * 60_000;
       perfCache.set(range, { data: performance, expiresAt: Date.now() + ttlMs });
+      dbService.setComputedCache(dbKey, performance, ttlMs);
     }
     return performance;
   })().finally(() => {
@@ -93,27 +101,10 @@ async function getCachedPerformance(range: string) {
   return task;
 }
 
-function prewarmPerformanceRanges(excludeRange: string) {
-  if (perfPrewarmStarted) return;
-  perfPrewarmStarted = true;
-  const ranges = ['MAX', '1Y', 'YTD', '6M', '3M', '1M', '1W', '1D'].filter((r) => r !== excludeRange);
-  setTimeout(async () => {
-    for (const r of ranges) {
-      try {
-        await getCachedPerformance(r);
-      } catch {
-        // silent background prewarm
-      }
-      await new Promise((resolve) => setTimeout(resolve, 400));
-    }
-  }, 1500);
-}
-
 app.get('/api/performance', async (req, res) => {
   try {
     const range = String(req.query.range || '1Y').toUpperCase();
     const performance = await getCachedPerformance(range);
-    prewarmPerformanceRanges(range);
     res.json(performance);
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to calculate performance' });
@@ -135,6 +126,12 @@ app.get('/api/heatmap', async (req, res) => {
     }
 
     const validRange = ['1D', '1W', '1M', '3M', 'YTD', '1Y'].includes(range) ? range : '1D';
+    const heatmapDbKey = `heatmap:${env}:${validRange}`;
+    const dbHeatmap = dbService.getComputedCache<{ range: string; changes: Record<string, number> }>(heatmapDbKey);
+    if (dbHeatmap) {
+      return res.json(dbHeatmap);
+    }
+
     const CONCURRENCY = 6;
     const changes: Record<string, number> = {};
     for (let i = 0; i < portfolio.positions.length; i += CONCURRENCY) {
@@ -149,7 +146,9 @@ app.get('/api/heatmap', async (req, res) => {
         changes[ticker] = pct;
       });
     }
-    res.json({ range: validRange, changes });
+    const payload = { range: validRange, changes };
+    dbService.setComputedCache(heatmapDbKey, payload, validRange === '1D' ? 60_000 : 10 * 60_000);
+    res.json(payload);
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Failed to load heatmap' });
   }

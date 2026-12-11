@@ -65,6 +65,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
   const [loading, setLoading] = useState<boolean>(() => !ApiService.getCachedPerformanceLocal(range));
   const [scrubPoint, setScrubPoint] = useState<PerformancePoint | null>(null);
   const lastScrubDateRef = useRef<string | null>(null);
+  const chartWrapRef = useRef<HTMLDivElement | null>(null);
   const { resolvedTheme } = useTheme();
 
   const isDark = resolvedTheme === 'dark';
@@ -424,6 +425,24 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
     }
   };
 
+  const handleTouchScrub = (e: React.TouchEvent<HTMLDivElement>) => {
+    const pts = data?.points;
+    const el = chartWrapRef.current;
+    if (!pts?.length || !el || !e.touches[0]) return;
+    const rect = el.getBoundingClientRect();
+    const plotWidth = Math.max(1, rect.width - 42);
+    const ratio = Math.max(0, Math.min(1, (e.touches[0].clientX - rect.left) / plotWidth));
+    const idx = Math.min(pts.length - 1, Math.max(0, Math.round(ratio * (pts.length - 1))));
+    const pt = pts[idx];
+    if (!pt) return;
+    if (lastScrubDateRef.current !== pt.date) {
+      lastScrubDateRef.current = pt.date;
+      if (isMobile) hapticSelection();
+    }
+    setScrubPoint(pt);
+    onScrubChange?.(pt);
+  };
+
   return (
     <div
       onContextMenu={(e) =>
@@ -576,25 +595,6 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
           'w-[44vw] min-w-[152px] md:w-auto md:min-w-0 shrink-0 snap-start p-3 md:p-3.5 rounded-2xl md:rounded-lg bg-slate-50 dark:bg-[#0d0f14] border border-slate-200/80 dark:border-[#1a1e28]';
         const cards = (
           <>
-            {/* Net Return */}
-            <div className={cardCls}>
-              <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 flex items-center justify-between gap-1">
-                <span className="truncate">{range} Net Return</span>
-                {data?.xirr !== undefined && (
-                  <span title="Annualised Money-Weighted Return (XIRR)" className="text-[0.625rem] text-sky-600 dark:text-sky-400 shrink-0">
-                    XIRR {data.xirr >= 0 ? '+' : ''}{data.xirr}%
-                  </span>
-                )}
-              </div>
-              <div className={`text-base font-bold font-mono mt-1 flex items-center space-x-1 ${isReturnPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                {isReturnPositive ? <TrendingUp className="w-3.5 h-3.5 shrink-0" /> : <TrendingDown className="w-3.5 h-3.5 shrink-0" />}
-                <span>{isReturnPositive ? '+' : ''}{data?.totalReturnPercent ?? 0}%</span>
-              </div>
-              <div className="text-[0.6875rem] font-mono text-slate-500 dark:text-zinc-400 truncate privacy-mask">
-                {isReturnPositive ? '+' : ''}{data ? formatCurr(data.totalReturn) : '—'}
-              </div>
-            </div>
-
             {/* Net Deposits */}
             <div className={cardCls}>
               <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Net Deposits</div>
@@ -658,7 +658,7 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
         );
 
         return (
-          <div className="hidden md:grid md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="hidden md:grid md:grid-cols-3 lg:grid-cols-5 gap-3">
             {cards}
           </div>
         );
@@ -702,7 +702,10 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
       {/* Chart Canvas + Persistent Controls */}
       <div className="space-y-2">
         <div
+          ref={chartWrapRef}
           className="h-52 sm:h-[272px] w-full touch-pan-y"
+          onTouchStart={handleTouchScrub}
+          onTouchMove={handleTouchScrub}
           onTouchEnd={clearChartScrub}
           onTouchCancel={clearChartScrub}
           onMouseLeave={clearChartScrub}
@@ -944,15 +947,6 @@ export const PerformanceChart: React.FC<PerformanceChartProps> = React.memo(({ s
 
             {/* Mobile-Only Horizontal Half-Card Peek Strip for Performance Stats */}
             <div className="md:hidden pt-1 flex flex-nowrap overflow-x-auto no-scrollbar apple-scroll-peek gap-2.5 -mx-3 px-3 pr-8 snap-x snap-mandatory">
-              <div className="w-[42vw] min-w-[144px] shrink-0 snap-start p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] shadow-xs">
-                <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">{range} Return</div>
-                <div className={`text-sm font-bold font-mono mt-1 ${isReturnPositive ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                  {isReturnPositive ? '+' : ''}{data?.totalReturnPercent ?? 0}%
-                </div>
-                <div className="text-[0.625rem] font-mono text-slate-500 dark:text-zinc-400 truncate privacy-mask">
-                  {data?.xirr !== undefined ? `XIRR ${data.xirr >= 0 ? '+' : ''}${data.xirr}%` : data ? formatCurr(data.totalReturn) : '—'}
-                </div>
-              </div>
               <div className="w-[42vw] min-w-[144px] shrink-0 snap-start p-3 rounded-2xl bg-white dark:bg-[#101217] border border-slate-200/80 dark:border-[#1e222d] shadow-xs">
                 <div className="text-[0.625rem] font-mono uppercase text-slate-500 dark:text-zinc-400 truncate">Net Deposits</div>
                 <div className="text-sm font-bold font-mono text-cyan-600 dark:text-cyan-400 mt-1 truncate privacy-mask">

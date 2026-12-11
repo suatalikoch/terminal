@@ -290,28 +290,14 @@ export const ApiService = {
     ),
 
   getCachedPerformanceLocal: (range: string): PerformanceSummaryData | null => {
-    try {
-      const raw = localStorage.getItem(`p212_perf_cache_${range}`);
-      return raw ? (JSON.parse(raw) as PerformanceSummaryData) : null;
-    } catch {
-      return null;
-    }
+    return readSnapshot<PerformanceSummaryData>(`performance:${range}`)?.data ?? null;
   },
 
   getPerformance: (range: string) =>
     cachedGet<PerformanceSummaryData>(
       `performance:${range}`,
       `/api/performance?range=${encodeURIComponent(range)}`,
-      180_000,
-      {
-        onSuccess: (data) => {
-          try {
-            localStorage.setItem(`p212_perf_cache_${range}`, JSON.stringify(data));
-          } catch {
-            // ignore quota errors
-          }
-        }
-      }
+      180_000
     ),
 
   getHeatmap: (range: string) =>

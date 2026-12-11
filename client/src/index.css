@@ -93,10 +93,11 @@ html.dark {
   rect.recharts-tooltip-cursor {
     stroke: none !important;
   }
-  /* Keep all chart tooltips strictly below TopBar (z-40) */
-  .recharts-tooltip-wrapper {
+  /* Keep all chart tooltips strictly below TopBar (z-40) and never intercept drag/touch */
+  .recharts-tooltip-wrapper,
+  .recharts-tooltip-wrapper * {
     z-index: 20 !important;
-    pointer-events: none;
+    pointer-events: none !important;
   }
   /* Guarantee immediate mobile tooltip dismissal on finger lift (touchend) */
   .recharts-wrapper[data-touch-dismissed="true"] .recharts-tooltip-wrapper,

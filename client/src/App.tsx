@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef, Suspense, lazy } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useDeferredValue, Suspense, lazy } from 'react';
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
@@ -66,6 +66,23 @@ const NotificationsView = lazy(() => import('./components/NotificationsView').th
 
 const VALID_TABS: NavTab[] = ['overview', 'analytics', 'pies', 'watchlist', 'dividends', 'cashflow', 'orders', 'tax', 'calendar', 'goals', 'news', 'macro', 'rebalancer', 'simulator', 'fin_overview', 'fin_transactions', 'fin_household', 'fin_savings', 'fin_debt', 'crypto_overview', 'crypto_holdings', 'crypto_staking', 're_overview', 're_properties', 're_cashflow', 'notifications', 'settings'];
 
+const OverviewHeroSection: React.FC<{
+  summary: PortfolioSummary;
+  onSelectStock: (ticker: string) => void;
+}> = React.memo(({ summary, onSelectStock }) => {
+  const [scrubPoint, setScrubPoint] = useState<PerformancePoint | null>(null);
+  return (
+    <>
+      <MetricsCards
+        summary={summary}
+        scrubPoint={scrubPoint}
+        onSelectStock={onSelectStock}
+      />
+      <PerformanceChart summary={summary} onScrubChange={setScrubPoint} />
+    </>
+  );
+});
+
 function TerminalApp() {
   const [workspace, setWorkspace] = useState<TerminalWorkspace>(() => {
     const saved = localStorage.getItem('p212_workspace');
@@ -81,7 +98,6 @@ function TerminalApp() {
     return saved && VALID_TABS.includes(saved) ? saved : 'overview';
   });
   const [summary, setSummary] = useState<PortfolioSummary | null>(() => ApiService.getCachedPortfolio());
-  const [overviewScrubPoint, setOverviewScrubPoint] = useState<PerformancePoint | null>(null);
   const [loading, setLoading] = useState<boolean>(() => !ApiService.getCachedPortfolio());
   const [error, setError] = useState('');
   const [currencyTick, setCurrencyTick] = useState(0);
@@ -107,6 +123,8 @@ function TerminalApp() {
   useEffect(() => subscribeOfflineStatus(setOfflineStatus), []);
   const [commandOpen, setCommandOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const deferredTab = useDeferredValue(activeTab);
+  const deferredMobileMenuOpen = useDeferredValue(mobileMenuOpen);
   const [websitePage, setWebsitePage] = useState<WebsitePage | null>(() => {
     const saved = localStorage.getItem('terminal_website_page');
     if (saved === 'app') return null;
@@ -142,6 +160,44 @@ function TerminalApp() {
   const { toggleTheme, resolvedTheme } = useTheme();
 
   useEffect(() => initAppleMotion(), []);
+
+  // Idle-preload primary lazy views once portfolio data is ready
+  useEffect(() => {
+    if (!summary) return;
+    let cancelled = false;
+    const loaders = [
+      loadAnalyticsView,
+      loadPiesView,
+      loadStockDetailView,
+      loadDividendsView,
+      loadWatchlistView,
+      loadSettingsView
+    ];
+    const run = () => {
+      if (cancelled) return;
+      loaders.forEach((fn, idx) => {
+        window.setTimeout(() => {
+          if (!cancelled) void fn().catch(() => {});
+        }, idx * 250);
+      });
+    };
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(run, { timeout: 2000 });
+      return () => {
+        cancelled = true;
+        w.cancelIdleCallback?.(id);
+      };
+    }
+    const timer = window.setTimeout(run, 1000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [Boolean(summary)]);
 
   useEffect(() => {
     if (!summary || biometricLocked || websitePage !== null) return;
@@ -812,7 +868,6 @@ function TerminalApp() {
       return;
     }
     scrollPositionsRef.current[currentViewKey] = window.scrollY;
-    setOverviewScrubPoint(null);
     setSelectedStockStack([]);
     setSelectedPieId(null);
     setActiveTab(tab);
@@ -963,7 +1018,7 @@ function TerminalApp() {
             </div>
           )}
 
-          {mobileMenuOpen && currentStock === null ? (
+          {deferredMobileMenuOpen && currentStock === null ? (
             <div key="more" className={`md:hidden ${viewAnimClass}`}>
               <MoreView
                 workspace={workspace}
@@ -973,7 +1028,7 @@ function TerminalApp() {
                 onGoHome={() => setWebsitePage('home')}
               />
             </div>
-          ) : activeTab === 'settings' ? (
+          ) : deferredTab === 'settings' ? (
             <Suspense
               fallback={
                 <div className="h-72 flex items-center justify-center space-x-2 text-xs font-mono text-slate-500 dark:text-zinc-400">
@@ -1077,15 +1132,13 @@ function TerminalApp() {
                 />
               ) : (
                 <>
-                  {activeTab === 'overview' && (
+                  {deferredTab === 'overview' && (
                     <div className="space-y-4 sm:space-y-5">
                       <NewsTickerReel onSelectStock={handleSelectOverviewStock} />
-                      <MetricsCards
+                      <OverviewHeroSection
                         summary={summary}
-                        scrubPoint={overviewScrubPoint}
                         onSelectStock={handleSelectOverviewStock}
                       />
-                      <PerformanceChart summary={summary} onScrubChange={setOverviewScrubPoint} />
 
                       <PortfolioHeatmap
                         positions={summary.positions}
@@ -1101,13 +1154,13 @@ function TerminalApp() {
                     </div>
                   )}
 
-                  {activeTab === 'analytics' && (
+                  {deferredTab === 'analytics' && (
                     <AnalyticsView
                       summary={summary}
                       onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Risk & Analytics' }])}
                     />
                   )}
-                  {activeTab === 'pies' && (
+                  {deferredTab === 'pies' && (
                     <PiesView
                       pies={summary.pies}
                       currency={summary.currency}
@@ -1118,20 +1171,20 @@ function TerminalApp() {
                       }
                     />
                   )}
-                  {activeTab === 'dividends' && (
+                  {deferredTab === 'dividends' && (
                     <DividendsView
                       currency={summary.currency}
                       onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Dividends & Passive Income' }])}
                     />
                   )}
-                  {activeTab === 'cashflow' && <CashFlowView currency={summary.currency} />}
-                  {activeTab === 'watchlist' && (
+                  {deferredTab === 'cashflow' && <CashFlowView currency={summary.currency} />}
+                  {deferredTab === 'watchlist' && (
                     <WatchlistView
                       currency={summary.currency}
                       onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Watchlist & Alerts' }])}
                     />
                   )}
-                  {activeTab === 'notifications' && (
+                  {deferredTab === 'notifications' && (
                     <NotificationsView
                       summary={summary}
                       currency={summary.currency}
@@ -1139,51 +1192,51 @@ function TerminalApp() {
                       onNavigate={handleSelectTab}
                     />
                   )}
-                  {activeTab === 'tax' && (
+                  {deferredTab === 'tax' && (
                     <TaxView
                       currency={summary.currency}
                       onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Tax & Realized P&L' }])}
                     />
                   )}
-                  {activeTab === 'orders' && (
+                  {deferredTab === 'orders' && (
                     <OrdersView
                       currency={summary.currency}
                       onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Order History Ledger' }])}
                     />
                   )}
-                  {activeTab === 'news' && (
+                  {deferredTab === 'news' && (
                     <StockNewsView
                       onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Portfolio Stock News' }])}
                     />
                   )}
-                  {activeTab === 'macro' && <MacroNewsView />}
-                  {activeTab === 'calendar' && (
+                  {deferredTab === 'macro' && <MacroNewsView />}
+                  {deferredTab === 'calendar' && (
                     <CalendarView
                       currency={summary.currency}
                       onSelectStock={(ticker) => setSelectedStockStack([{ ticker, fromLabel: 'Events Calendar' }])}
                     />
                   )}
-                  {activeTab === 'goals' && <GoalsView summary={summary} />}
-                  {activeTab === 'rebalancer' && <RebalancerView summary={summary} />}
-                  {activeTab === 'simulator' && <SimulatorView summary={summary} />}
-                  {(activeTab === 'fin_overview' || activeTab === 'fin_transactions' || activeTab === 'fin_household' || activeTab === 'fin_savings' || activeTab === 'fin_debt') && (
+                  {deferredTab === 'goals' && <GoalsView summary={summary} />}
+                  {deferredTab === 'rebalancer' && <RebalancerView summary={summary} />}
+                  {deferredTab === 'simulator' && <SimulatorView summary={summary} />}
+                  {(deferredTab === 'fin_overview' || deferredTab === 'fin_transactions' || deferredTab === 'fin_household' || deferredTab === 'fin_savings' || deferredTab === 'fin_debt') && (
                     <FinancesView
-                      activeTab={activeTab as FinanceTab}
+                      activeTab={deferredTab as FinanceTab}
                       currency={activeCurrency}
                       investingTotalValue={summary.totalValue}
                       onFinancesChanged={handleFinancesChanged}
                     />
                   )}
-                  {(activeTab === 'crypto_overview' || activeTab === 'crypto_holdings' || activeTab === 'crypto_staking') && (
+                  {(deferredTab === 'crypto_overview' || deferredTab === 'crypto_holdings' || deferredTab === 'crypto_staking') && (
                     <CryptoView
-                      activeTab={activeTab as CryptoTab}
+                      activeTab={deferredTab as CryptoTab}
                       currency={activeCurrency}
                       onCryptoChanged={handleFinancesChanged}
                     />
                   )}
-                  {(activeTab === 're_overview' || activeTab === 're_properties' || activeTab === 're_cashflow') && (
+                  {(deferredTab === 're_overview' || deferredTab === 're_properties' || deferredTab === 're_cashflow') && (
                     <RealEstateView
-                      activeTab={activeTab as RealEstateTab}
+                      activeTab={deferredTab as RealEstateTab}
                       currency={activeCurrency}
                       onRealEstateChanged={handleFinancesChanged}
                     />

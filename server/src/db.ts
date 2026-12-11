@@ -86,6 +86,12 @@ db.exec(`
     target_percent REAL NOT NULL,
     updated_at INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS computed_cache (
+    cache_key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
 `);
 
 try {
@@ -320,7 +326,29 @@ export const dbService = {
     }));
   },
 
+  getComputedCache<T>(cacheKey: string): T | null {
+    const row = db
+      .prepare(`SELECT value_json, expires_at FROM computed_cache WHERE cache_key = ?`)
+      .get(cacheKey) as { value_json: string; expires_at: number } | undefined;
+    if (!row || row.expires_at <= Date.now()) return null;
+    try {
+      return JSON.parse(row.value_json) as T;
+    } catch {
+      return null;
+    }
+  },
+
+  setComputedCache(cacheKey: string, value: unknown, ttlMs: number) {
+    db.prepare(`
+      INSERT INTO computed_cache (cache_key, value_json, expires_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(cache_key) DO UPDATE SET
+        value_json = excluded.value_json,
+        expires_at = excluded.expires_at
+    `).run(cacheKey, JSON.stringify(value), Date.now() + ttlMs);
+  },
+
   clearCacheTables() {
-    db.exec(`DELETE FROM market_cache;`);
+    db.exec(`DELETE FROM market_cache; DELETE FROM computed_cache;`);
   }
 };

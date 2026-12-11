@@ -131,8 +131,9 @@ export function generateGlassMaps(
 ): GlassMaps {
   const w = Math.max(4, Math.round(width));
   const h = Math.max(4, Math.round(height));
+  const roundedR = Math.round(radius);
   const dirSign = p.refractDirection === 'outward' ? 1 : -1;
-  const key = `${w}x${h}|${radius}|${p.bezelWidth}|${p.thickness}|${p.ior}|${p.specular}|${dirSign}|${isDark ? 1 : 0}`;
+  const key = `${w}x${h}|${roundedR}|${p.bezelWidth}|${p.thickness}|${p.ior}|${p.specular}|${dirSign}|${isDark ? 1 : 0}`;
   const hit = cache.get(key);
   if (hit) return hit;
 

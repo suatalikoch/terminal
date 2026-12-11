@@ -92,6 +92,7 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
   const [scrolledPastHero, setScrolledPastHero] = useState(false);
   const [scrubPoint, setScrubPoint] = useState<{ date: string; price: number } | null>(null);
   const lastScrubDateRef = useRef<string | null>(null);
+  const chartWrapRef = useRef<HTMLDivElement | null>(null);
   const heroRef = useRef<HTMLDivElement | null>(null);
   const livePillYRef = useRef<number | null>(null);
   const prevPillYRef = useRef<number | null>(null);
@@ -132,6 +133,26 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
       lastScrubDateRef.current = null;
       setScrubPoint(null);
     }
+  };
+
+  const handleTouchScrub = (e: React.TouchEvent<HTMLDivElement>) => {
+    const pts = chartStyle === 'candles' ? candlePoints : market?.points;
+    const el = chartWrapRef.current;
+    if (!pts?.length || !el || !e.touches[0]) return;
+    const rect = el.getBoundingClientRect();
+    const yAxisWidth = range === '1D' && prevClose > 0 ? 78 : 66;
+    const plotWidth = Math.max(1, rect.width - yAxisWidth - 8);
+    const ratio = Math.max(0, Math.min(1, (e.touches[0].clientX - rect.left) / plotWidth));
+    const idx = Math.min(pts.length - 1, Math.max(0, Math.round(ratio * (pts.length - 1))));
+    const pt = pts[idx] as { date?: string; price?: number; close?: number } | undefined;
+    if (!pt || !pt.date) return;
+    const price = typeof pt.close === 'number' ? pt.close : typeof pt.price === 'number' ? pt.price : null;
+    if (price === null) return;
+    if (lastScrubDateRef.current !== pt.date) {
+      lastScrubDateRef.current = pt.date;
+      if (isMobile) hapticSelection();
+    }
+    setScrubPoint({ date: pt.date, price });
   };
 
   useEffect(() => {
@@ -1034,7 +1055,10 @@ export const StockDetailView: React.FC<StockDetailViewProps> = ({
             </div>
 
             <div
+              ref={chartWrapRef}
               className="h-48 sm:h-64 touch-pan-y"
+              onTouchStart={handleTouchScrub}
+              onTouchMove={handleTouchScrub}
               onTouchEnd={clearChartScrub}
               onTouchCancel={clearChartScrub}
               onMouseLeave={clearChartScrub}
